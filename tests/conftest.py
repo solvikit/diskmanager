@@ -21,6 +21,8 @@ for _tool, _body in {
         "pkexec": "echo 'Not authorized (test stub)' >&2; exit 127",
         "sudo": "exit 1",
         "udisksctl": "echo 'test stub' >&2; exit 1",
+        # Пустая машина: иначе исход зависел от того, какой диск здесь системный.
+        "lsblk": """echo '{"blockdevices": []}'""",
         "systemd-inhibit": "exec cat"}.items():
     _stub = Path(_STUBS.name) / _tool
     _stub.write_text(f"#!/bin/sh\n{_body}\n")

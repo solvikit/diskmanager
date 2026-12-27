@@ -1130,7 +1130,7 @@ def test_stale_view_refreshes_on_late_show(tmp_path):
     v, rec = _resumeable_hub(tmp_path, status_fn=counting_status)
     assert _pump_until(lambda: calls and not v._status_pending)
     n = len(calls)
-    v._last_refresh_mono = 0.0  # pretend the init refresh was long ago
+    v._last_refresh_mono = float("-inf")  # pretend the init refresh was long ago
     v.show()
     assert _pump_until(lambda: len(calls) > n)
     v.deleteLater()
