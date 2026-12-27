@@ -69,7 +69,7 @@ logger = logging.getLogger(__name__)
 
 _VOL_CACHE: dict = {}
 _VOL_FETCHING = False
-_VOL_LAST_FETCH = 0.0
+_VOL_LAST_FETCH = float("-inf")
 
 
 class _VolSignals(QObject):

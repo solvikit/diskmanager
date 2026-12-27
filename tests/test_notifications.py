@@ -35,6 +35,15 @@ class TestCooldown:
         assert result is True
         mock_deliver.assert_called_once()
 
+    def test_first_send_delivered_right_after_boot(self):
+        """monotonic() начинается с нуля при загрузке — это не «недавно слали»."""
+        n = Notifier(cooldown_seconds=300)
+        with patch.object(n, "_deliver") as mock_deliver, \
+             patch("modules.notifications.time.monotonic", return_value=10.0):
+            assert n.send("Title", "Body") is True
+            assert n.send("Title", "Body") is False
+        mock_deliver.assert_called_once()
+
     def test_second_send_within_cooldown_suppressed(self):
         n = Notifier(cooldown_seconds=300)
         with patch.object(n, "_deliver"):

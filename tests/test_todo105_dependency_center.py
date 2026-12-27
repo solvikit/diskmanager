@@ -185,8 +185,11 @@ class TestCheckProfile:
         assert ps.ready is True
         assert ps.total == 0
 
-    def test_all_installed_ready_true(self):
-        ps = self._profile("runtime-core", which_result="/usr/bin/x")
+    def test_all_installed_ready_true(self, tmp_path):
+        helper = tmp_path / "diskmanager-helper.py"
+        helper.touch()
+        with patch("core.dependency_checker._resolve_helper", return_value=helper):
+            ps = self._profile("runtime-core", which_result="/usr/bin/x")
         assert ps.ready is True
         assert ps.missing == 0
 

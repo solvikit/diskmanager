@@ -467,6 +467,13 @@ class TestCooldownTracker:
         ct = _CooldownTracker(cooldown_s=5.0)
         assert ct.is_cooling("/dev/sda") is False
 
+    def test_not_cooling_right_after_boot(self):
+        from core.mcp_server import _CooldownTracker
+        ct = _CooldownTracker(cooldown_s=60.0)
+        with patch("core.mcp_server.time.monotonic", return_value=10.0):
+            assert ct.is_cooling("/dev/sda") is False
+            assert ct.remaining("/dev/sda") == 0.0
+
     def test_cooling_after_mark(self):
         from core.mcp_server import _CooldownTracker
         ct = _CooldownTracker(cooldown_s=60.0)

@@ -1985,8 +1985,9 @@ def test_iface_qd_cap_replaces_foreign_record(monkeypatch):
     """Cap нового диска перезаписывает запись с доказуемо чужой
     идентичностью (другой diskseq) — иначе его исходник потерян (P2)."""
     view, _ = _make_view(monkeypatch, "hdd")
+    ident = ("42", "S1")   # не из /sys: на машине без sda diskseq пуст
+    monkeypatch.setattr(view, "_iface_conn_ids", lambda device: ident)
     view.set_device("/dev/sda")
-    ident = view._iface_conn_ids("/dev/sda")
     view._iface_saved_qd["/dev/sda"] = (("other-seq", ""), 8)
     _qd_done(view, {"ok": True, "depth": 1, "prev_depth": 31}, "/dev/sda")
     assert view._iface_saved_qd["/dev/sda"] == (ident, 31)
@@ -2021,6 +2022,7 @@ def test_iface_qd_saved_survives_device_switch(monkeypatch):
 
     monkeypatch.setattr(dc, "detect", lambda *a, **kw: _caps("hdd"))
     monkeypatch.setattr(mod, "CallWorker", _SyncWorker)
+    monkeypatch.setattr(mod.ata_link, "link_info", lambda device: {"ata": "1"})
     store = DeviceStateStore()
     for p, s in (("/dev/sda", "SA"), ("/dev/sdb", "SB")):
         store._devices[p] = DeviceSnapshot(

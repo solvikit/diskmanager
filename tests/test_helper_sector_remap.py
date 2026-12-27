@@ -86,6 +86,7 @@ def test_sector_remap_cmd_rejects_serial_mismatch(tmp_path, monkeypatch):
 def test_sector_remap_cmd_rejects_mounted(tmp_path, monkeypatch):
     monkeypatch.setattr(_HELPER, "_RECOVERY_DIR", tmp_path)
     monkeypatch.setattr(_HELPER, "_SURFACE_DIR", tmp_path)
+    monkeypatch.setattr(_HELPER, "_device_via_usb", lambda d: False)
     mounts = [{"device": "/dev/sdb1", "mountpoint": "/mnt/data"}]
     with patch.object(_HELPER, "_device_serial_smartctl", return_value="SN1"), \
          patch.object(_HELPER, "_get_mounts_for_device", return_value=mounts):

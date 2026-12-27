@@ -122,11 +122,11 @@ class _CooldownTracker:
         self._cooldown = cooldown_s
 
     def is_cooling(self, device: str) -> bool:
-        last = self._last.get(device, 0.0)
+        last = self._last.get(device, float("-inf"))
         return (time.monotonic() - last) < self._cooldown
 
     def remaining(self, device: str) -> float:
-        last = self._last.get(device, 0.0)
+        last = self._last.get(device, float("-inf"))
         return max(0.0, self._cooldown - (time.monotonic() - last))
 
     def mark(self, device: str) -> None:

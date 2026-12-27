@@ -106,7 +106,9 @@ class Notifier:
         cooldown = cooldown_override if cooldown_override is not None else self._cooldown
         now = time.monotonic()
 
-        last = self._last_sent.get(dedup_key, 0.0)
+        # -inf, а не 0: monotonic() отсчитывается от загрузки, и с нулём первое
+        # уведомление терялось, пока компьютер работает меньше паузы.
+        last = self._last_sent.get(dedup_key, float("-inf"))
         if now - last < cooldown:
             logger.debug(
                 "Notification suppressed by cooldown (key=%r, remaining=%.0fs)",
