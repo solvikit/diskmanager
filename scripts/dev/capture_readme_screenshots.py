@@ -1,9 +1,9 @@
 """Снять скриншоты для README на выдуманных дисках.
 
-Английские лежат в docs/screenshots/, русские — в docs/screenshots/ru/.
+Английские лежат в docs/screenshots/, остальные — в docs/screenshots/<язык>/.
 
 Запуск (НЕ из pytest):
-    QT_QPA_PLATFORM=offscreen venv/bin/python3 scripts/dev/capture_readme_screenshots.py [en|ru]
+    QT_QPA_PLATFORM=offscreen venv/bin/python3 scripts/dev/capture_readme_screenshots.py [en|ru|zh_CN|…]
 
 Настройки, история и диски этого компьютера не читаются: домашняя папка
 временная, внешние программы отключены.
@@ -21,12 +21,13 @@ from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 LANG = sys.argv[1] if len(sys.argv) > 1 else "en"
-OUT = ROOT / "docs" / "screenshots" / {"en": "", "ru": "ru"}[LANG]
+OUT = ROOT / "docs" / "screenshots" / ("" if LANG == "en" else LANG)
+OUT.mkdir(parents=True, exist_ok=True)
 TMP = tempfile.TemporaryDirectory(prefix="dm-shots-")
 os.environ["HOME"] = TMP.name
 for _var in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME"):
     os.environ.pop(_var, None)
-os.environ["LANGUAGE"] = os.environ["LANG"] = {"en": "en_US", "ru": "ru_RU"}[LANG] + ".UTF-8"
+os.environ["LANGUAGE"] = os.environ["LANG"] = {"en": "en_US", "ru": "ru_RU"}.get(LANG, LANG) + ".UTF-8"
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, str(ROOT))
 

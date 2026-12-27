@@ -1,12 +1,18 @@
-# DiskManager
+<p align="center">
+  <img src="resources/diskmanager.svg" width="96" alt="">
+</p>
 
-**[English](README.md)** · Русский
+<h1 align="center">DiskManager</h1>
 
-[![CI](https://github.com/solvikit/diskmanager/actions/workflows/ci.yml/badge.svg)](https://github.com/solvikit/diskmanager/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/solvikit/diskmanager)](https://github.com/solvikit/diskmanager/releases/latest)
-[![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue)](LICENSE)
+<p align="center"><a href="README.md">English</a> · <b>Русский</b> · <a href="docs/README.zh-CN.md">简体中文</a> · <a href="docs/README.es.md">Español</a> · <a href="docs/README.pt-BR.md">Português</a> · <a href="docs/README.de.md">Deutsch</a> · <a href="docs/README.fr.md">Français</a></p>
 
-> **Важно:** DiskManager предназначен для мониторинга состояния дисков. Перед использованием операций восстановления обязательно сделайте резервные копии. См. [Предупреждения о рисках](docs/RISK_WARNINGS.md).
+<p align="center">
+  <a href="https://github.com/solvikit/diskmanager/actions/workflows/ci.yml"><img src="https://github.com/solvikit/diskmanager/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/solvikit/diskmanager/releases/latest"><img src="https://img.shields.io/github/v/release/solvikit/diskmanager" alt="Release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-blue" alt="License: GPL-3.0-only"></a>
+</p>
+
+> **Важно:** DiskManager предназначен для мониторинга состояния дисков. Перед использованием операций восстановления обязательно сделайте резервные копии. См. [Предупреждения о рисках](docs/RISK_WARNINGS.ru.md).
 
 Программа для Linux следит за здоровьем дисков и предупреждает раньше, чем пропадут данные. Она живёт в трее, читает SMART проверенными утилитами и объясняет результат простыми словами: что происходит и на что можно нажимать без риска.
 
@@ -72,7 +78,7 @@ venv/bin/python3 main.py
 
 - [Режимы работы](docs/OPERATION_MODES.md) — подробное описание всех режимов интерфейса и мониторинга
 - [Технические заметки](docs/TECHNICAL.ru.md) — `config.ini`, `controller:ataN`, внутреннее устройство
-- [Предупреждения о рисках](docs/RISK_WARNINGS.md) — критически важная информация о безопасности
+- [Предупреждения о рисках](docs/RISK_WARNINGS.ru.md) — критически важная информация о безопасности
 - [Пользовательская справка](resources/help/ru.md) — полное руководство пользователя
 - [Контекст для ИИ/разработчиков](docs/AI_CONTEXT.md) — техническая документация
 - [Участие в разработке](CONTRIBUTING.ru.md) — окружение, проверки, переводы

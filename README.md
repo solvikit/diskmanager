@@ -1,10 +1,16 @@
-# DiskManager
+<p align="center">
+  <img src="resources/diskmanager.svg" width="96" alt="">
+</p>
 
-**English** · [Русский](README.ru.md)
+<h1 align="center">DiskManager</h1>
 
-[![CI](https://github.com/solvikit/diskmanager/actions/workflows/ci.yml/badge.svg)](https://github.com/solvikit/diskmanager/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/solvikit/diskmanager)](https://github.com/solvikit/diskmanager/releases/latest)
-[![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue)](LICENSE)
+<p align="center"><b>English</b> · <a href="README.ru.md">Русский</a> · <a href="docs/README.zh-CN.md">简体中文</a> · <a href="docs/README.es.md">Español</a> · <a href="docs/README.pt-BR.md">Português</a> · <a href="docs/README.de.md">Deutsch</a> · <a href="docs/README.fr.md">Français</a></p>
+
+<p align="center">
+  <a href="https://github.com/solvikit/diskmanager/actions/workflows/ci.yml"><img src="https://github.com/solvikit/diskmanager/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/solvikit/diskmanager/releases/latest"><img src="https://img.shields.io/github/v/release/solvikit/diskmanager" alt="Release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-blue" alt="License: GPL-3.0-only"></a>
+</p>
 
 > **Important:** DiskManager is a disk-health monitoring tool. Always make backups before using any recovery features. See [Risk warnings](docs/RISK_WARNINGS.md).
 
@@ -73,14 +79,14 @@ The kernel lets only root send SMART commands to a disk, so DiskManager reads SM
 
 ## Documentation
 
-- [Operation modes](docs/OPERATION_MODES.md) — interface and monitoring modes in detail
+- [Operation modes](docs/OPERATION_MODES.md) — interface and monitoring modes in detail (in Russian)
 - [Technical notes](docs/TECHNICAL.md) — `config.ini` reference, controller-error handling, internals
 - [Risk warnings](docs/RISK_WARNINGS.md) — critical safety information
 - [User help](resources/help/en.md) — the full user guide
-- [AI/developer context](docs/AI_CONTEXT.md) — technical documentation
+- [AI/developer context](docs/AI_CONTEXT.md) — technical documentation (in Russian)
 - [Contributing](CONTRIBUTING.md) — environment, checks, translations
 - [Security policy](SECURITY.md) — how to report a vulnerability
-- [Developer onboarding](docs/ONBOARDING.md) — quick start for contributors
+- [Developer onboarding](docs/ONBOARDING.md) — quick start for contributors (in Russian)
 
 ### Safety
 
