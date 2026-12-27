@@ -1,0 +1,58 @@
+[ui]
+mode = auto
+language = ru
+theme = system
+start_minimized = False
+minimize_to_tray = True
+remember_last_device = True
+last_device = 
+window_mode = tray-first
+first_run_done = False
+open_window_on_critical = True
+open_window_on_recovery = False
+start_with_system = False
+
+[operation]
+mode = manual
+
+[monitoring]
+interval_seconds = 300
+smartctl_timeout = 12
+blocked_cooldown_seconds = 300
+d_check_interval_seconds = 0.2
+telemetry_enabled = True
+telemetry_interval_s = 2.0
+history_length = 1000
+
+[permissions]
+helper_fallback_enabled = true
+helper_mode = helper_only
+helper_path = /usr/libexec/diskmanager-helper.py
+
+[prognosis]
+enabled = True
+conservativeness = medium
+auto_recommend_safe_copy = True
+llm_enabled = False
+llm_mode = explain_only
+
+[notifications]
+status_change_alerts = True
+controller_error_alerts = True
+delivery_channel = tray
+
+[recovery]
+manual_mode_only = True
+triple_confirmation = True
+log_path = 
+
+[power_management]
+apply_on_startup = false
+anti_wakeup_shield = true
+profiles_json = {}
+cycle_alert_threshold_24h = 15
+
+[advanced]
+debug_logging = False
+show_raw_smart = True
+

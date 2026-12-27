@@ -1,0 +1,30 @@
+name: "Feature request / Идея"
+description: "Suggest an improvement or a new feature / Предложить улучшение"
+title: "[Idea]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: "You can write in English or Russian. / Можно писать по-русски."
+  - type: textarea
+    id: problem
+    attributes:
+      label: "What problem does it solve? / Какую задачу это решает?"
+      description: "Describe the scenario: \"I need X because Y\". A real case with your disk is best."
+      placeholder: "I check used disks and want to..."
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: "Proposed solution / Предлагаемое решение"
+      description: "How it could look in DiskManager"
+    validations:
+      required: false
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: "Alternatives considered / Альтернативы"
+      description: "Other tools (gnome-disks, smartctl, f3) and why they are not enough"
+    validations:
+      required: false

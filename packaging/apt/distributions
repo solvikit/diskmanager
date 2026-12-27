@@ -1,0 +1,8 @@
+Codename: stable
+Suite: stable
+Components: main
+Architectures: amd64 arm64 i386 source
+Origin: DiskManager
+Label: DiskManager
+Description: DiskManager APT repository
+SignWith: !env DISKMANAGER_REPO_KEY

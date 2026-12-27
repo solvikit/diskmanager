@@ -1,0 +1,11 @@
+F3 write 7.2
+Copyright (C) 2010 Digirati Internet LTDA.
+This is free software; see the source for copying conditions.
+
+Free space: 3.74 GB
+Creating file 1.h2w ... OK!
+Creating file 2.h2w ... OK!
+Creating file 3.h2w ... OK!
+Creating file 4.h2w ... OK!
+Free space: 0.00 Byte
+Average writing speed: 2.22 MB/s

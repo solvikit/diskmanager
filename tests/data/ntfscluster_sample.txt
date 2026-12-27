@@ -1,0 +1,11 @@
+Searching for sector 0
+Inode 7 /$Boot/$DATA
+* one inode found
+Searching for sector range 0-64
+Inode 0 /$MFT/$DATA
+Inode 0 /$MFT/$BITMAP
+Inode 7 /$Boot/$DATA
+* 2 inodes found
+===
+Searching for sector 1000
+* no inode found

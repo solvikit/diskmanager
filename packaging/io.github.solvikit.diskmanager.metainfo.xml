@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.solvikit.diskmanager</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <name translate="no">DiskManager</name>
+  <summary>Monitor disk health and repair drives safely</summary>
+  <summary xml:lang="zh_CN">监视磁盘健康并安全修复磁盘</summary>
+  <summary xml:lang="uk">Стежить за станом дисків і допомагає безпечно їх ремонтувати</summary>
+  <summary xml:lang="tr">Disk sağlığını izleyin ve diskleri güvenle onarın</summary>
+  <summary xml:lang="ru">Следит за здоровьем дисков и помогает безопасно их чинить</summary>
+  <summary xml:lang="pt_BR">Monitore a saúde dos discos e repare-os com segurança</summary>
+  <summary xml:lang="pl">Monitoruj stan dysków i bezpiecznie je naprawiaj</summary>
+  <summary xml:lang="ko">디스크 상태를 모니터링하고 안전하게 복구</summary>
+  <summary xml:lang="ja">ディスクの健康状態を監視し、安全に修復</summary>
+  <summary xml:lang="it">Controlla lo stato dei dischi e riparali in sicurezza</summary>
+  <summary xml:lang="fr">Surveiller l’état des disques et les réparer en toute sécurité</summary>
+  <summary xml:lang="es">Supervisa el estado de los discos y repáralos de forma segura</summary>
+  <summary xml:lang="de">Laufwerkszustand überwachen und Laufwerke sicher reparieren</summary>
+  <summary xml:lang="cs">Sledujte stav disků a bezpečně je opravujte</summary>
+  <summary xml:lang="ar">مراقبة صحة الأقراص وإصلاحها بأمان</summary>
+  <description>
+    <p>DiskManager watches the health of hard disks and SSDs, explains problems in plain words and helps to copy data from a failing drive.</p>
+    <p xml:lang="zh_CN">DiskManager 监视硬盘和固态硬盘的健康状况，用通俗的语言说明问题，并帮助从即将损坏的磁盘中复制数据。</p>
+    <p xml:lang="uk">DiskManager стежить за станом жорстких дисків і SSD, пояснює проблеми простими словами й допомагає скопіювати дані з диска, що виходить з ладу.</p>
+    <p xml:lang="tr">DiskManager, sabit disklerin ve SSD’lerin sağlığını izler, sorunları basit bir dille açıklar ve arızalanan bir diskten veri kopyalamaya yardımcı olur.</p>
+    <p xml:lang="ru">DiskManager следит за здоровьем жёстких дисков и SSD, объясняет проблемы простыми словами и помогает скопировать данные с умирающего диска.</p>
+    <p xml:lang="pt_BR">O DiskManager acompanha a saúde de discos rígidos e SSDs, explica os problemas em palavras simples e ajuda a copiar os dados de um disco com falha.</p>
+    <p xml:lang="pl">DiskManager obserwuje stan dysków twardych i SSD, wyjaśnia problemy prostymi słowami i pomaga skopiować dane z psującego się dysku.</p>
+    <p xml:lang="ko">DiskManager는 하드 디스크와 SSD의 상태를 감시하고, 문제를 쉬운 말로 설명하며, 고장 나고 있는 디스크에서 데이터를 복사하도록 도와줍니다.</p>
+    <p xml:lang="ja">DiskManager はハードディスクと SSD の健康状態を監視し、問題をわかりやすい言葉で説明し、故障しかけたディスクからのデータのコピーを支援します。</p>
+    <p xml:lang="it">DiskManager controlla lo stato di dischi rigidi e SSD, spiega i problemi con parole semplici e aiuta a copiare i dati da un disco che si sta guastando.</p>
+    <p xml:lang="fr">DiskManager surveille l’état des disques durs et des SSD, explique les problèmes avec des mots simples et aide à copier les données d’un disque défaillant.</p>
+    <p xml:lang="es">DiskManager vigila el estado de los discos duros y SSD, explica los problemas con palabras sencillas y ayuda a copiar los datos de un disco que está fallando.</p>
+    <p xml:lang="de">DiskManager überwacht den Zustand von Festplatten und SSDs, erklärt Probleme in einfachen Worten und hilft, Daten von einem ausfallenden Laufwerk zu kopieren.</p>
+    <p xml:lang="cs">DiskManager sleduje stav pevných disků a SSD, vysvětluje problémy jednoduchými slovy a pomáhá zkopírovat data ze selhávajícího disku.</p>
+    <p xml:lang="ar">يراقب DiskManager صحة الأقراص الصلبة وأقراص SSD، ويشرح المشكلات بكلمات بسيطة، ويساعد على نسخ البيانات من قرص يوشك أن يتعطل.</p>
+  </description>
+  <launchable type="desktop-id">diskmanager.desktop</launchable>
+  <developer id="io.github.solvikit">
+    <name translate="no">EvgeniiFedortsov</name>
+  </developer>
+  <url type="homepage">https://github.com/solvikit/diskmanager</url>
+  <url type="bugtracker">https://github.com/solvikit/diskmanager/issues</url>
+  <content_rating type="oars-1.1"/>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/solvikit/diskmanager/main/docs/screenshots/summary.png</image>
+      <caption>Tray summary: disks at a glance</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/solvikit/diskmanager/main/docs/screenshots/diagnostics.png</image>
+      <caption>Diagnostics: health, self-tests, cable and port checks</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/solvikit/diskmanager/main/docs/screenshots/recovery.png</image>
+      <caption>Data recovery with safety confirmations</caption>
+    </screenshot>
+  </screenshots>
+  <releases>
+    <release version="1.2.0" date="2026-12-28"/>
+    <release version="1.1.0" date="2026-12-27"/>
+  </releases>
+</component>

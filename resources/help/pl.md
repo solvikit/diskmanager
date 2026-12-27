@@ -1,0 +1,272 @@
+# Pomoc DiskManager
+
+## Szybki start
+
+- DiskManager uruchamia się razem z systemem i działa w zasobniku systemowym (obok zegara).
+- Sam pilnuje dysków: odpytuje je co 5 minut i informuje, gdy coś jest nie tak.
+- Kliknij ikonę w zasobniku, aby zobaczyć stan lub otworzyć okno programu.
+- Aby sprawdzić dysk od razu, naciśnij **Sprawdź teraz** na jego karcie.
+
+## Co oznaczają kolory
+
+Ikona w zasobniku pokazuje najgorszy stan spośród wszystkich dysków:
+
+- **Zielony** — wszystkie dyski są w porządku. Na karcie: **Wszystko dobrze**.
+- **Żółty** — jest ostrzeżenie: otwórz program i przeczytaj przyczynę. Na karcie: **Wymaga uwagi**.
+- **Czerwony** — poważny problem: jak najszybciej skopiuj ważne pliki. Na karcie: **Dysk może ulec awarii**.
+- **Czarny** — dysk nie odpowiada lub połączenie się zrywa: najpierw sprawdź kabel i zasilanie. Na karcie: **Problem kontrolera lub kabla**.
+- **Szary** — nie ma jeszcze danych: dysk właśnie podłączono albo nie podaje swojego stanu (na przykład przez niektóre przejściówki USB). Na karcie: **Brak danych**.
+
+## Menu ikony w zasobniku
+
+Kliknij ikonę w zasobniku prawym przyciskiem myszy, aby otworzyć menu:
+
+![Menu ikony w zasobniku](images/pl/tray_menu.png)
+
+- **Stan** — wszystkie dyski z kolorowymi kropkami (kolory opisano powyżej), modelem i numerem seryjnym. Każdy dysk ma własne podmenu: sprawdzenie montowania, diagnostyka i kopiowanie danych tego dysku.
+- **Tryb: Auto** — pokazuje bieżący tryb operacji; kliknięcie przełącza go między automatycznym a ręcznym.
+- **Cofnij wszystkie zezwolenia AI** — natychmiast cofa wszystko, na co pozwolono AI. Pozycja pokazuje liczbę aktywnych zezwoleń; jeśli ich nie ma, jest nieaktywna.
+- **Otwórz program** — otwiera okno programu.
+- **Zakończ** — całkowicie zamyka program; monitorowanie dysków ustaje.
+
+Pozostałe pozycje otwierają sekcje programu o tych samych nazwach.
+
+Tak wygląda lista dysków w pozycji **Stan**:
+
+![Menu ikony w zasobniku](images/pl/tray_status.png)
+
+## Sekcje programu
+
+- **Przegląd** — karta każdego dysku: ocena prostymi słowami, przyczyna i przycisk z właściwym działaniem. **Szczegóły** otwiera wskaźniki SMART, wykresy i prognozę.
+- **Historia sprawdzeń** — wszystkie kontrole i działania dla wszystkich dysków, z filtrami. Raport każdej kontroli można otworzyć, skopiować lub zapisać.
+- **Diagnostyka** — osobne kontrole: autotest, powierzchnia, dziennik błędów, kabel i port, wykrywanie podrobionych pendrive’ów.
+- **Konserwacja** — zwalnianie nieużywanego miejsca SSD (TRIM), oszczędzanie energii i hałas, naprawa sektorów, oprogramowanie układowe, restart zawieszonego dysku. Przycisk **Wymaż dysk…** wypełnia dysk zerami przed sprzedażą: danych nie da się odzyskać.
+- **Odzyskiwanie danych** — kopia psującego się dysku, szukanie usuniętych plików, odzyskiwanie partycji, sprawdzanie systemu plików.
+- **Test szybkości** — szybkość odczytu i zapisu w porównaniu z normą dla tego typu dysku. **Szybki wykres prędkości…** w około minutę pokazuje prędkość na całym dysku i niczego nie zapisuje.
+- **Ustawienia** — język, wygląd, rozmiar czcionki, uruchamianie, częstotliwość kontroli, dostęp AI, składniki.
+
+## Pełna kontrola dysku
+
+Przycisk **Sprawdź teraz** na karcie dysku otwiera pełną kontrolę. Przebiega ona krokami: stan SMART, dziennik błędów dysku, dziennik systemowy, czas odpowiedzi, krótki autotest i prognoza. Długie kroki wybiera się osobno: odczyt całej powierzchni, długi autotest, test szybkości, kontrola pendrive’a.
+
+- Kontrolę można wstrzymać, zatrzymać i dokończyć później, nawet po ponownym uruchomieniu programu.
+- Pojedynczy krok można uruchomić osobno przyciskiem **Tylko ten**.
+- W czasie kontroli komputer sam się nie uśpi.
+- Na końcu widać wynik: **Dysk sprawny**, **Są uwagi**, **Skopiuj ważne dane** lub **Sprawdzanie niedokończone**.
+- **Zapisz raport** zapisuje wynik do pliku, a wpis pozostaje w sekcji **Historia sprawdzeń**.
+
+## Kiedy program ostrzega
+
+Powiadomienie przychodzi w tych przypadkach:
+
+- **Ogólny stan zmienił się na żółty lub czerwony.** Powiadomienie przychodzi w chwili zmiany. Dopóki kolor się nie zmieni, program go nie powtarza, nawet jeśli uwaga pojawi się przy kolejnym dysku. Pełny obraz zawsze pokazuje **Przegląd**.
+- **Dysk przestał odpowiadać.** Program znalazł w dzienniku systemowym błędy połączenia z dyskiem albo nie doczekał się odpowiedzi. Ikona robi się czarna i otwiera się okno programu.
+- **Szybko rośnie zużycie mechaniki.** Dysk twardy zaparkował głowice lub zatrzymał się ponad 15 razy w ciągu 24 godzin. Powtórka najwyżej co 6 godzin. Zwykle pomaga łagodniejszy tryb w bloku **Oszczędzanie energii i hałas**.
+- **AI prosi o zgodę** na test lub naprawę (zobacz sekcję o asystentach AI).
+
+Aby powiadomienia nie męczyły, to samo ostrzeżenie o dysku przychodzi najwyżej raz na 5 minut, a krytyczne najwyżej raz na minutę.
+
+**Jak to ustawić.** Ostrzeżenia o stanie dysków włącza pozycja **Powiadom, jeśli dysk ma problem** w sekcji **Ustawienia**. Powiadomienia o błędach kontrolera i sposób dostarczania są w tym samym miejscu, pod przyciskiem **Dla specjalistów…**.
+
+## Jak liczone są błędy
+
+Dysk sam prowadzi liczniki błędów. Większość sumuje się przez całe życie dysku i nigdy się nie zeruje, dlatego stare błędy same w sobie nie są powodem do niepokoju.
+
+**Główna zasada: niepokoi wzrost, a nie sama liczba.** Program zapamiętuje stan licznika według numeru seryjnego dysku. Jeśli wzrósł, ostrzeżenie utrzymuje się 7 dni od ostatniego wzrostu. Jeśli licznik stoi przez 7 dni (na przykład po wymianie kabla), ostrzeżenie znika samo.
+
+- Przy pierwszym kontakcie z dyskiem bieżąca liczba staje się punktem odniesienia.
+- Jeśli numer seryjny jest nieznany, wzrostu nie da się sprawdzić i każda liczba większa od zera jest traktowana jako problem.
+- Niestabilne sektory są wyjątkiem: to nie nagromadzona historia, lecz problem w tej chwili, dlatego zawsze wywołują alarm.
+- Wyjątkiem są też uszkodzenia samego dysku (sektory zastąpione i niekorygowalne, błędy nośnika): dopóki program nie upewni się, że liczba nie rośnie, stan jest żółty. Jeśli nie rośnie, stan jest zielony, a od 50 pojawia się uwaga o starych uszkodzeniach. Błędy nośnika NVMe dają stan żółty przy dowolnej liczbie.
+
+| Wskaźnik | Żółty | Czerwony |
+|---|---|---|
+| Temperatura dysku SATA | od 45 °C | od 65 °C |
+| Temperatura NVMe | od 70 °C | od 80 °C |
+| Zastąpione sektory, SATA (rosną) | od 1 | od 50 |
+| Niestabilne sektory | — | od 1 |
+| Niekorygowalne błędy odczytu (rosną) | — | od 1 |
+| Błędy przesyłania wewnątrz dysku, End-to-End (rosną) | — | od 1 |
+| Dysk nie odpowiedział na czas (rośnie) | od 1 | od 10 |
+| Błędy kabla, CRC (rosną) | od 1 | nigdy |
+| Zużycie NVMe | od 85% | od 98% |
+| Zużycie innych SSD | od 80% | od 95% |
+| Pamięć zapasowa NVMe | blisko progu | na progu lub poniżej |
+| Błędy integralności NVMe (rosną) | od 1 | — |
+| Wpis w dzienniku błędów dysku | w ostatnich 24 godzinach pracy | — |
+| Autotest lub ogólna ocena SMART | — | niezaliczone |
+
+Błędy kabla nigdy nie zmieniają koloru dysku na czerwony: prawie zawsze winny jest kabel lub złącze, a nie sam dysk.
+
+## Jak powstaje prognoza
+
+Prognoza pokazuje ryzyko awarii, oczekiwany czas i pewność oceny. Obliczają ją reguły programu, a nie AI.
+
+- Każdy problem dodaje punkty: wskaźnik poniżej progu producenta — 20, rosnący licznik krytyczny — 15, mniej ważny — 5. Liczą się też temperatura, zużycie i czas pracy.
+- Suma punktów daje poziom: **Niskie** — poniżej 15, **Średnie** — od 15, **Wysokie** — od 40, **Krytyczne** — od 70.
+- Lista **Czułość** pod przyciskiem **Dla specjalistów…** zmienia surowość: przy wysokiej progi są niższe o 10 punktów, przy niskiej wyższe o 10.
+- To prawdopodobieństwo, a nie gwarancja. Dysk może zepsuć się bez ostrzeżenia, dlatego kopia zapasowa jest potrzebna zawsze.
+
+## Co robić, gdy dysk może się zepsuć
+
+1. **Skopiuj ważne pliki** na inny dysk lub do chmury. To najważniejsze.
+2. Jeśli dysk się zawiesza, stuka lub znika, otwórz **Odzyskiwanie danych** → **Skopiuj cały dysk**: kopiowanie zacznie się od zdrowych obszarów.
+3. **Nie formatuj i nie naprawiaj dysku**, dopóki dane nie są skopiowane: to przyspiesza awarię.
+4. Nie uruchamiaj komputera ponownie bez potrzeby: dysk może już nie wystartować.
+5. Jeśli nie masz pewności, naciśnij **Zgłoś problem** w tej sekcji i wyślij plik specjaliście.
+
+## Czym różni się HDD od SSD
+
+- **HDD** — dysk twardy z wirującymi talerzami. Wolniejszy, hałasuje, boi się uderzeń, zużywa się mechanicznie. Tańszy przy tej samej pojemności.
+- **SSD** — pamięć bez ruchomych części. Szybszy, cichy, nie boi się wstrząsów, ale ma ograniczoną liczbę zapisów.
+- **NVMe** — najszybszy rodzaj SSD, podłączany bezpośrednio do płyty głównej.
+
+Program dobiera kontrole do typu dysku: w HDD ważniejszy jest stan powierzchni, w SSD — pozostała żywotność.
+
+## Dlaczego przez USB brakuje części danych
+
+Wiele przejściówek USB **nie przepuszcza** danych autodiagnostyki dysku i program nie może ich uzyskać.
+
+- To nie usterka: dysk może być całkowicie zdrowy.
+- Na liście taki dysk jest zwykle szary.
+- Spróbuj innej przejściówki lub portu, a do dokładnej kontroli podłącz dysk wewnątrz komputera.
+- Kopiowanie plików i kontrola powierzchni przez USB zwykle działają.
+
+## Kopie zapasowe według harmonogramu
+
+DiskManager **nie robi** kopii zapasowych według harmonogramu. Służą do tego sprawdzone programy:
+
+- **[Déjà Dup](https://wiki.gnome.org/Apps/DejaDup)** — proste automatyczne kopiowanie plików.
+- **[Timeshift](https://github.com/teejee2008/timeshift)** — migawki systemu, aby cofnąć go po nieudanej aktualizacji.
+
+Sekcja **Odzyskiwanie danych** służy do czego innego: ratuje dane z dysku, który już się psuje. Uważnie sprawdź, który dysk wybrano jako cel: wszystko na nim zostanie skasowane.
+
+## Zgłaszanie problemu
+
+1. Naciśnij **Zgłoś problem** w tej sekcji i wybierz, gdzie zapisać archiwum ZIP.
+2. Dołącz archiwum do zgłoszenia problemu na [GitHubie](https://github.com/solvikit/diskmanager/issues).
+3. Zawiera tylko informacje techniczne: stan dysku, historię kontroli, prognozę i dane systemu. **Nie ma tam plików osobistych**, a numer seryjny jest ukryty, ale jest model dysku.
+
+Jeśli dysków jest kilka, archiwum dotyczy wybranego, a gdy żaden nie jest wybrany — pierwszego z listy.
+
+## Tryb prosty i ekspercki
+
+- **Prosty** — zalecany wszystkim: zrozumiałe teksty i tylko bezpieczne działania.
+- **Ekspercki** — szczegóły techniczne i niebezpieczne operacje.
+
+**Jak włączyć:** **Ustawienia** → **Dla specjalistów…** → **Zaawansowane** → **Tryb eksperta** → **Włącz**. Trzeba wpisać zdanie `I KNOW WHAT I AM DOING`. Wyłącza go ten sam przycisk, bez potwierdzenia.
+
+**Co się pojawia:** karty **Zależności i baza wiedzy** i **Serwer MCP**, naprawa systemu plików, sprzętowy reset dysku i techniczne opisy kontroli.
+
+Osobno działa przełącznik trybu operacji w menu ikony: w trybie **Auto** program tylko obserwuje, a niebezpieczne działania są dostępne wyłącznie w trybie **Ręczny**.
+
+## Ustawienia i składniki
+
+- **Język i rozmiar czcionki.** Nowy język działa po ponownym uruchomieniu programu.
+- **Częstotliwość kontroli.** Od jednej kontroli na minutę do jednej na godzinę; zwykle wystarcza 5 minut.
+- **Powiadomienia e-mail…** Program wyśle e-mail, gdy dysk zacznie zawodzić. E-maile są wysyłane tylko wtedy, gdy program działa.
+- **Składniki.** Na dole sekcji widać, których programów brakuje i do czego służą. Zainstalujesz je przyciskiem **Zainstaluj**.
+- Ustawienia są w `~/.config/diskmanager/config.ini`, historia w `~/.local/share/diskmanager/`.
+
+## Asystenci AI: połączenie przez MCP
+
+Program można połączyć z asystentem AI, który obsługuje protokół MCP (na przykład Claude, Cursor lub Windsurf). Będzie mógł czytać dane o dyskach, wyjaśniać je prostymi słowami, a za Twoją zgodą uruchamiać kontrole. Domyślnie dostęp jest wyłączony.
+
+**Jak połączyć:**
+
+1. W programie otwórz **Ustawienia** → **Dostęp AI** i włącz **Zezwól asystentom AI korzystać z programu**.
+2. Dodaj serwer do ustawień MCP swojego asystenta AI:
+
+```
+{
+  "mcpServers": {
+    "diskmanager": {
+      "command": "/opt/diskmanager/bin/diskmanager-mcp",
+      "args": ["--transport", "stdio"]
+    }
+  }
+}
+```
+
+3. W Claude Code wystarczy jedno polecenie: `claude mcp add diskmanager -- /opt/diskmanager/bin/diskmanager-mcp`
+4. Uruchom ponownie asystenta AI i zapytaj: „Jakie dyski są podłączone?”
+
+**Co AI może odczytać:** listę dysków, wskaźniki SMART, prognozę, historię kontroli, dziennik błędów dysku i zmianę dowolnego wskaźnika w czasie.
+
+**Ważne o prywatności.** Sam program nie wysyła danych o dyskach do internetu. Asystent AI otrzymuje jednak modele, numery seryjne i wskaźniki dysków, a jeśli działa w chmurze, te dane trafią do jego właściciela. Jeśli Ci to nie odpowiada, użyj lokalnej AI (sekcja o Ollama).
+
+## Analiza i prognoza z pomocą AI
+
+Gdy asystent jest połączony, pytaj zwykłymi słowami. Przykłady:
+
+- „Sprawdź stan wszystkich dysków i powiedz, który wymienić najpierw”.
+- „Pokaż, jak zmieniały się zastąpione sektory na /dev/sda, i wyjaśnij, czy wzrost przyspiesza”.
+- „Porównaj ostatnią kontrolę powierzchni z poprzednią”.
+- „Przeczytaj dziennik błędów dysku: problem jest w dysku czy w kablu?”
+- „Zrób prognozę na pół roku na podstawie zużycia SSD i temperatury”.
+- „Ułóż plan: co sprawdzić dziś, a co za miesiąc”.
+
+**Jak uzyskać przydatną odpowiedź:**
+
+- Pozwól programowi popracować przynajmniej kilka dni: trendy powstają z zebranej historii.
+- Proś AI o podanie wskaźników i dat, na których opiera wniosek, i porównaj je z programem.
+- Prognoza AI to opinia. Nie zmienia oceny programu, a decyzja o wymianie dysku należy do Ciebie.
+
+**Testy i naprawa na prośbę AI.** Trzy pozycje w bloku **Dostęp AI** pozwalają AI prosić o działania. Wszystkie są domyślnie wyłączone:
+
+- **Testy bez zapisu: autotest, sprawdzanie powierzchni** — dane się nie zmieniają.
+- **Naprawa systemu plików i test badblocks** — zapisuje na dysku, więc najpierw zrób kopię.
+- **Niebezpieczne działania: ponowny zapis sektorów i reset dysku** — część danych może zostać utracona.
+
+**Jak to przebiega:**
+
+1. AI prosi i pojawia się okno: który dysk, co chce zrobić, na jak długo i po co.
+2. **Zezwól…** zapyta o hasło, **Zmień zakres** pozwoli usunąć to, co zbędne. Zamknięcie okna oznacza odmowę.
+3. Niebezpieczne działania wymagają osobnego zaznaczenia i odpowiedzi, czy istnieje kopia danych.
+4. Po upływie czasu AI nie zacznie niczego nowego, ale rozpoczęte zadanie dokończy. **Cofnij wszystkie zezwolenia AI** zatrzymuje także to.
+
+Na dysku systemowym AI może uruchomić tylko autotest. Formatowanie, kasowanie i kopiowanie dysków nigdy nie jest dostępne dla AI.
+
+## Lokalna AI (Ollama)
+
+Funkcja eksperymentalna: model na Twoim komputerze wyjaśnia prognozę prostymi słowami. Dane nie trafiają do sieci. **Ryzyko zawsze oceniają reguły programu**, a tekst AI na nie nie wpływa.
+
+1. Zainstaluj Ollama: `curl -fsSL https://ollama.com/install.sh | sh`
+2. Pobierz model, na przykład: `ollama pull qwen2.5:3b`
+3. Otwórz **Ustawienia** → **Dla specjalistów…** i włącz **Włącz warstwę LLM (wyjaśnienia i zalecenia)**.
+4. Naciśnij **Sprawdź połączenie** i w razie potrzeby wybierz model.
+
+- **Tryby:** **Tylko wyjaśnienia** lub **Wyjaśnienia + zalecenia** (porady są oznaczone osobno).
+- **Gdzie to widać:** w bloku **Wyjaśnienie AI (eksperymentalne)** w prognozie i w wierszu raportu pełnej kontroli.
+- Model otrzymuje tylko fakty techniczne: typ dysku, temperaturę, znalezione problemy. Numer seryjny i ścieżki plików nie są przekazywane.
+- Jeśli Ollama jest wyłączona lub długo odpowiada, blok po prostu się nie pojawia.
+- Małe modele mogą się mylić i gorzej znać niektóre języki.
+
+## Skróty klawiszowe
+
+- **F5** — odśwież stan dysków.
+- **F1** — otwórz pomoc.
+- **Ctrl + ,** — otwórz ustawienia.
+
+## Częste pytania
+
+**Program nie widzi dysku.** Podłącz go ponownie. Jeśli nie ma go też w innych programach, problem jest w kablu, porcie lub samym dysku.
+
+**Pojawia się prośba o hasło administratora.** Niektóre kontrole wymagają uprawnień systemowych. Jeśli anulujesz, kontrola po prostu się nie uruchomi.
+
+**Błędów jest dużo, a dysk jest zielony.** Tak ma być, jeśli błędy są stare i już nie rosną. Więcej w sekcji o licznikach.
+
+**Jak całkowicie zamknąć program.** Prawy przycisk na ikonie w zasobniku → **Zakończ**. Jeśli tylko zamkniesz okno, monitorowanie będzie działać dalej.
+
+**Czy można pracować z terminala?** Tak, do odczytu danych: `/opt/diskmanager/bin/diskmanager-cli status`. Wszystkie polecenia pokaże `--help`.
+
+## Dla doświadczonych: techniki na poziomie Victorii
+
+- **Sprawdzanie powierzchni** — odczyt całego dysku z mapą opóźnień. Obszary wolniejsze niż 150 ms dają się jeszcze odczytać, ale z trudem. Dane się nie zmieniają. Program zapamiętuje wolne i nieczytelne miejsca, a raport z następnej kontroli pokazuje, które pozostały, zniknęły lub się pojawiły.
+- **Odświeżanie wolnych bloków** — wolny blok jest odczytywany i zapisywany z powrotem tymi samymi danymi, a dysk sam decyduje, czy zastąpić sektor. Tylko dla HDD bez przejściówki USB. Program sam odmontuje partycje, a potem zamontuje je z powrotem. Po zapisie ponownie odczyta bloki, a mapa pokaże nowy czas odpowiedzi. Najpierw zrób kopię: zanik zasilania podczas zapisu zniszczy blok.
+- **Test pozycjonowania** — odczyty ze skokami głowic. Równe 5–15 ms to norma dla HDD, duży rozrzut oznacza zużytą mechanikę. Dane się nie zmieniają.
+- **AAM** — stare ustawienie „ciszej lub szybciej”. Dyski nowsze niż z 2010 roku zwykle je ignorują.
+- **HPA i DCO** — ukryty obszar i fabryczne ustawienie pojemności. Tylko podgląd: usunięcie może uszkodzić partycje.
+- **Hasło dysku (ATA Security)** — widać tylko stan: zapomniane hasło blokuje dysk na zawsze.
+
+**Czego program celowo nie robi:** nie pracuje bezpośrednio z portami kontrolera, nie zmienia tabel serwisowych oprogramowania układowego i nie wyłącza głowic. Do tego potrzebny jest sprzęt laboratoryjny, taki jak PC-3000.

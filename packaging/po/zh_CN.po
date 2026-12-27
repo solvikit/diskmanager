@@ -1,0 +1,13 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: diskmanager\n"
+"Language: zh_CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Monitor disk health and repair drives safely"
+msgstr "监视磁盘健康并安全修复磁盘"
+
+msgid "DiskManager watches the health of hard disks and SSDs, explains problems in plain words and helps to copy data from a failing drive."
+msgstr "DiskManager 监视硬盘和固态硬盘的健康状况，用通俗的语言说明问题，并帮助从即将损坏的磁盘中复制数据。"

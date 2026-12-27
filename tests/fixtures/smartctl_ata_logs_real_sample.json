@@ -1,0 +1,418 @@
+{
+ "ata_smart_error_log": {
+  "summary": {
+   "revision": 1,
+   "count": 578,
+   "logged_count": 5,
+   "table": [
+    {
+     "error_number": 578,
+     "lifetime_hours": 8616,
+     "completion_registers": {
+      "error": 64,
+      "status": 81,
+      "count": 0,
+      "lba": 6512608,
+      "device": 0
+     },
+     "error_description": "Error: UNC at LBA = 0x00635fe0 = 6512608",
+     "previous_commands": [
+      {
+       "registers": {
+        "command": 37,
+        "features": 0,
+        "count": 0,
+        "lba": 6512447,
+        "device": 64,
+        "device_control": 0
+       },
+       "powerup_milliseconds": 1343580,
+       "command_name": "READ DMA EXT"
+      },
+      {
+       "registers": {
+        "command": 37,
+        "features": 0,
+        "count": 8,
+        "lba": 6512599,
+        "device": 64,
+        "device_control": 0
+       },
+       "powerup_milliseconds": 1343456,
+       "command_name": "READ DMA EXT"
+      },
+      {
+       "registers": {
+        "command": 37,
+        "features": 0,
+        "count": 0,
+        "lba": 6512447,
+        "device": 64,
+        "device_control": 0
+       },
+       "powerup_milliseconds": 1339658,
+       "command_name": "READ DMA EXT"
+      },
+      {
+       "registers": {
+        "command": 37,
+        "features": 0,
+        "count": 8,
+        "lba": 6512599,
+        "device": 64,
+        "device_control": 0
+       },
+       "powerup_milliseconds": 1339584,
+       "command_name": "READ DMA EXT"
+      },
+      {
+       "registers": {
+        "command": 37,
+        "features": 0,
+        "count": 0,
+        "lba": 6512447,
+        "device": 64,
+        "device_control": 0
+       },
+       "powerup_milliseconds": 1335787,
+       "command_name": "READ DMA EXT"
+      }
+     ]
+    },
+    {
+     "error_number": 577,
+     "lifetime_hours": 8616,
+     "completion_registers": {
+      "error": 64,
+      "status": 81,
+      "count": 0,
+      "lba": 6512608,
+      "device": 0
+     },
+     "error_description": "Error: UNC at LBA = 0x00635fe0 = 6512608",
+     "previous_commands": [
+      {
+       "registers": {
+        "command": 37,
+        "features": 0,
+        "count": 0,
+        "lba": 6512447,
+        "device": 64,
+        "device_control": 0
+       },
+       "powerup_milliseconds": 1339658,
+       "command_name": "READ DMA EXT"
+      },
+      {
+       "registers": {
+        "command": 37,
+        "features": 0,
+        "count": 8,
+        "lba": 6512599,
+        "device": 64,
+        "device_control": 0
+       },
+       "powerup_milliseconds": 1339584,
+       "command_name": "READ DMA EXT"
+      },
+      {
+       "registers": {
+        "command": 37,
+        "features": 0,
+        "count": 0,
+        "lba": 6512447,
+        "device": 64,
+        "device_control": 0
+       },
+       "powerup_milliseconds": 1335787,
+       "command_name": "READ DMA EXT"
+      },
+      {
+       "registers": {
+        "command": 37,
+        "features": 0,
+        "count": 8,
+        "lba": 6512599,
+        "device": 64,
+        "device_control": 0
+       },
+       "powerup_milliseconds": 1335671,
+       "command_name": "READ DMA EXT"
+      },
+      {
+       "registers": {
+        "command": 37,
+        "features": 0,
+        "count": 0,
+        "lba": 6512447,
+        "device": 64,
+        "device_control": 0
+       },
+       "powerup_milliseconds": 1331874,
+       "command_name": "READ DMA EXT"
+      }
+     ]
+    },
+    {
+     "error_number": 576,
+     "lifetime_hours": 8616,
+     "completion_registers": {
+      "error": 64,
+      "status": 81,
+      "count": 0,
+      "lba": 6512608,
+      "device": 0
+     },
+     "error_description": "Error: UNC at LBA = 0x00635fe0 = 6512608",
+     "previous_commands": [
+      {
+       "registers": {
+        "command": 37,
+        "features": 0,
+        "count": 0,
+        "lba": 6512447,
+        "device": 64,
+        "device_control": 0
+       },
+       "powerup_milliseconds": 1335787,
+       "command_name": "READ DMA EXT"
+      },
+      {
+       "registers": {
+        "command": 37,
+        "features": 0,
+        "count": 8,
+        "lba": 6512599,
+        "device": 64,
+        "device_control": 0
+       },
+       "powerup_milliseconds": 1335671,
+       "command_name": "READ DMA EXT"
+      },
+      {
+       "registers": {
+        "command": 37,
+        "features": 0,
+        "count": 0,
+        "lba": 6512447,
+        "device": 64,
+        "device_control": 0
+       },
+       "powerup_milliseconds": 1331874,
+       "command_name": "READ DMA EXT"
+      },
+      {
+       "registers": {
+        "command": 37,
+        "features": 0,
+        "count": 8,
+        "lba": 6512591,
+        "device": 64,
+        "device_control": 0
+       },
+       "powerup_milliseconds": 1331800,
+       "command_name": "READ DMA EXT"
+      },
+      {
+       "registers": {
+        "command": 37,
+        "features": 0,
+        "count": 0,
+        "lba": 6512447,
+        "device": 64,
+        "device_control": 0
+       },
+       "powerup_milliseconds": 1328002,
+       "command_name": "READ DMA EXT"
+      }
+     ]
+    },
+    {
+     "error_number": 575,
+     "lifetime_hours": 8616,
+     "completion_registers": {
+      "error": 64,
+      "status": 81,
+      "count": 0,
+      "lba": 6512608,
+      "device": 0
+     },
+     "error_description": "Error: UNC at LBA = 0x00635fe0 = 6512608",
+     "previous_commands": [
+      {
+       "registers": {
+        "command": 37,
+        "features": 0,
+        "count": 0,
+        "lba": 6512447,
+        "device": 64,
+        "device_control": 0
+       },
+       "powerup_milliseconds": 1331874,
+       "command_name": "READ DMA EXT"
+      },
+      {
+       "registers": {
+        "command": 37,
+        "features": 0,
+        "count": 8,
+        "lba": 6512591,
+        "device": 64,
+        "device_control": 0
+       },
+       "powerup_milliseconds": 1331800,
+       "command_name": "READ DMA EXT"
+      },
+      {
+       "registers": {
+        "command": 37,
+        "features": 0,
+        "count": 0,
+        "lba": 6512447,
+        "device": 64,
+        "device_control": 0
+       },
+       "powerup_milliseconds": 1328002,
+       "command_name": "READ DMA EXT"
+      },
+      {
+       "registers": {
+        "command": 37,
+        "features": 0,
+        "count": 8,
+        "lba": 6512591,
+        "device": 64,
+        "device_control": 0
+       },
+       "powerup_milliseconds": 1327886,
+       "command_name": "READ DMA EXT"
+      },
+      {
+       "registers": {
+        "command": 37,
+        "features": 0,
+        "count": 0,
+        "lba": 6512447,
+        "device": 64,
+        "device_control": 0
+       },
+       "powerup_milliseconds": 1324089,
+       "command_name": "READ DMA EXT"
+      }
+     ]
+    },
+    {
+     "error_number": 574,
+     "lifetime_hours": 8616,
+     "completion_registers": {
+      "error": 64,
+      "status": 81,
+      "count": 0,
+      "lba": 6512608,
+      "device": 0
+     },
+     "error_description": "Error: UNC at LBA = 0x00635fe0 = 6512608",
+     "previous_commands": [
+      {
+       "registers": {
+        "command": 37,
+        "features": 0,
+        "count": 0,
+        "lba": 6512447,
+        "device": 64,
+        "device_control": 0
+       },
+       "powerup_milliseconds": 1328002,
+       "command_name": "READ DMA EXT"
+      },
+      {
+       "registers": {
+        "command": 37,
+        "features": 0,
+        "count": 8,
+        "lba": 6512591,
+        "device": 64,
+        "device_control": 0
+       },
+       "powerup_milliseconds": 1327886,
+       "command_name": "READ DMA EXT"
+      },
+      {
+       "registers": {
+        "command": 37,
+        "features": 0,
+        "count": 0,
+        "lba": 6512447,
+        "device": 64,
+        "device_control": 0
+       },
+       "powerup_milliseconds": 1324089,
+       "command_name": "READ DMA EXT"
+      },
+      {
+       "registers": {
+        "command": 37,
+        "features": 0,
+        "count": 8,
+        "lba": 6512591,
+        "device": 64,
+        "device_control": 0
+       },
+       "powerup_milliseconds": 1324015,
+       "command_name": "READ DMA EXT"
+      },
+      {
+       "registers": {
+        "command": 37,
+        "features": 0,
+        "count": 0,
+        "lba": 6512447,
+        "device": 64,
+        "device_control": 0
+       },
+       "powerup_milliseconds": 1320218,
+       "command_name": "READ DMA EXT"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "ata_smart_self_test_log": {
+  "standard": {
+   "revision": 1,
+   "table": [
+    {
+     "type": {
+      "value": 1,
+      "string": "Short offline"
+     },
+     "status": {
+      "value": 0,
+      "string": "Completed without error",
+      "passed": true
+     },
+     "lifetime_hours": 20181
+    },
+    {
+     "type": {
+      "value": 1,
+      "string": "Short offline"
+     },
+     "status": {
+      "value": 0,
+      "string": "Completed without error",
+      "passed": true
+     },
+     "lifetime_hours": 20158
+    }
+   ],
+   "count": 2,
+   "error_count_total": 0,
+   "error_count_outdated": 0
+  }
+ },
+ "power_on_time": {
+  "hours": 20183
+ }
+}

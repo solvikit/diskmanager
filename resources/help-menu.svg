@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <!-- Круг -->
+  <circle cx="16" cy="16" r="12" fill="#f0f7ff" stroke="#5a83aa" stroke-width="1.5"/>
+  <!-- Глиф «i» (как у help-contents в меню приложения) -->
+  <circle cx="16" cy="10.5" r="1.7" fill="#4f8fca"/>
+  <path d="M16 14 L16 22.5" fill="none" stroke="#4f8fca" stroke-width="2.8" stroke-linecap="round"/>
+</svg>

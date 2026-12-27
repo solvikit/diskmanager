@@ -1,0 +1,7 @@
+PyQt6>=6.5.0,<7
+PyQt6-Qt6>=6.5.0,<7
+PyYAML>=6.0,<7
+pyudev>=0.24.0,<0.25
+pyqtgraph>=0.13.0,<0.15
+numpy>=1.26.0,<2.5  # 2.5+ requires Python >=3.12; project supports >=3.11
+psutil>=5.9.0,<8

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.solvikit.diskmanager</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <name translate="no">DiskManager</name>
+  <summary>Monitor disk health and repair drives safely</summary>
+  <description>
+    <p>DiskManager watches the health of hard disks and SSDs, explains problems in plain words and helps to copy data from a failing drive.</p>
+  </description>
+  <launchable type="desktop-id">diskmanager.desktop</launchable>
+  <developer id="io.github.solvikit">
+    <name translate="no">EvgeniiFedortsov</name>
+  </developer>
+  <url type="homepage">https://github.com/solvikit/diskmanager</url>
+  <url type="bugtracker">https://github.com/solvikit/diskmanager/issues</url>
+  <content_rating type="oars-1.1"/>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/solvikit/diskmanager/main/docs/screenshots/summary.png</image>
+      <caption>Tray summary: disks at a glance</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/solvikit/diskmanager/main/docs/screenshots/diagnostics.png</image>
+      <caption>Diagnostics: health, self-tests, cable and port checks</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/solvikit/diskmanager/main/docs/screenshots/recovery.png</image>
+      <caption>Data recovery with safety confirmations</caption>
+    </screenshot>
+  </screenshots>
+  <releases>
+    <release version="1.2.0" date="2026-12-28"/>
+    <release version="1.1.0" date="2026-12-27"/>
+  </releases>
+</component>

@@ -1,0 +1,8 @@
+# DiskManager APT repository (deb822 format).
+# To activate: copy to /etc/apt/sources.list.d/diskmanager.sources and
+# install the project keyring to /usr/share/keyrings/diskmanager-archive-keyring.gpg.
+Types: deb
+URIs: https://example.invalid/diskmanager-apt/
+Suites: stable
+Components: main
+Signed-By: /usr/share/keyrings/diskmanager-archive-keyring.gpg

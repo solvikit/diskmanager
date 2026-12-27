@@ -1,0 +1,223 @@
+{
+  "_comment": "DiskManager MCP Client Configuration Example",
+  "_doc": "Use this config to connect Claude Desktop / Windsurf / Cursor to DiskManager MCP server (strict MCP JSON-RPC, supports batch + tools/list_changed notification)",
+  "mcpServers": {
+    "diskmanager": {
+      "command": "/opt/diskmanager/bin/diskmanager-mcp",
+      "args": [
+        "--transport",
+        "stdio",
+        "--log-level",
+        "WARNING"
+      ],
+      "env": {},
+      "_note": "Path of the installed .deb. From a source checkout use command python3 with /path/to/diskmanager/diskmanager-mcp as the first argument (not main.py: it is GUI-only)."
+    },
+    "diskmanager_tcp": {
+      "command": "/opt/diskmanager/bin/diskmanager-mcp",
+      "args": [
+        "--transport",
+        "tcp",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8765",
+        "--log-level",
+        "WARNING"
+      ],
+      "env": {},
+      "_note": "TCP mode is optional for integrations that prefer socket transport."
+    }
+  },
+  "_tools": {
+    "get_attached_disks": {
+      "description": "List all block devices attached to the system",
+      "arguments": {}
+    },
+    "get_smart_telemetry": {
+      "description": "Read normalised SMART data and health status for a device",
+      "arguments": {
+        "device_path": "/dev/sda"
+      }
+    },
+    "get_hardware_diagnostics": {
+      "description": "Run hardware fallback diagnostic pipeline (dmesg, sysfs, sg_logs). Cooldown: 60s.",
+      "arguments": {
+        "device_path": "/dev/sda"
+      }
+    },
+    "get_prognosis": {
+      "description": "Return latest rule-based prognosis audit record from HistoryStore",
+      "arguments": {
+        "device_path": "/dev/sda"
+      }
+    },
+    "get_disk_status": {
+      "description": "Summary from data already collected",
+      "arguments": {
+        "device_path": "/dev/sda"
+      }
+    },
+    "get_nvme_error_log": {
+      "description": "NVMe error log",
+      "arguments": {
+        "device_path": "/dev/nvme0n1"
+      }
+    },
+    "request_permit": {
+      "description": "Ask the user to allow operations on one disk",
+      "arguments": {
+        "device_path": "/dev/sdb",
+        "ops": [
+          "selftest",
+          "fsck-ext"
+        ],
+        "reason": "Check and repair the disk",
+        "minutes": 30
+      }
+    },
+    "get_permit_status": {
+      "description": "pending, granted, denied, no_answer, expired, revoked, ended",
+      "arguments": {
+        "permit_id": "<from request_permit>"
+      }
+    },
+    "start_selftest": {
+      "description": "R1. SMART self-test",
+      "arguments": {
+        "permit_id": "<from request_permit>",
+        "device_path": "/dev/sdb",
+        "test_type": "short"
+      }
+    },
+    "start_surface_scan": {
+      "description": "R1. Read the whole disk",
+      "arguments": {
+        "permit_id": "<from request_permit>",
+        "device_path": "/dev/sdb"
+      }
+    },
+    "start_badblocks": {
+      "description": "R2. Non-destructive read-write test",
+      "arguments": {
+        "permit_id": "<from request_permit>",
+        "device_path": "/dev/sdb",
+        "dry_run": true
+      }
+    },
+    "repair_filesystem": {
+      "description": "R2. Check or repair a filesystem",
+      "arguments": {
+        "permit_id": "<from request_permit>",
+        "device_path": "/dev/sdb1",
+        "dry_run": true
+      }
+    },
+    "remap_sector": {
+      "description": "R3. Overwrite an unreadable sector",
+      "arguments": {
+        "permit_id": "<from request_permit>",
+        "device_path": "/dev/sdb",
+        "lba": 123456,
+        "dry_run": true
+      }
+    },
+    "reset_controller": {
+      "description": "R3. Reset a stuck disk",
+      "arguments": {
+        "permit_id": "<from request_permit>",
+        "device_path": "/dev/sdb",
+        "level": "soft",
+        "dry_run": true
+      }
+    },
+    "get_job_status": {
+      "description": "Progress and result",
+      "arguments": {
+        "job_id": "<from start_*>"
+      }
+    },
+    "cancel_job": {
+      "description": "Stop your own job",
+      "arguments": {
+        "job_id": "<from start_*>"
+      }
+    }
+  },
+  "_request_format": {
+    "description": "Strict MCP JSON-RPC: initialize -> tools/list -> tools/call",
+    "initialize_example": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "initialize",
+      "params": {
+        "protocolVersion": "2024-11-05"
+      }
+    },
+    "tools_call_example": {
+      "jsonrpc": "2.0",
+      "id": 2,
+      "method": "tools/call",
+      "params": {
+        "name": "get_smart_telemetry",
+        "arguments": {
+          "device_path": "/dev/sda"
+        }
+      }
+    }
+  },
+  "_response_format": {
+    "ok_example": {
+      "ok": true,
+      "meta": {
+        "mcp_api_version": "1.0",
+        "diskmanager_version": "1.0",
+        "schema_version": "1.0"
+      },
+      "data": {}
+    },
+    "error_example": {
+      "ok": false,
+      "meta": {
+        "mcp_api_version": "1.0",
+        "diskmanager_version": "1.0",
+        "schema_version": "1.0"
+      },
+      "error": {
+        "code": "device_not_found",
+        "message": "No SMART data returned for /dev/sdb",
+        "retryable": false
+      }
+    }
+  },
+  "_error_codes": [
+    "invalid_device_path",
+    "device_not_found",
+    "helper_not_found",
+    "pkexec_not_found",
+    "helper_auth_denied",
+    "helper_auth_cancelled",
+    "helper_timeout",
+    "smartctl_failed",
+    "hardware_diag_cooldown",
+    "hardware_diag_timeout",
+    "internal_error",
+    "unknown_tool",
+    "missing_argument",
+    "mcp_disabled",
+    "risk_level_disabled",
+    "permit_required",
+    "permit_expired",
+    "permit_revoked",
+    "permit_not_responding",
+    "op_not_permitted",
+    "risk_above_ceiling",
+    "serial_mismatch",
+    "system_disk",
+    "device_mounted",
+    "job_running",
+    "request_already_pending",
+    "rate_limited",
+    "blocked_after_denials"
+  ]
+}

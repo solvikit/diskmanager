@@ -1,0 +1,7 @@
+# Не попадает в публичную копию (git archive) и в «Source code» релизов:
+# рабочие планы, скриншоты и черновики разработки.
+/docs/archive export-ignore
+/docs/superpowers export-ignore
+/docs/PUBLICATION_PLAN.* export-ignore
+/scratchpad export-ignore
+/project_plan.md export-ignore

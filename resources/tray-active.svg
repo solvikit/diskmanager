@@ -1,0 +1,46 @@
+<svg width="64" height="64" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="topFace" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4b547a"/>
+      <stop offset="1" stop-color="#40496d"/>
+    </linearGradient>
+    <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7fe3ff"/>
+      <stop offset="1" stop-color="#4cbbed"/>
+    </linearGradient>
+    <linearGradient id="coneGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d8deea" stop-opacity="0.98"/>
+      <stop offset="1" stop-color="#9caac2" stop-opacity="0.85"/>
+    </linearGradient>
+    <linearGradient id="bodyGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f0f2f5"/>
+      <stop offset="1" stop-color="#c3c7cf"/>
+    </linearGradient>
+    <linearGradient id="rimGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#1f2329"/>
+      <stop offset="1" stop-color="#353a42"/>
+    </linearGradient>
+    <radialGradient id="ledOn" cx="38%" cy="32%" r="68%">
+      <stop offset="0" stop-color="#b6ff8e"/>
+      <stop offset="0.55" stop-color="#63f73f"/>
+      <stop offset="1" stop-color="#2fd01f"/>
+    </radialGradient>
+    <radialGradient id="ledGlass" cx="35%" cy="28%" r="65%">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect x="4" y="8" width="56" height="30" rx="6" fill="url(#topFace)"/>
+  <rect x="4" y="37" width="56" height="2" rx="1" fill="url(#rimGrad)"/>
+  <path d="M6 39h52a4 4 0 0 1 4 4v11a6 6 0 0 1-6 6H8a6 6 0 0 1-6-6V43a4 4 0 0 1 4-4z" fill="url(#bodyGrad)"/>
+
+  <ellipse cx="32" cy="23" rx="21" ry="10" fill="url(#ringGrad)"/>
+  <ellipse cx="32" cy="23" rx="5.4" ry="3.1" fill="#4b5479"/>
+  <path d="M32 30.8L22.8 50h18.4L32 30.8z" fill="url(#coneGrad)"/>
+
+  <circle cx="50" cy="50" r="4.95" fill="#1d2026"/>
+  <circle cx="50" cy="50" r="4.1" fill="#2a2f36"/>
+  <circle cx="50" cy="50" r="3.45" fill="url(#ledOn)"/>
+  <circle cx="50" cy="50" r="3.45" fill="url(#ledGlass)"/>
+</svg>

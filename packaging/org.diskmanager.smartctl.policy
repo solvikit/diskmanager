@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
+<policyconfig>
+  <vendor>DiskManager</vendor>
+  <vendor_url>https://github.com/solvikit/diskmanager</vendor_url>
+  <action id="org.diskmanager.smartctl">
+    <description>Run DiskManager privileged helper</description>
+    <description xml:lang="en">Run DiskManager privileged helper</description>
+    <description xml:lang="ar">تشغيل المساعد ذي الصلاحيات الخاص ببرنامج DiskManager</description>
+    <description xml:lang="cs">Spuštění privilegovaného pomocníka DiskManager</description>
+    <description xml:lang="de">Privilegierten DiskManager-Helfer ausführen</description>
+    <description xml:lang="es">Ejecutar el asistente con privilegios de DiskManager</description>
+    <description xml:lang="fr">Exécuter l’assistant privilégié de DiskManager</description>
+    <description xml:lang="it">Esecuzione dell’helper privilegiato di DiskManager</description>
+    <description xml:lang="ja">DiskManager の特権ヘルパーを実行</description>
+    <description xml:lang="ko">DiskManager 권한 도우미 실행</description>
+    <description xml:lang="pl">Uruchomienie uprzywilejowanego pomocnika DiskManager</description>
+    <description xml:lang="pt_BR">Executar o auxiliar privilegiado do DiskManager</description>
+    <description xml:lang="ru">Запуск привилегированного помощника DiskManager</description>
+    <description xml:lang="tr">DiskManager ayrıcalıklı yardımcısını çalıştır</description>
+    <description xml:lang="uk">Запуск привілейованого помічника DiskManager</description>
+    <description xml:lang="zh_CN">运行 DiskManager 特权助手</description>
+    <message>Authentication required to perform a disk operation</message>
+    <message xml:lang="en">DiskManager requires access to disk diagnostics and maintenance</message>
+    <message xml:lang="ar">يحتاج DiskManager إلى صلاحية تشخيص الأقراص وصيانتها</message>
+    <message xml:lang="cs">DiskManager vyžaduje přístup k diagnostice a údržbě disků</message>
+    <message xml:lang="de">DiskManager benötigt Zugriff auf Diagnose und Wartung der Laufwerke</message>
+    <message xml:lang="es">DiskManager necesita acceso al diagnóstico y mantenimiento de los discos</message>
+    <message xml:lang="fr">DiskManager a besoin d’accéder au diagnostic et à la maintenance des disques</message>
+    <message xml:lang="it">DiskManager richiede l’accesso alla diagnostica e alla manutenzione dei dischi</message>
+    <message xml:lang="ja">DiskManager がディスクの診断とメンテナンスへのアクセスを求めています</message>
+    <message xml:lang="ko">DiskManager가 디스크 진단 및 유지 관리에 대한 접근을 요청합니다</message>
+    <message xml:lang="pl">DiskManager wymaga dostępu do diagnostyki i konserwacji dysków</message>
+    <message xml:lang="pt_BR">O DiskManager precisa de acesso ao diagnóstico e à manutenção dos discos</message>
+    <message xml:lang="ru">DiskManager требует доступ к диагностике и обслуживанию дисков</message>
+    <message xml:lang="tr">DiskManager, disk tanılama ve bakımına erişim istiyor</message>
+    <message xml:lang="uk">DiskManager потребує доступу до діагностики та обслуговування дисків</message>
+    <message xml:lang="zh_CN">DiskManager 需要访问磁盘诊断和维护功能</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/diskmanager-helper.py</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+  <!-- Отдельный текст запроса: человек видит, что пароль даёт права ИИ -->
+  <action id="org.diskmanager.mcp-grant">
+    <description>Grant an AI assistant temporary access to one disk</description>
+    <description xml:lang="ar">منح الذكاء الاصطناعي وصولًا مؤقتًا إلى قرص واحد</description>
+    <description xml:lang="cs">Dočasný přístup AI k jednomu disku</description>
+    <description xml:lang="de">Der KI vorübergehend Zugriff auf ein Laufwerk gewähren</description>
+    <description xml:lang="es">Acceso temporal de la IA a un disco</description>
+    <description xml:lang="fr">Accès temporaire de l’IA à un disque</description>
+    <description xml:lang="it">Accesso temporaneo dell’IA a un disco</description>
+    <description xml:lang="ja">1 台のディスクへの一時的なアクセスを AI に許可</description>
+    <description xml:lang="ko">AI에 디스크 한 개에 대한 임시 접근 허용</description>
+    <description xml:lang="pl">Tymczasowy dostęp AI do jednego dysku</description>
+    <description xml:lang="pt_BR">Acesso temporário da IA a um disco</description>
+    <description xml:lang="ru">Временный доступ ИИ к одному диску</description>
+    <description xml:lang="tr">Yapay zekâya tek bir diske geçici erişim ver</description>
+    <description xml:lang="uk">Тимчасовий доступ ШІ до одного диска</description>
+    <description xml:lang="zh_CN">授予 AI 对一个磁盘的临时访问权限</description>
+    <message>Allow an AI assistant to test or repair a disk for a limited time</message>
+    <message xml:lang="ar">السماح للذكاء الاصطناعي باختبار قرص أو إصلاحه لمدة محدودة</message>
+    <message xml:lang="cs">Povolit AI po omezenou dobu testovat nebo opravovat disk</message>
+    <message xml:lang="de">Der KI für begrenzte Zeit erlauben, ein Laufwerk zu testen oder zu reparieren</message>
+    <message xml:lang="es">Permitir que la IA pruebe o repare un disco durante un tiempo limitado</message>
+    <message xml:lang="fr">Autoriser l’IA à tester ou à réparer un disque pendant une durée limitée</message>
+    <message xml:lang="it">Consentire all’IA di testare o riparare un disco per un periodo limitato</message>
+    <message xml:lang="ja">AI によるディスクのテストまたは修復を一定時間だけ許可します</message>
+    <message xml:lang="ko">AI가 제한된 시간 동안 디스크를 테스트하거나 복구하도록 허용합니다</message>
+    <message xml:lang="pl">Zezwolić AI na testowanie lub naprawę dysku przez ograniczony czas</message>
+    <message xml:lang="pt_BR">Permitir que a IA teste ou repare um disco por tempo limitado</message>
+    <message xml:lang="ru">Разрешить ИИ тесты или ремонт диска на ограниченное время</message>
+    <message xml:lang="tr">Yapay zekânın sınırlı bir süre boyunca bir diski test etmesine veya onarmasına izin ver</message>
+    <message xml:lang="uk">Дозволити ШІ тестувати або ремонтувати диск протягом обмеженого часу</message>
+    <message xml:lang="zh_CN">允许 AI 在限定时间内测试或修复磁盘</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/diskmanager-helper.py</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">mcp-grant</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+</policyconfig>

@@ -1,0 +1,13 @@
+F3 read 7.2
+Copyright (C) 2010 Digirati Internet LTDA.
+This is free software; see the source for copying conditions.
+
+                  SECTORS      ok/corrupted/changed/overwritten
+Validating file 1.h2w ... 1942960/        0/      0/      0
+
+  Data OK: 948.71 MB (1942960 sectors)
+Data LOST: 0.00 Byte (0 sectors)
+         Corrupted: 0.00 Byte (0 sectors)
+  Slightly changed: 0.00 Byte (0 sectors)
+       Overwritten: 0.00 Byte (0 sectors)
+Average reading speed: 835.91 MB/s

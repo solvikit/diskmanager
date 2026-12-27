@@ -1,0 +1,60 @@
+name: "Bug report / Баг"
+description: "Something works incorrectly in DiskManager / Что-то работает неправильно"
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the report! You can write in English or Russian.
+        Спасибо за репорт! Можно писать по-русски.
+  - type: input
+    id: version
+    attributes:
+      label: "DiskManager version / Версия"
+      description: "See Help → About / Справка → О программе"
+      placeholder: "1.2.0"
+    validations:
+      required: true
+  - type: input
+    id: distro
+    attributes:
+      label: "Distribution and version / Дистрибутив и версия"
+      placeholder: "Ubuntu 24.04"
+    validations:
+      required: true
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: "What happened / Что произошло"
+      description: "Steps to reproduce: what you did → what you got → what you expected"
+      placeholder: |
+        1. Opened ...
+        2. Clicked ...
+        3. Got ... (expected ...)
+    validations:
+      required: true
+  - type: input
+    id: disk_model
+    attributes:
+      label: "Disk model (if the bug is about a disk) / Модель диска"
+      description: "Helps a lot with disk problems. Not needed for typos and interface bugs."
+      placeholder: "Samsung SSD 870 EVO 1TB"
+    validations:
+      required: false
+  - type: textarea
+    id: cli_status
+    attributes:
+      label: "Output of `diskmanager-cli status` or an exported report / Вывод CLI или отчёт"
+      description: "Desirable for disk problems. Remove serial numbers if you do not want to publish them."
+      render: shell
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: "Logs / Логи"
+      description: "Relevant lines from ~/.local/share/diskmanager/diskmanager.log"
+      render: shell
+    validations:
+      required: false

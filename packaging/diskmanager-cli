@@ -1,0 +1,3 @@
+#!/bin/sh
+# DiskManager read-only CLI. No cd: relative --output paths belong to the caller.
+exec /usr/bin/python3 /opt/diskmanager/cli/diskmanager_cli.py "$@"

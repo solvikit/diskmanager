@@ -1,0 +1,4 @@
+#!/bin/sh
+# DiskManager GUI launcher — unprivileged by design.
+# All privileged operations go through pkexec -> /usr/libexec/diskmanager-helper.py.
+exec /usr/bin/python3 /opt/diskmanager/main.py "$@"

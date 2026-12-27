@@ -1,0 +1,31 @@
+name: "Translation / Перевод"
+description: "Translation error or a new language / Ошибка перевода или новый язык"
+title: "[i18n]: "
+labels: ["i18n"]
+body:
+  - type: markdown
+    attributes:
+      value: "You can write in English or Russian. / Можно писать по-русски."
+  - type: input
+    id: language
+    attributes:
+      label: "Language / Язык"
+      description: "Language code (en, de, pt_BR, ...)"
+      placeholder: "de"
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: "What is wrong / Где неверный перевод"
+      description: "Program section, the exact text (word for word) and what it should be"
+      placeholder: "\"Forecast\" section: \"...\" should be \"...\""
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: "Context / Контекст"
+      description: "Screenshot, where the text is used, the technical meaning of the term"
+    validations:
+      required: false

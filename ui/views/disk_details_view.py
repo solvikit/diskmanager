@@ -1,0 +1,877 @@
+"""ui/views/disk_details_view.py — Экран «Подробности диска» (W2.2).
+
+Один диск, открывается из «Сводки»:
+
+  - кнопка «← Сводка» (сигнал ``back_requested``)
+  - имя диска и блок вердикта — как на карточке сводки
+    (заголовок/статус по ``health_status``, одна главная кнопка)
+  - 5 плиток: температура, наработка, повреждённые участки, прогноз,
+    отклик диска (W5.5, измерение по /proc/diskstats ~5 с)
+  - 4 сворачиваемых блока (``ui/widgets/collapsible.py``), содержимое
+    создаётся лениво при первом раскрытии:
+      «Показатели SMART»   — таблица атрибутов (как в DiagnosticsView)
+                             + колонка «Изменение» (дельты, как в SmartDiffView)
+      «Графики»            — TelemetryView
+      «Прогноз»            — PrognosisView
+      «Технические данные» — TechnicalInfoView
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Optional
+
+from PyQt6.QtCore import Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QColor, QIcon
+from PyQt6.QtWidgets import (
+    QFrame,
+    QGridLayout,
+    QGroupBox,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QPushButton,
+    QScrollArea,
+    QTableWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
+
+from core import io_latency
+from core.device_state_store import DeviceSnapshot, DeviceStateStore
+from core.i18n import _
+from ui.theme_helpers import semantic, themed, primary_button_qss, secondary_button_qss
+from ui.views.diagnostics_view import (
+    DiagnosticsView,
+    _attr_columns,
+    _health_colors,
+    _health_label,
+    _reason_text,
+)
+from ui.views.prognosis_view import _lifetime_label
+from ui.views.smart_diff_view import _delta_text, _ERROR_ATTR_IDS
+from ui.widgets.collapsible import Collapsible
+
+logger = logging.getLogger(__name__)
+
+# Атрибуты «повреждённых участков»: переназначенные, ожидающие и нечитаемые
+# сектора + счётчик ошибок целостности NVMe.
+_DAMAGED_ATTR_IDS = {5, 197, 198, 1011}
+
+# health_status -> (icon theme name, tile accent role)
+_STATUS_ICON = {
+    "Good": "emblem-success",
+    "Caution": "emblem-warning",
+    "Bad": "emblem-error",
+    "Failed": "emblem-error",
+    "ControllerFault": "emblem-error",
+    "Unknown": "emblem-warning",
+}
+
+
+def _status_icon(status: str) -> QIcon:
+    icon = QIcon.fromTheme(_STATUS_ICON.get(status, "emblem-warning"))
+    return icon if not icon.isNull() else QIcon()
+
+
+# ---------------------------------------------------------------------------
+# SMART table with «Изменение» column
+# ---------------------------------------------------------------------------
+
+class SmartDetailsTable(QWidget):
+    """Таблица SMART-атрибутов (как в DiagnosticsView) + колонка «Изменение».
+
+    «Изменение» показывает дельту raw-значения относительно предыдущего
+    снимка из HistoryStore — та же идея, что в SmartDiffView.
+    Без истории колонка показывает «—».
+    """
+
+    def __init__(self, store: DeviceStateStore, app_cfg=None,
+                 history_store=None, parent: Optional[QWidget] = None):
+        super().__init__(parent)
+        self._store = store
+        self._app_cfg = app_cfg
+        self._history_store = history_store
+        self._current_path: Optional[str] = None
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+
+        cols = _attr_columns() + [_("Изменение")]
+        self._table = QTableWidget(0, len(cols))
+        self._table.setHorizontalHeaderLabels(cols)
+        self._table.setAccessibleName(_("Таблица показателей SMART"))
+        self._table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self._table.setSelectionBehavior(
+            QTableWidget.SelectionBehavior.SelectRows
+        )
+        self._table.setAlternatingRowColors(True)
+        self._table.verticalHeader().setVisible(False)
+        self._table.setMinimumHeight(180)
+
+        hdr = self._table.horizontalHeader()
+        hdr.setStretchLastSection(False)
+        hdr.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)    # ID
+        hdr.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)  # Атрибут
+        for col in range(2, len(cols)):
+            hdr.setSectionResizeMode(col, QHeaderView.ResizeMode.Fixed)
+        # Не уже перевода заголовка: «Threshold» длиннее «Порог»
+        for col, width in {0: 52, 2: 68, 3: 58, 4: 58, 5: 88, 6: 62, 7: 90}.items():
+            self._table.setColumnWidth(col, max(width, hdr.sectionSizeHint(col)))
+
+        layout.addWidget(self._table)
+        self._apply_show_raw_smart()
+        store.device_updated.connect(self._on_device_updated)
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def set_history_store(self, store) -> None:
+        """Inject HistoryStore after construction (как в DiagnosticsView)."""
+        self._history_store = store
+        snap = self._store.device(self._current_path) if self._current_path else None
+        if snap is not None:
+            self._refresh(snap)
+
+    def set_device(self, path: str) -> None:
+        self._current_path = path
+        snap = self._store.device(path)
+        if snap is not None:
+            self._refresh(snap)
+        else:
+            self._table.setRowCount(0)
+
+    # ------------------------------------------------------------------
+    # Internal
+    # ------------------------------------------------------------------
+
+    def _on_device_updated(self, snap: DeviceSnapshot) -> None:
+        if snap.path == self._current_path:
+            self._refresh(snap)
+
+    def _apply_show_raw_smart(self) -> None:
+        """Колонка Raw (5) видна только при show_raw_smart — как в DiagnosticsView."""
+        show_raw = True
+        if self._app_cfg is not None:
+            try:
+                show_raw = self._app_cfg.show_raw_smart
+            except Exception as _exc:
+                logger.debug("_apply_show_raw_smart: %s", _exc)
+        self._table.setColumnHidden(5, not show_raw)
+
+    def _prev_raw_by_id(self) -> dict:
+        """attr_id -> raw из предыдущего снимка истории ({} если истории нет)."""
+        if not self._history_store or not self._current_path:
+            return {}
+        try:
+            _latest, previous = self._history_store.latest_two_snapshots(
+                self._current_path
+            )
+        except Exception:
+            logger.exception("SmartDetailsTable: history lookup failed")
+            return {}
+        if not previous:
+            return {}
+        return {
+            a.get("id"): a.get("raw", 0)
+            for a in previous.get("attributes", [])
+        }
+
+    def _change_item(self, attr_id: int, raw: int,
+                     prev_raw: dict) -> QTableWidgetItem:
+        item = QTableWidgetItem()
+        item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+        if attr_id not in prev_raw:
+            item.setText("—")
+            return item
+        delta = raw - prev_raw[attr_id]
+        item.setText(_delta_text(delta))
+        if attr_id in _ERROR_ATTR_IDS and delta != 0:
+            item.setForeground(QColor(
+                semantic("error" if delta > 0 else "ok")
+            ))
+        return item
+
+    def _refresh(self, snap: DeviceSnapshot) -> None:
+        self._table.setRowCount(0)
+        self._apply_show_raw_smart()
+        prev_raw = self._prev_raw_by_id()
+        culprit_id = DiagnosticsView._REASON_ATTR_ID.get(
+            getattr(snap, "health_reason", "")
+        )
+        culprit_color = semantic(
+            "error" if snap.health_status in ("Failed", "Bad") else "warn"
+        )
+        culprit_item = None
+        for attr in snap.smart_attributes:
+            row = self._table.rowCount()
+            self._table.insertRow(row)
+            is_culprit = (
+                attr.attr_id == culprit_id
+                and snap.health_status not in ("Good", "Unknown", "")
+            )
+            cells = [
+                str(attr.attr_id),
+                attr.name,
+                str(attr.value),
+                str(attr.worst),
+                str(attr.threshold),
+                str(attr.raw),
+                _("⚠ FAIL") if attr.failed else (
+                    _("⚠ Причина статуса") if is_culprit else _("OK")
+                ),
+            ]
+            for col, text in enumerate(cells):
+                item = QTableWidgetItem(text)
+                item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                if attr.failed:
+                    item.setForeground(QColor(semantic("error")))
+                elif is_culprit:
+                    item.setForeground(QColor(culprit_color))
+                    font = item.font()
+                    font.setBold(True)
+                    item.setFont(font)
+                    if col == 0:
+                        culprit_item = item
+                elif attr.threshold > 0 and (
+                    # NVMe Percentage_Used растёт к порогу, у остальных — падает
+                    attr.value >= attr.threshold if attr.attr_id == 1003
+                    else attr.value <= attr.threshold
+                ):
+                    item.setForeground(QColor(semantic("warn")))
+                self._table.setItem(row, col, item)
+            self._table.setItem(
+                row, 7, self._change_item(attr.attr_id, attr.raw, prev_raw)
+            )
+        if culprit_item is not None:
+            self._table.scrollToItem(culprit_item)
+
+
+# ---------------------------------------------------------------------------
+# DiskDetailsView
+# ---------------------------------------------------------------------------
+
+class DiskDetailsView(QWidget):
+    """Экран подробностей одного диска (W2.2)."""
+
+    back_requested = pyqtSignal()
+    # (action key, device path) — как в DiagnosticsView
+    action_requested = pyqtSignal(str, str)
+    # Проброс сигналов вложенного DiagnosticsView (контракт (action, device)).
+    diag_action_requested = pyqtSignal(str, str)
+    deep_recovery_requested = pyqtSignal(str)
+
+    def __init__(self, store: DeviceStateStore, app_cfg=None,
+                 parent: Optional[QWidget] = None, history_store=None,
+                 latency_probe=None):
+        super().__init__(parent)
+        self._store = store
+        self._app_cfg = app_cfg
+        self._history_store = history_store
+        self._current_path: Optional[str] = None
+        self._current_snap: Optional[DeviceSnapshot] = None
+        self._verdict_action = "check"
+        # W5.5: измерение отклика по /proc/diskstats. probe.sample() ->
+        # {имя: DiskstatCounters}, probe.is_rotational(name) -> bool|None.
+        # В тестах подменяется — реальный /proc не читается.
+        self._latency_probe = (
+            latency_probe if latency_probe is not None
+            else io_latency.DiskstatsSampler()
+        )
+        self._latency_interval_ms = 5000
+        self._latency_gen = 0
+        self._llm_gen = 0
+        self._llm_worker = None
+        self._latency_pending = None
+        self._build_ui()
+        # Периодическая переоценка свежести данных — как в DiagnosticsView:
+        # «N мин назад» / «данные устарели» должны обновляться без новых снимков.
+        self._verdict_timer = QTimer(self)
+        self._verdict_timer.setInterval(30_000)
+        self._verdict_timer.timeout.connect(self._re_eval_verdict)
+        self._verdict_timer.start()
+        store.device_updated.connect(self._on_device_updated)
+
+    # ------------------------------------------------------------------
+    # UI construction
+    # ------------------------------------------------------------------
+
+    def _build_ui(self) -> None:
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        root.addWidget(scroll)
+
+        content = QWidget()
+        scroll.setWidget(content)
+        cl = QVBoxLayout(content)
+        cl.setContentsMargins(12, 12, 12, 12)
+        cl.setSpacing(10)
+
+        # --- Верхняя строка: назад + имя диска ---
+        header = QHBoxLayout()
+        self._btn_back = QPushButton(_("← Сводка"))
+        self._btn_back.setAccessibleName(_("Вернуться к сводке"))
+        self._btn_back.setStyleSheet(secondary_button_qss())
+        self._btn_back.clicked.connect(self.back_requested.emit)
+        header.addWidget(self._btn_back)
+
+        self._device_name = QLabel("—")
+        self._device_name.setStyleSheet(themed(
+            "font-size: 16px; font-weight: bold; padding-left: 8px;"
+        ))
+        header.addWidget(self._device_name, stretch=1)
+        cl.addLayout(header)
+
+        # --- Блок вердикта (как карточка) ---
+        verdict = QFrame()
+        verdict.setFrameShape(QFrame.Shape.StyledPanel)
+        vl = QHBoxLayout(verdict)
+        vl.setSpacing(10)
+
+        self._verdict_icon = QLabel()
+        self._verdict_icon.setFixedSize(32, 32)
+        vl.addWidget(self._verdict_icon)
+
+        text_col = QVBoxLayout()
+        self._verdict_title = QLabel("—")
+        self._verdict_title.setStyleSheet(themed(
+            "font-size: 15px; font-weight: bold;"
+        ))
+        text_col.addWidget(self._verdict_title)
+        self._verdict_reason = QLabel("")
+        self._verdict_reason.setWordWrap(True)
+        self._verdict_reason.setStyleSheet(themed(
+            "font-size: 11px; color: #7f8c8d;"
+        ))
+        text_col.addWidget(self._verdict_reason)
+        vl.addLayout(text_col, stretch=1)
+
+        btn_col = QVBoxLayout()
+        btn_col.setSpacing(6)
+        self._btn_verdict = QPushButton("")
+        self._btn_verdict.setDefault(True)
+        self._btn_verdict.setAccessibleName(_("Рекомендуемое действие"))
+        self._btn_verdict.setStyleSheet(primary_button_qss("#2980b9", "#3498db"))
+        self._btn_verdict.clicked.connect(
+            lambda: self.action_requested.emit(
+                self._verdict_action, self._current_path or ""
+            )
+        )
+        btn_col.addWidget(self._btn_verdict)
+        # Когда рекомендация — резервная копия, полная проверка остаётся
+        # доступной вторичной кнопкой (старые повреждения не блокируют её).
+        self._btn_verdict_check = QPushButton(_("Проверить сейчас"))
+        self._btn_verdict_check.setAccessibleName(_("Проверить диск сейчас"))
+        self._btn_verdict_check.setStyleSheet(secondary_button_qss(font_size=11))
+        self._btn_verdict_check.clicked.connect(
+            lambda: self.action_requested.emit(
+                "full_check", self._current_path or "")
+        )
+        self._btn_verdict_check.hide()
+        btn_col.addWidget(self._btn_verdict_check)
+        self._verdict_btn_col = btn_col
+        self._verdict_swapped = False
+        vl.addLayout(btn_col)
+        vl.setAlignment(btn_col, Qt.AlignmentFlag.AlignVCenter)
+        cl.addWidget(verdict)
+
+        # --- 4 плитки ---
+        tiles = QGridLayout()
+        tiles.setSpacing(8)
+        self._tiles: dict[str, QLabel] = {}
+        tile_defs = [
+            ("temperature", _("Температура")),
+            ("poh",         _("Наработка")),
+            ("damaged",     _("Повреждённые участки")),
+            ("prognosis",   _("Прогноз")),
+            ("io_latency",  _("Отклик диска")),
+        ]
+        for col, (key, title) in enumerate(tile_defs):
+            box = QGroupBox(title)
+            bl = QVBoxLayout(box)
+            value = QLabel("—")
+            value.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            value.setMinimumHeight(36)
+            value.setAccessibleName(title)
+            value.setStyleSheet(themed(
+                "font-size: 16px; font-weight: bold; color: #2c3e50;"
+            ))
+            bl.addWidget(value)
+            # По три в ряд: пять в ряд обрезали заголовки на длинных языках.
+            tiles.addWidget(box, col // 3, col % 3)
+            tiles.setColumnStretch(col % 3, 1)
+            self._tiles[key] = value
+        cl.addLayout(tiles)
+
+        # --- Сворачиваемые блоки ---
+        section_defs = [
+            ("smart",     _("Показатели SMART")),
+            ("telemetry", _("Графики")),
+            ("prognosis", _("Прогноз")),
+            ("technical", _("Технические данные")),
+            ("diagnostics", _("Диагностика")),
+        ]
+        self._sections: dict[str, Collapsible] = {}
+        for key, title in section_defs:
+            section = Collapsible(
+                title, factory=lambda k=key: self._create_section(k)
+            )
+            self._sections[key] = section
+            cl.addWidget(section)
+
+        cl.addStretch()
+
+    # ------------------------------------------------------------------
+    # Lazy section factories
+    # ------------------------------------------------------------------
+
+    def _create_section(self, key: str) -> QWidget:
+        if key == "smart":
+            widget: QWidget = SmartDetailsTable(
+                self._store, self._app_cfg, self._history_store
+            )
+        elif key == "telemetry":
+            from ui.views.telemetry_view import TelemetryView
+            widget = TelemetryView(self._store, self._app_cfg)
+        elif key == "prognosis":
+            from ui.views.prognosis_view import PrognosisView
+            widget = PrognosisView(
+                self._store, self._app_cfg,
+                history_store=self._history_store,
+            )
+        elif key == "technical":
+            from ui.views.technical_info_view import TechnicalInfoView
+            widget = TechnicalInfoView(self._store)
+        elif key == "diagnostics":
+            # Полный DiagnosticsView остаётся доступным внутри
+            # «Подробностей», пока раздел «Диагностика» занят
+            # DiagnosticsByTypeView (W2.3).
+            from ui.views.diagnostics_view import DiagnosticsView
+            widget = DiagnosticsView(
+                self._store, self._app_cfg,
+                history_store=self._history_store,
+            )
+            widget.action_requested.connect(self.diag_action_requested.emit)
+            widget.deep_recovery_requested.connect(
+                self.deep_recovery_requested.emit
+            )
+        else:
+            raise KeyError(key)
+        if self._current_path and hasattr(widget, "set_device"):
+            widget.set_device(self._current_path)
+        return widget
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    def set_history_store(self, store) -> None:
+        """Inject HistoryStore после создания (как в DiagnosticsView)."""
+        self._history_store = store
+        for section in self._sections.values():
+            widget = section.content()
+            if widget is not None and hasattr(widget, "set_history_store"):
+                widget.set_history_store(store)
+
+    def set_device(self, path: str) -> None:
+        self._current_path = path
+        snap = self._store.device(path)
+        if snap is not None:
+            self._refresh_header(snap)
+            self._refresh_verdict(snap)
+            self._refresh_tiles(snap)
+            self._start_latency_measure(path)
+        else:
+            self._clear_device(path)
+        # Уже созданные разделы получают устройство сразу;
+        # ещё не созданные — при первом раскрытии в _create_section.
+        for section in self._sections.values():
+            widget = section.content()
+            if widget is not None and hasattr(widget, "set_device"):
+                widget.set_device(path)
+
+    # ------------------------------------------------------------------
+    # Refresh helpers
+    # ------------------------------------------------------------------
+
+    def _on_device_updated(self, snap: DeviceSnapshot) -> None:
+        if snap.path != self._current_path:
+            return
+        self._refresh_header(snap)
+        self._refresh_verdict(snap)
+        self._refresh_tiles(snap)
+
+    def _refresh_header(self, snap: DeviceSnapshot) -> None:
+        name = snap.model or snap.path
+        if snap.model:
+            name = f"{snap.model}  ·  {snap.path}"
+        self._device_name.setText(name)
+
+    def _clear_device(self, path: str) -> None:
+        """Снимка нет — сбросить вердикт и плитки в «нет данных».
+
+        Иначе на экране оставались бы метрики и кнопка действия прежнего
+        диска, а клик испускал бы уже новый path.
+        """
+        self._current_snap = None
+        # Незавершённое измерение отклика и LLM-запрос прежнего диска
+        # отменяем — иначе их запоздалые ответы попадут на экран.
+        self._latency_gen += 1
+        self._latency_pending = None
+        self._llm_gen += 1
+        self._device_name.setText(path)
+        status = "Unknown"
+        bg, _fg = _health_colors().get(
+            status, (semantic("muted"), semantic("badge_text"))
+        )
+        self._verdict_title.setText(_health_label(status))
+        self._verdict_title.setStyleSheet(
+            f"font-size: 15px; font-weight: bold; color: {bg};"
+        )
+        self._verdict_icon.setPixmap(_status_icon(status).pixmap(32, 32))
+        self._verdict_reason.setText(_("Проверка ещё не выполнялась"))
+        self._verdict_action = "check"
+        self._btn_verdict.setText(_("Проверить сейчас"))
+        self._btn_verdict.setEnabled(False)
+        self._btn_verdict_check.hide()
+        for lbl in self._tiles.values():
+            lbl.setText("—")
+        self._tiles["damaged"].setStyleSheet(
+            "font-size: 16px; font-weight: bold; "
+            f"color: {semantic('muted')};"
+        )
+
+    def _swap_verdict(self, check_first: bool) -> None:
+        """check_first — «Проверить сейчас» занимает слот рекомендации
+        (верх колонки), CTA-копия уходит под него."""
+        if check_first == self._verdict_swapped:
+            return
+        self._verdict_swapped = check_first
+        # Дефолт (Enter) переезжает на новую главную кнопку.
+        old, new = (self._btn_verdict, self._btn_verdict_check) if check_first \
+            else (self._btn_verdict_check, self._btn_verdict)
+        new.setDefault(old.isDefault())
+        old.setDefault(False)
+        col = self._verdict_btn_col
+        col.removeWidget(self._btn_verdict)
+        col.removeWidget(self._btn_verdict_check)
+        if check_first:
+            col.addWidget(self._btn_verdict_check)
+            col.addWidget(self._btn_verdict)
+        else:
+            col.addWidget(self._btn_verdict)
+            col.addWidget(self._btn_verdict_check)
+
+    def _re_eval_verdict(self) -> None:
+        """Переоценить вердикт без нового снимка (вызывается таймером)."""
+        if self._current_snap is not None:
+            self._refresh_verdict(self._current_snap)
+
+    def _refresh_verdict(self, snap: DeviceSnapshot) -> None:
+        self._current_snap = snap
+        self._btn_verdict.setEnabled(True)
+        status = snap.health_status
+        bg, _fg = _health_colors().get(
+            status, (semantic("muted"), semantic("badge_text"))
+        )
+        self._verdict_title.setText(_health_label(status))
+        self._verdict_title.setStyleSheet(
+            f"font-size: 15px; font-weight: bold; color: {bg};"
+        )
+        self._verdict_icon.setPixmap(
+            _status_icon(status).pixmap(32, 32)
+        )
+        self._verdict_reason.setText(self._verdict_reason_text(snap))
+
+        if status in ("Bad", "Failed"):
+            self._verdict_action = "backup"
+            self._btn_verdict.setText(_("Скопировать данные"))
+        elif status == "Caution":
+            self._verdict_action = "backup"
+            self._btn_verdict.setText(_("Сделать резервную копию"))
+        elif status == "ControllerFault" or snap.in_hardware_fallback:
+            self._verdict_action = "help"
+            self._btn_verdict.setText(_("Что делать"))
+        else:
+            self._verdict_action = "check"
+            self._btn_verdict.setText(_("Проверить сейчас"))
+        backup = self._verdict_action == "backup"
+        self._btn_verdict_check.setVisible(backup)
+        # Как на карточке «Сводки»: «Проверить сейчас» — главная кнопка
+        # в слоте рекомендации, копия — вторичная.
+        if backup:
+            self._btn_verdict.setStyleSheet(secondary_button_qss(font_size=11))
+            self._btn_verdict_check.setStyleSheet(
+                primary_button_qss("#2980b9", "#3498db", font_size=11))
+        else:
+            self._btn_verdict.setStyleSheet(primary_button_qss("#2980b9", "#3498db"))
+        self._swap_verdict(backup)
+
+    def _verdict_reason_text(self, snap: DeviceSnapshot) -> str:
+        """Причина простым языком — тот же набор правил, что в DiagnosticsView."""
+        from core.freshness import age_seconds, fmt_age, is_stale
+        if snap.in_hardware_fallback or snap.hardware_fault:
+            return _("Диск не отвечает на команды — проверьте кабель и контроллер")
+        interval = (
+            getattr(self._app_cfg, "interval_seconds", 300)
+            if self._app_cfg else 300
+        )
+        age = age_seconds(snap.last_updated_ts)
+        if age is not None and is_stale(snap.last_updated_ts, interval):
+            return _("Данные устарели — мониторинг не обновлял их давно")
+        if snap.error_message:
+            return _("Последняя проверка завершилась ошибкой")
+        reason = _reason_text().get(snap.health_reason)
+        if reason and (snap.health_status != "Good"
+                       or snap.health_reason == "stable_damage"):
+            if snap.health_reason == "temperature":
+                if snap.temperature_c is not None:
+                    return reason.format(t=int(snap.temperature_c))
+                return _("Высокая температура")
+            return reason
+        if age is None:
+            return _("Проверка ещё не выполнялась")
+        return _("Последняя проверка: {age}").format(age=fmt_age(age))
+
+    def _refresh_tiles(self, snap: DeviceSnapshot) -> None:
+        # Температура
+        if snap.temperature_c is not None:
+            self._tiles["temperature"].setText(f"{snap.temperature_c:.0f} °C")
+        else:
+            self._tiles["temperature"].setText("—")
+
+        # Наработка
+        if snap.power_on_hours is not None:
+            self._tiles["poh"].setText(
+                _("{n} ч").format(n=f"{snap.power_on_hours:,}")
+            )
+        else:
+            self._tiles["poh"].setText("—")
+
+        # Повреждённые участки: «нет данных», когда релевантных счётчиков
+        # в снимке нет вовсе (SMART выключен/не поддерживается/нет атрибутов).
+        # Зелёный 0 — только когда счётчики есть и реально нулевые.
+        counters = [
+            attr.raw for attr in snap.smart_attributes
+            if attr.attr_id in _DAMAGED_ATTR_IDS
+        ]
+        damaged_lbl = self._tiles["damaged"]
+        if not counters:
+            damaged_lbl.setText(_("Нет данных"))
+            damaged_lbl.setStyleSheet(
+                "font-size: 16px; font-weight: bold; "
+                f"color: {semantic('muted')};"
+            )
+        else:
+            damaged = sum(counters)
+            damaged_lbl.setText(str(damaged))
+            damaged_lbl.setStyleSheet(
+                "font-size: 16px; font-weight: bold; "
+                f"color: {semantic('error' if damaged else 'ok')};"
+            )
+
+        # Прогноз (ожидаемый ресурс — та же оценка, что в PrognosisView)
+        self._tiles["prognosis"].setText(self._prognosis_text(snap))
+        self._llm_explain_async(snap)
+
+    def _llm_explain_async(self, snap: DeviceSnapshot) -> None:
+        """LLM-объяснение — в tooltip плитки «Прогноз», в фоне."""
+        self._llm_gen += 1
+        gen = self._llm_gen
+        tile = self._tiles.get("prognosis")
+        if tile is not None:
+            tile.setToolTip("")
+        cfg = self._app_cfg
+        if cfg is None:
+            return
+        try:
+            if not cfg.llm_enabled or not cfg.prognosis_enabled:
+                return
+            from core.llm_explain import explain
+            from core.maintenance_manager import CallWorker
+            from core.ollama_client import OllamaClient, OllamaError
+            from core.prognosis_engine import compute_prognosis
+            client = OllamaClient(
+                endpoint=cfg.llm_endpoint,
+                model=cfg.llm_model,
+                timeout_s=cfg.llm_timeout_s,
+            )
+        except OllamaError:
+            return
+        except Exception:
+            logger.exception("LLM explain setup failed")
+            return
+        history = None
+        if self._history_store is not None and self._current_path:
+            try:
+                history = self._history_store.snapshots(
+                    self._current_path, limit=50)
+            except Exception:
+                history = None
+        mode = cfg.llm_mode
+
+        def work():
+            result = compute_prognosis(
+                snap,
+                conservativeness=cfg.conservativeness,
+                auto_recommend_safe_copy=cfg.auto_recommend_safe_copy,
+                history=history,
+            )
+            return (explain(snap, result, client, mode), gen)
+
+        w = CallWorker(work, parent=self)
+        w.done.connect(self._on_llm_done)
+        self._llm_worker = w
+        w.start()
+
+    def _on_llm_done(self, payload) -> None:
+        if isinstance(payload, Exception):
+            return
+        text, gen = payload
+        if gen != self._llm_gen or not text:
+            return
+        tile = self._tiles.get("prognosis")
+        if tile is not None:
+            tile.setToolTip(_("Объяснение ИИ: {t}").format(t=text))
+
+    def _prognosis_text(self, snap: DeviceSnapshot) -> str:
+        """Те же входы, что у PrognosisView._run_prognosis: app_cfg
+        (conservativeness, auto_recommend_safe_copy) и история снимков —
+        иначе плитка занижает деградацию относительно панели «Прогноз»."""
+        if self._app_cfg is not None:
+            try:
+                if not self._app_cfg.prognosis_enabled:
+                    return "—"
+            except Exception as _exc:
+                logger.debug("_prognosis_text: %s", _exc)
+        try:
+            from core.prognosis_engine import compute_prognosis
+            conservativeness = "medium"
+            auto_recommend_safe_copy = True
+            if self._app_cfg is not None:
+                try:
+                    conservativeness = self._app_cfg.conservativeness
+                except Exception as _exc:
+                    logger.debug("_prognosis_text: %s", _exc)
+                try:
+                    auto_recommend_safe_copy = (
+                        self._app_cfg.auto_recommend_safe_copy
+                    )
+                except Exception as _exc:
+                    logger.debug("_prognosis_text: %s", _exc)
+            history = None
+            if self._history_store is not None and self._current_path:
+                try:
+                    history = self._history_store.snapshots(
+                        self._current_path, limit=50
+                    )
+                except Exception:
+                    logger.exception(
+                        "History for trend analysis unavailable"
+                    )
+            result = compute_prognosis(
+                snap,
+                conservativeness=conservativeness,
+                auto_recommend_safe_copy=auto_recommend_safe_copy,
+                history=history,
+            )
+            return _lifetime_label(result.get("lifetime", "Unknown"))
+        except Exception:
+            logger.exception("DiskDetailsView: prognosis tile failed")
+            return "—"
+
+    # ------------------------------------------------------------------
+    # Плитка «Отклик диска» (W5.5): два снимка /proc/diskstats,
+    # второй — через _latency_interval_ms без блокировки UI.
+    # ------------------------------------------------------------------
+
+    def _start_latency_measure(self, path: str) -> None:
+        self._latency_gen += 1
+        self._latency_pending = None
+        tile = self._tiles["io_latency"]
+        try:
+            stats = self._latency_probe.sample()
+        except Exception:
+            logger.exception("DiskDetailsView: diskstats sample failed")
+            tile.setText(_("Нет данных"))
+            self._latency_tile_style("muted")
+            return
+        name = io_latency.resolve_block_name(path, stats)
+        if name is None:
+            tile.setText(_("Нет данных"))
+            self._latency_tile_style("muted")
+            return
+        self._latency_pending = (self._latency_gen, name, stats[name])
+        tile.setText(_("Измерение…"))
+        self._latency_tile_style("muted")
+        gen = self._latency_gen
+        QTimer.singleShot(
+            self._latency_interval_ms, lambda: self._latency_tick(gen))
+
+    def _latency_tick(self, gen: int) -> None:
+        """Вторая выборка diskstats и вывод вердикта в плитку."""
+        if gen != self._latency_gen:
+            return
+        pending = self._latency_pending
+        if pending is None:
+            return
+        _gen, name, prev = pending
+        self._latency_pending = None
+        tile = self._tiles["io_latency"]
+        try:
+            stats = self._latency_probe.sample()
+            rotational = self._latency_probe.is_rotational(name)
+        except Exception:
+            logger.exception("DiskDetailsView: diskstats sample failed")
+            tile.setText(_("Нет данных"))
+            self._latency_tile_style("muted")
+            return
+        if rotational is None:
+            rotational = self._rotational_from_snapshot()
+        result = io_latency.assess(
+            {name: prev}, stats, self._current_path or "", rotational
+        )
+        if result.verdict == "fast":
+            tile.setText(_("Диск отвечает быстро"))
+            self._latency_tile_style("ok")
+        elif result.verdict == "slow":
+            tile.setText(
+                _("Диск отвечает медленно ({n} мс)").format(
+                    n=f"{result.await_ms:.0f}"
+                )
+            )
+            self._latency_tile_style("error")
+        else:
+            tile.setText(_("Нет данных"))
+            self._latency_tile_style("muted")
+        # Итог замера — в историю проверок. Ошибка выполнения (sample()
+        # выше) сюда не доходит и не записывается.
+        if self._current_path:
+            from core.check_recorder import record_check
+            record_check(
+                self._current_path, "latency",
+                {"fast": "passed", "slow": "warning"}.get(
+                    result.verdict, "info"),
+                {"await_ms": result.await_ms, "verdict": result.verdict})
+
+    def _rotational_from_snapshot(self) -> Optional[bool]:
+        """Запасной вариант типа диска, если в sysfs rotational нет."""
+        snap = self._current_snap
+        dtype = (snap.device_type if snap else "").strip().upper()
+        if dtype == "HDD":
+            return True
+        if dtype in ("SSD", "NVME"):
+            return False
+        return None
+
+    def _latency_tile_style(self, role: str) -> None:
+        self._tiles["io_latency"].setStyleSheet(
+            "font-size: 16px; font-weight: bold; "
+            f"color: {semantic(role)};"
+        )

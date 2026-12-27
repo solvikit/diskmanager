@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <!-- Сетка 2x2 (view-list-icons) -->
+  <rect x="4" y="4" width="11" height="11" rx="2" fill="#b9d5ee" stroke="#5a83aa" stroke-width="1.5"/>
+  <rect x="17" y="4" width="11" height="11" rx="2" fill="#f0f7ff" stroke="#5a83aa" stroke-width="1.5"/>
+  <rect x="4" y="17" width="11" height="11" rx="2" fill="#f0f7ff" stroke="#5a83aa" stroke-width="1.5"/>
+  <rect x="17" y="17" width="11" height="11" rx="2" fill="#b9d5ee" stroke="#5a83aa" stroke-width="1.5"/>
+</svg>

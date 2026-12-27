@@ -1,0 +1,13 @@
+[Unit]
+Description=DiskManager: update smartmontools drive database (signature verified)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/update-smart-drivedb
+Nice=10
+TimeoutStartSec=300
+PrivateTmp=yes
+ProtectHome=yes
+NoNewPrivileges=yes

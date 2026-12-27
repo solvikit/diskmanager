@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""diskmanager-mcp — Standalone headless MCP entrypoint.
+
+This script starts the DiskManager MCP server in fully headless mode.
+It does NOT import PyQt6 or any GUI module.
+
+Usage:
+    python3 diskmanager-mcp [--helper-path PATH] [--log-level LEVEL]
+
+Or via MCP client config (see docs/mcp_client_config.json):
+    "command": "python3",
+    "args": ["/path/to/diskmanager-mcp"]
+"""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import sys
+
+# Explicit guard: refuse to start if someone accidentally loads main.py first
+# (which would import PyQt6 before reaching this point).
+for _mod in ("PyQt6", "PyQt6.QtWidgets", "PyQt6.QtCore", "PyQt6.QtGui"):
+    if _mod in sys.modules:
+        print(
+            f"ERROR: {_mod} already imported — MCP mode must run without Qt. "
+            "Use this script directly, not via main.py.",
+            file=sys.stderr,
+        )
+        sys.exit(2)
+
+
+def _parse_args() -> argparse.Namespace:
+    p = argparse.ArgumentParser(
+        prog="diskmanager-mcp",
+        description="DiskManager MCP backend for AI assistants",
+    )
+    p.add_argument("--helper-path", default=None,
+                   help="Path to diskmanager-helper.py (default: auto-detect)")
+    p.add_argument("--transport", default=None, choices=["stdio", "tcp"],
+                   help="MCP transport (default: from config.ini [mcp].transport or stdio)")
+    p.add_argument("--host", default=None,
+                   help="TCP host to bind (default: from config.ini [mcp].host)")
+    p.add_argument("--port", type=int, default=None,
+                   help="TCP port to bind (default: from config.ini [mcp].port)")
+    p.add_argument("--log-level", default="WARNING",
+                   choices=["DEBUG", "INFO", "WARNING", "ERROR"],
+                   help="Logging level for stderr output (default: WARNING)")
+    return p.parse_args()
+
+
+def main() -> None:
+    args = _parse_args()
+
+    logging.basicConfig(
+        level=getattr(logging, args.log_level.upper(), logging.WARNING),
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+        stream=sys.stderr,
+    )
+
+    from core.app_config import AppConfig
+    from core.i18n import set_language
+    cfg = AppConfig()
+    set_language(cfg.language)  # до импорта текстов
+    from core.mcp_server import run_mcp_jsonrpc_server, run_mcp_jsonrpc_tcp_server
+
+    transport = args.transport or cfg.get("mcp", "transport") or "stdio"
+    host = args.host or cfg.get("mcp", "host") or "127.0.0.1"
+    port = args.port if args.port is not None else cfg.getint("mcp", "port")
+
+    if transport == "tcp":
+        run_mcp_jsonrpc_tcp_server(
+            host=host,
+            port=port,
+            helper_path=args.helper_path,
+        )
+    else:
+        run_mcp_jsonrpc_server(helper_path=args.helper_path)
+
+
+if __name__ == "__main__":
+    main()

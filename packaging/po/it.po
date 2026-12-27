@@ -1,0 +1,13 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: diskmanager\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Monitor disk health and repair drives safely"
+msgstr "Controlla lo stato dei dischi e riparali in sicurezza"
+
+msgid "DiskManager watches the health of hard disks and SSDs, explains problems in plain words and helps to copy data from a failing drive."
+msgstr "DiskManager controlla lo stato di dischi rigidi e SSD, spiega i problemi con parole semplici e aiuta a copiare i dati da un disco che si sta guastando."

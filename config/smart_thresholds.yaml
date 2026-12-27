@@ -1,0 +1,23 @@
+temperature:
+  warn: 50
+  crit: 70
+reallocated:
+  warn: 100
+  crit: 1000
+wear:
+  warn: 80
+  crit: 95
+nvme:
+  temperature:
+    warn: 70
+    crit: 80
+  wear:
+    warn: 85
+    crit: 98
+sata:
+  temperature:
+    warn: 45
+    crit: 65
+  reallocated:
+    warn: 50
+    crit: 500
