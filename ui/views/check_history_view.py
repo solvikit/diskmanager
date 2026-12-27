@@ -201,7 +201,8 @@ class _ResultItem(QWidget):
     def set_selected(self, selected: bool) -> None:
         """На синем фоне выделения приглушённые строки нечитаемы —
         переводим их в цвет текста на выделении."""
-        color = semantic("highlight_text") if selected else semantic("muted")
+        # palette(): при смене темы Qt сам возьмёт новый цвет выделения
+        color = "palette(highlighted-text)" if selected else semantic("muted")
         for lbl in (self._time, self._disk, self._summary):
             lbl.setStyleSheet(f"color: {color};")
 

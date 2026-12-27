@@ -1,7 +1,9 @@
-"""Снять docs/screenshots/*.png на выдуманных дисках.
+"""Снять скриншоты для README на выдуманных дисках.
+
+Английские лежат в docs/screenshots/, русские — в docs/screenshots/ru/.
 
 Запуск (НЕ из pytest):
-    QT_QPA_PLATFORM=offscreen venv/bin/python3 scripts/dev/capture_readme_screenshots.py
+    QT_QPA_PLATFORM=offscreen venv/bin/python3 scripts/dev/capture_readme_screenshots.py [en|ru]
 
 Настройки, история и диски этого компьютера не читаются: домашняя папка
 временная, внешние программы отключены.
@@ -18,12 +20,13 @@ from pathlib import Path
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-OUT = ROOT / "docs" / "screenshots"
+LANG = sys.argv[1] if len(sys.argv) > 1 else "en"
+OUT = ROOT / "docs" / "screenshots" / {"en": "", "ru": "ru"}[LANG]
 TMP = tempfile.TemporaryDirectory(prefix="dm-shots-")
 os.environ["HOME"] = TMP.name
 for _var in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME"):
     os.environ.pop(_var, None)
-os.environ["LANGUAGE"] = os.environ["LANG"] = "ru_RU.UTF-8"
+os.environ["LANGUAGE"] = os.environ["LANG"] = {"en": "en_US", "ru": "ru_RU"}[LANG] + ".UTF-8"
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, str(ROOT))
 
@@ -34,9 +37,16 @@ def _no_programs(*_a, **_k):
 
 subprocess.run = _no_programs
 
+from core.i18n import set_language  # noqa: E402
+
+set_language(LANG)  # до остальных импортов: строки модулей переводятся при загрузке
+
 import core.app_config as app_config  # noqa: E402
 
 app_config._CONFIG_PATH = Path(TMP.name) / "config.ini"
+# значение по умолчанию вычислено при импорте — без этого читались бы настоящие настройки
+app_config.AppConfig.__init__.__defaults__ = (app_config._CONFIG_PATH,)
+app_config._CONFIG_PATH.write_text(f"[ui]\nlanguage = {LANG}\ntheme = dark\n")
 
 from PyQt6.QtWidgets import QApplication  # noqa: E402
 
@@ -46,6 +56,7 @@ import ui.views.maintenance_view as maintenance  # noqa: E402
 from core.device_state_store import DeviceSnapshot, DeviceStateStore  # noqa: E402
 from core.history_store import HistoryStore  # noqa: E402
 from core.mount_guard import MountEntry  # noqa: E402
+from core.theme import apply_theme  # noqa: E402
 from core.trim_status import TrimStatus  # noqa: E402
 from ui import main_window as mw  # noqa: E402
 
@@ -119,6 +130,7 @@ def main() -> int:
         timer="enabled", timer_active=True, schedule="weekly", disk_discard=True)
     hub.recovery_process_check_via_helper = lambda **_k: {"running": False}
     app = QApplication(sys.argv)
+    apply_theme(app, "dark")
     store = DeviceStateStore()
     snaps = [DeviceSnapshot(last_updated_ts=time.monotonic(), **d) for d in DISKS]
     for snap in snaps:

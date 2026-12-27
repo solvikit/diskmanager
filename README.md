@@ -28,6 +28,8 @@ A desktop app for Linux that watches the health of your disks and warns you befo
 | Diagnostics | Maintenance | Recovery |
 |---|---|---|
 | ![Diagnostics](docs/screenshots/diagnostics.png) | ![Maintenance](docs/screenshots/maintenance.png) | ![Recovery](docs/screenshots/recovery.png) |
+| **Check history** | **Speed test** | **Settings** |
+| ![Check history](docs/screenshots/history.png) | ![Speed test](docs/screenshots/speedtest.png) | ![Settings](docs/screenshots/settings.png) |
 
 ## Installation
 

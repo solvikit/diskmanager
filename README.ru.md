@@ -10,7 +10,7 @@
 
 Программа для Linux следит за здоровьем дисков и предупреждает раньше, чем пропадут данные. Она живёт в трее, читает SMART проверенными утилитами и объясняет результат простыми словами: что происходит и на что можно нажимать без риска.
 
-![Сводка](docs/screenshots/summary.png)
+![Сводка](docs/screenshots/ru/summary.png)
 
 ## Возможности
 
@@ -27,7 +27,9 @@
 
 | Диагностика | Обслуживание | Восстановление |
 |---|---|---|
-| ![Диагностика](docs/screenshots/diagnostics.png) | ![Обслуживание](docs/screenshots/maintenance.png) | ![Восстановление](docs/screenshots/recovery.png) |
+| ![Диагностика](docs/screenshots/ru/diagnostics.png) | ![Обслуживание](docs/screenshots/ru/maintenance.png) | ![Восстановление](docs/screenshots/ru/recovery.png) |
+| **История проверок** | **Тест скорости** | **Настройки** |
+| ![История проверок](docs/screenshots/ru/history.png) | ![Тест скорости](docs/screenshots/ru/speedtest.png) | ![Настройки](docs/screenshots/ru/settings.png) |
 
 ## Установка (для пользователя)
 

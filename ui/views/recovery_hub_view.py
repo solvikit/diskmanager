@@ -113,19 +113,18 @@ class _TileButton(QPushButton):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(10, 8, 10, 8)
         lay.setSpacing(2)
-        # Глобальный QWidget{background} темы красил бы лейблы в плашки
-        # на светлой плитке — фон прозрачный, цвета фиксированные
-        # (плитка светлая в обеих темах: её hex не маппится).
+        # Глобальный QWidget{background} темы красил бы лейблы в плашки —
+        # фон прозрачный.
         self._title_lbl = QLabel(f"<b>{title}</b>")
-        self._title_lbl.setStyleSheet(
-            "background: transparent; color: #1b2631;")
+        self._title_lbl.setStyleSheet(themed(
+            "background: transparent; color: #1b2631;"))
         self._title_lbl.setAttribute(
             Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         lay.addWidget(self._title_lbl)
         self._desc_lbl = QLabel(desc)
         self._desc_lbl.setWordWrap(True)
-        self._desc_lbl.setStyleSheet(
-            "background: transparent; color: #566573;")
+        self._desc_lbl.setStyleSheet(themed(
+            "background: transparent; color: #566573;"))
         self._desc_lbl.setAttribute(
             Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         lay.addWidget(self._desc_lbl)

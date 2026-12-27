@@ -59,7 +59,8 @@ from core.health_gatekeeper import health_label as _health_label
 from core.i18n import _
 from core.mounts import lsblk_mountpoints_all
 from ui.theme_helpers import (
-    themed, semantic, sidebar_qss, header_panel_qss, is_dark,
+    themed, semantic, sidebar_qss, header_panel_qss,
+    retheme_widgets, theme_colours,
     secondary_button_qss,
 )
 from ui.widgets.message_box import warning as _warn_q
@@ -107,7 +108,7 @@ def _mounted_volume_names(path: str) -> str:
     # Один общий lsblk в daemon-потоке: UI никогда не блокируется, на
     # время первого запроса отдаём устаревшее/''. _VOL_LAST_FETCH гасит
     # повторные запуски для устройств, которых нет в выводе lsblk.
-    global _VOL_FETCHING, _VOL_LAST_FETCH
+    global _VOL_FETCHING
     if not _VOL_FETCHING and now - _VOL_LAST_FETCH >= _VOL_TTL_S:
         _VOL_FETCHING = True
 
@@ -189,60 +190,23 @@ def _get_sections() -> list[tuple[int, str]]:
     ]
 
 
-# Theme-icon candidates per section (freedesktop/KDE Breeze names, in order).
-SECTION_ICON_NAMES: dict[int, tuple[str, ...]] = {
-    SEC_SUMMARY:     ("view-list-icons", "drive-harddisk"),
-    SEC_HISTORY:     ("edit-copy", "document-open-recent", "view-history"),
-    SEC_DIAGNOSTICS: ("system-search", "edit-find"),
-    SEC_MAINTENANCE: ("tools", "applications-engineering", "configure"),
-    SEC_RECOVERY:    ("media-floppy", "document-save", "edit-undo"),
-    SEC_BENCHMARK:   ("speedometer", "utilities-system-monitor"),
-    SEC_SETTINGS:    ("configure", "preferences-system"),
-    SEC_HELP:        ("help-contents", "help-faq"),
+# Свои SVG, те же, что в меню трея: в системной теме значков может не быть.
+_SECTION_ICONS = {
+    SEC_SUMMARY:     "tray-summary.svg",
+    SEC_HISTORY:     "tray-history.svg",
+    SEC_DIAGNOSTICS: "tray-diagnostics.svg",
+    SEC_MAINTENANCE: "tray-maintenance.svg",
+    SEC_RECOVERY:    "tray-floppy.svg",
+    SEC_BENCHMARK:   "benchmark-menu.svg",
+    SEC_SETTINGS:    "settings-menu.svg",
+    SEC_HELP:        "help-menu.svg",
 }
-
-
-def _tint_icon(icon: QIcon, color: str) -> QIcon:
-    """Recolor a monochrome theme icon to *color* (SourceIn composite).
-
-    Dark icon themes draw dark glyphs — invisible on the dark sidebar.
-    Tinted pixmaps keep alpha and replace the ink with the palette
-    window-text colour.
-    """
-    from PyQt6.QtGui import QPainter
-    tinted = QIcon()
-    for size in (14, 16, 24, 32, 48):
-        pm = icon.pixmap(size, size)
-        if pm.isNull():
-            continue
-        p = QPainter(pm)
-        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
-        p.fillRect(pm.rect(), QColor(color))
-        p.end()
-        tinted.addPixmap(pm)
-    return tinted if not tinted.isNull() else icon
 
 
 def _section_icon(idx: int) -> QIcon:
-    # Разделы с собственным SVG: нужный вид гарантирован вне зависимости
-    # от того, какие иконки даёт системная тема.
-    res_name = _SECTION_RESOURCE_ICONS.get(idx)
-    if res_name:
-        from pathlib import Path
-        res_dir = Path(__file__).resolve().parent.parent / "resources"
-        icon = QIcon(str(res_dir / res_name))
-        if not icon.isNull():
-            return _tint_icon(icon, semantic("text")) if is_dark() else icon
-    for name in SECTION_ICON_NAMES.get(idx, ()):
-        icon = QIcon.fromTheme(name)
-        if not icon.isNull():
-            return _tint_icon(icon, semantic("text")) if is_dark() else icon
-    return QIcon()
+    res_dir = Path(__file__).resolve().parent.parent / "resources"
+    return QIcon(str(res_dir / _SECTION_ICONS[idx]))
 
-
-_SECTION_RESOURCE_ICONS = {
-    SEC_RECOVERY: "nav-floppy.svg",
-}
 
 _HEALTH_ROLES = {
     "Good":    "ok",
@@ -298,6 +262,7 @@ class DiskDiagnosticsCenterWindow(QMainWindow):
         self._current_device: Optional[str] = None
         # ссылки для горячего рефита размеров под масштаб шрифта
         # и перекраски при смене темы (_retheme_chrome)
+        self._theme_colours = theme_colours()
         self._sidebar: Optional[QWidget] = None
         self._nav_header: Optional[QLabel] = None
         self._nav_list: Optional[QListWidget] = None
@@ -459,13 +424,13 @@ class DiskDiagnosticsCenterWindow(QMainWindow):
         self._retheme_chrome()
 
     def _retheme_chrome(self) -> None:
-        """Перекрасить элементы с одноразовыми stylesheet'ами и иконками.
+        """Перекрасить элементы с одноразовыми stylesheet'ами.
 
         apply_theme() обновляет палитру/глобальный QSS, но инлайн-стили
-        сайдбара, шапки и подписей, а также тонированные иконки навигации
         ставятся один раз при построении — после смены темы их надо
-        применить заново, иначе сайдбар остаётся в старой теме.
+        применить заново, иначе экраны остаются в старой теме.
         """
+        self._theme_colours = retheme_widgets(self._theme_colours)
         if self._sidebar is not None:
             self._sidebar.setStyleSheet(sidebar_qss())
         if self._device_header is not None:
@@ -479,13 +444,6 @@ class DiskDiagnosticsCenterWindow(QMainWindow):
         if self._header_freshness is not None:
             self._header_freshness.setStyleSheet(themed(
                 "font-size: 11px; color: #7f8c8d;"))
-        # Иконки разделов тонируются только в тёмной теме — пересобираем,
-        # иначе тёмные глифы не видно на тёмном сайдбаре (и наоборот).
-        if self._nav_list is not None:
-            for row, (idx, _label) in enumerate(_get_sections()):
-                item = self._nav_list.item(row)
-                if item is not None:
-                    item.setIcon(_section_icon(idx))
 
     def _build_sidebar(self) -> QWidget:
         sidebar = QWidget()
@@ -1692,6 +1650,10 @@ class DiskDiagnosticsCenterWindow(QMainWindow):
             # hide() отложен: внутри WindowStateChange на части WM окно
             # остаётся «призраком» на панели задач.
             QTimer.singleShot(0, self._hide_to_tray)
+        elif (event.type() == QEvent.Type.PaletteChange
+                and hasattr(self, "_theme_colours")):
+            # Тема системы сменилась сама; палитра и QSS ещё применяются.
+            QTimer.singleShot(0, self._retheme_chrome)
         super().changeEvent(event)
 
     def _minimize_to_tray_enabled(self) -> bool:

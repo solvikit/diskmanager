@@ -23,7 +23,7 @@ import re
 from typing import Optional
 
 from PyQt6.QtGui import QColor, QPalette
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtWidgets import QApplication, QLabel
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +58,11 @@ def _blend(fg: str, bg: str, pct: int) -> str:
 # ---------------------------------------------------------------------------
 # Semantic colours
 # ---------------------------------------------------------------------------
+
+def _hover_of(base: str) -> str:
+    """Фон цветной кнопки под курсором."""
+    return _blend("#ffffff", base, 15)
+
 
 def semantic(name: str) -> str:
     """Return a palette-aware colour for a semantic role name."""
@@ -106,6 +111,8 @@ def semantic(name: str) -> str:
     if name in ("ok_bg", "warn_bg", "error_bg", "info_bg", "accent_bg"):
         tint = 22 if dark else 10
         return _blend(semantic(name[:-3]), base, tint)
+    if name.endswith("_hover"):
+        return _hover_of(semantic(name[:-6]))
     if name == "panel":
         return window
     logger.warning("theme_helpers: unknown semantic colour %r", name)
@@ -120,6 +127,7 @@ _SEMANTIC_OF = {
     # muted / secondary text
     "#7f8c8d": "muted", "#95a5a6": "muted", "#bdc3c7": "muted",
     "#5d6d7e": "muted", "#566573": "muted", "#adb5bd": "muted",
+    "#555": "muted", "#555555": "muted",
     "#9fb3c8": "muted", "#6f99c0": "muted", "#a9a9a9": "muted",
     # error family
     "#e74c3c": "error", "#c0392b": "error", "#d62728": "error",
@@ -152,10 +160,11 @@ _SEMANTIC_OF = {
     "#f4f6f6": "subtle_bg", "#f2f3f4": "subtle_bg", "#fafafa": "subtle_bg",
     "#f5f5f5": "subtle_bg", "#dee2e6": "border", "#dce0e5": "border",
     "#d5dbdb": "border", "#d5dbdd": "border", "#cfd8dc": "border",
-    "#dde": "border", "#555": "border", "#555555": "border",
+    "#dde": "border",
     # plain text / surfaces
     "#2c3e50": "text", "#1f2d3a": "text", "#1f3a56": "text",
-    "#1a252f": "text", "#34495e": "border", "#3d566e": "border",
+    "#1a252f": "text", "#1b2631": "text",
+    "#34495e": "text", "#3d566e": "text",
     "#ecf0f1": "badge_text", "#ffffff": "badge_text", "#fff": "badge_text",
     "#000000": "text",
 }
@@ -173,7 +182,8 @@ _BG_OF = {
     "#d5dbdb": "subtle_bg", "#d5dbdd": "subtle_bg",
     "#dee2e6": "subtle_bg", "#dce0e5": "subtle_bg",
     "#cfd8dc": "subtle_bg",
-    "#ffffff": "base_bg", "#fff": "base_bg",
+    "#ffffff": "base_bg", "#fff": "base_bg", "#fdfefe": "base_bg",
+    "#f4f9fd": "info_bg",
     # strong status backgrounds (badges, CTAs) → strong semantic colour
     "#2980b9": "info", "#3498db": "info", "#4f8fca": "info",
     "#1f77b4": "info", "#2e86c1": "info",
@@ -196,7 +206,8 @@ _BORDER_OF = {
     "#1f2d3a": "border", "#b9d5ee": "info_bg", "#aed6f1": "info_bg",
     "#e6b0aa": "error_bg",
     "#27ae60": "ok", "#e74c3c": "error", "#f39c12": "warn",
-    "#2980b9": "info", "#3498db": "info", "#a93226": "error",
+    "#2980b9": "info", "#3498db": "info", "#5dade2": "info",
+    "#a93226": "error",
     "#c0392b": "error", "#1a252f": "border",
 }
 
@@ -219,14 +230,10 @@ def _resolve(mapp: dict, token: str) -> str:
     return semantic(role)
 
 
-def themed(qss: str) -> str:
-    """Return *qss* with literal hex colours replaced by palette colours.
+def _rewrite_colours(qss: str, colour) -> str:
+    """Заменить hex-цвета в QSS или HTML: colour(вид свойства, hex) → hex.
 
-    The mapping is property-aware: ``color:`` picks the text map,
-    ``background``/``stop:`` picks the background map, ``border`` picks
-    the border map — so e.g. ``#ecf0f1`` means 'badge text' as fg but
-    'subtle panel' as bg.
-    """
+    Вид: "bg", "border" или "fg" — один и тот же hex значит разное."""
     def _fix_decl(m: re.Match) -> str:
         prop, val = m.group(1), m.group(2)
         if val.lstrip().startswith("//"):
@@ -234,12 +241,12 @@ def themed(qss: str) -> str:
             return m.group(0)
         plow = prop.lower()
         if "background" in plow or plow.startswith("stop"):
-            mapp = _BG_OF
+            kind = "bg"
         elif "border" in plow or "gridline" in plow:
-            mapp = _BORDER_OF
+            kind = "border"
         else:
-            mapp = _SEMANTIC_OF
-        val = _HEX_RE.sub(lambda mm: _resolve(mapp, mm.group(0).lower()), val)
+            kind = "fg"
+        val = _HEX_RE.sub(lambda mm: colour(kind, mm.group(0).lower()), val)
         return f"{prop}: {val}"
 
     def _fix_rule(m: re.Match) -> str:
@@ -260,21 +267,77 @@ def themed(qss: str) -> str:
                       + "</style>",
             qss,
         )
-        out = _STYLE_ATTR_RE.sub(_fix_style_attr, out)
-    elif _RULE_BODY_RE.search(qss):
+        return _STYLE_ATTR_RE.sub(_fix_style_attr, out)
+    if _RULE_BODY_RE.search(qss):
         # Full stylesheet: transform declarations inside rule bodies
         # only — selectors like 'QScrollBar::handle:vertical' must stay
         # byte-identical.
-        out = _RULE_BODY_RE.sub(_fix_rule, qss)
-    else:
-        # Bare declaration list ('color: #555; font-size: 11px').
-        out = _DECL_RE.sub(_fix_decl, qss)
+        return _RULE_BODY_RE.sub(_fix_rule, qss)
+    # Bare declaration list ('color: #555; font-size: 11px').
+    return _DECL_RE.sub(_fix_decl, qss)
+
+
+_MAP_OF = {"bg": _BG_OF, "border": _BORDER_OF, "fg": _SEMANTIC_OF}
+
+
+def themed(qss: str) -> str:
+    """Return *qss* with literal hex colours replaced by palette colours.
+
+    The mapping is property-aware: ``color:`` picks the text map,
+    ``background``/``stop:`` picks the background map, ``border`` picks
+    the border map — so e.g. ``#ecf0f1`` means 'badge text' as fg but
+    'subtle panel' as bg.
+    """
+    out = _rewrite_colours(
+        qss, lambda kind, token: _resolve(_MAP_OF[kind], token))
     # common named colours on semantic backgrounds
     out = re.sub(r"(color\s*:\s*)white\b",
                  r"\g<1>" + semantic("badge_text"), out)
     out = re.sub(r"(background(?:-color)?\s*:\s*)white\b",
                  r"\g<1>" + _role(QPalette.ColorRole.Base), out)
     return out
+
+
+# Роли по виду свойства; при одинаковом цвете выигрывает первая.
+_STATUS = ("ok", "warn", "error", "info", "accent")
+_STATUS_BG = tuple(f"{name}_bg" for name in _STATUS)
+_STATUS_HOVER = tuple(f"{name}_hover" for name in _STATUS)
+_ROLES_OF = {
+    "fg": ("text", "muted", *_STATUS, "badge_text", "link", "border"),
+    "bg": ("base_bg", "subtle_bg", "panel", "panel_dark", "button_face",
+           "highlight", "muted_bg", *_STATUS_BG, *_STATUS, "border",
+           *_STATUS_HOVER),
+    "border": ("border", *_STATUS, *_STATUS_BG, "highlight", "muted"),
+}
+
+
+def theme_colours() -> dict[str, str]:
+    """Цвета всех ролей в текущей теме — снимок для retheme_widgets()."""
+    return {role: semantic(role) for roles in _ROLES_OF.values() for role in roles}
+
+
+def retheme_widgets(old: dict[str, str]) -> dict[str, str]:
+    """Перекрасить открытые экраны после смены темы; вернуть новый снимок.
+
+    Стили виджетов ставятся один раз при построении, поэтому без этого
+    карточки и подписи оставались в прежних цветах до перезапуска."""
+    new = theme_colours()
+    if new == old:
+        return new
+    swap = {kind: {old[role]: new[role] for role in reversed(roles)}
+            for kind, roles in _ROLES_OF.items()}
+
+    def colour(kind: str, token: str) -> str:
+        return swap[kind].get(token, token)
+
+    for widget in QApplication.allWidgets():
+        qss = widget.styleSheet()
+        out = _rewrite_colours(qss, colour) if qss else qss
+        if out != qss:
+            widget.setStyleSheet(out)
+        if isinstance(widget, QLabel) and "style=" in widget.text():
+            widget.setText(_rewrite_colours(widget.text(), colour))
+    return new
 
 
 def badge_qss(level: str) -> str:
@@ -300,12 +363,11 @@ def sidebar_qss() -> str:
     base = pal.color(QPalette.ColorRole.Window).name()
     # sidebar slightly darker/lighter than window for separation
     side = _blend("#000000", base, 12) if dark else _blend("#2c3e50", base, 30)
-    side_deep = _blend("#000000", side, 25) if dark else _blend("#1a252f", side, 40)
+    side_deep = _blend("#000000", side, 25) if dark else _blend("#1a252f", side, 20)
     hover = _blend("#ffffff", side, 10) if dark else _blend("#ffffff", side, 12)
     sel = pal.color(QPalette.ColorRole.Highlight).name()
     sel_text = pal.color(QPalette.ColorRole.HighlightedText).name()
-    fg = pal.color(QPalette.ColorRole.HighlightedText).name() if not dark else \
-        pal.color(QPalette.ColorRole.WindowText).name()
+    fg = pal.color(QPalette.ColorRole.WindowText).name()
     muted = _blend(fg, side, 45)
     return (
         f"#sidebar {{ background: {side}; }}"
@@ -358,7 +420,7 @@ def primary_button_qss(bg: str, hover: str = "", *, font_size: int = 12) -> str:
         sem_h = _SEMANTIC_OF.get(hover.lower())
         hov = semantic(sem_h) if sem_h else hover
     if not hov or hov == base:
-        hov = _blend("#ffffff", base, 15)
+        hov = _hover_of(base)
     return (
         "QPushButton { padding: 6px 16px; border-radius: 5px; font-weight: bold;"
         f" background: {base}; color: {semantic('badge_text')};"

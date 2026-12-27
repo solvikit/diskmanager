@@ -148,6 +148,18 @@ QCheckBox::indicator:checked {
     background-color: #2d6a9f;
     border-color: #2d6a9f;
 }
+QRadioButton::indicator {
+    width: 14px;
+    height: 14px;
+    border: 1px solid #5d6b7a;
+    border-radius: 8px;
+    background-color: #17212b;
+}
+QRadioButton::indicator:checked {
+    background-color: qradialgradient(cx:0.5, cy:0.5, radius:0.5,
+        fx:0.5, fy:0.5, stop:0.45 #ffffff, stop:0.55 #2d6a9f);
+    border-color: #2d6a9f;
+}
 QScrollBar:vertical {
     background: #17212b;
     width: 10px;
