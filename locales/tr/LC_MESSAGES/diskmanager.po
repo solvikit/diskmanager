@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: diskmanager\n"
-"PO-Revision-Date: 2026-12-27 17:37+0000\n"
+"PO-Revision-Date: 2026-12-28 14:17+0000\n"
 "Last-Translator: DiskManager contributors\n"
 "Language-Team: community\n"
 "Language: tr\n"
@@ -7753,8 +7753,8 @@ msgid "Отремонтировать секторы"
 msgstr "Sektör onarımı"
 
 #: ui/views/maintenance_view.py
-msgid "Проверить записью без потери данных…"
-msgstr "Veri kaybı olmadan yazma testi…"
+msgid "Проверить записью…"
+msgstr "Yazma ile sına…"
 
 #: ui/views/maintenance_view.py
 msgid "Проверить записью без потери данных"
@@ -8196,16 +8196,28 @@ msgid "Применять при старте системы"
 msgstr "Sistem açılışında uygula"
 
 #: ui/views/power_management_view.py
-msgid "Прочитать текущее состояние"
-msgstr "Şimdiki durumu oku"
+msgid "Прочитать с диска"
+msgstr "Ayarları diskten oku"
 
 #: ui/views/power_management_view.py
-msgid "Применить APM + Spindown"
-msgstr "APM + Spindown uygula"
+msgid "Считает текущие APM и таймер сна с диска и подставляет их в поля выше."
+msgstr "Geçerli APM ve uyku zamanlayıcısını diskten okur ve yukarıdaki alanlara yazar."
 
 #: ui/views/power_management_view.py
-msgid "Zzz (Force Sleep)"
-msgstr "Zzz (Zorla Uyut)"
+msgid "Применить настройки"
+msgstr "Ayarları uygula"
+
+#: ui/views/power_management_view.py
+msgid "Отправляет на диск выбранные APM и таймер сна."
+msgstr "Seçilen APM ve uyku zamanlayıcısını diske gönderir."
+
+#: ui/views/power_management_view.py
+msgid "Усыпить диск сейчас"
+msgstr "Diski şimdi uyut"
+
+#: ui/views/power_management_view.py
+msgid "Немедленно останавливает шпиндель (standby). Используйте перед физическим отключением диска."
+msgstr "Mili derhal durdurur (bekleme). Diski fiziksel olarak çıkarmadan önce kullanın."
 
 #: ui/views/power_management_view.py
 msgid "Готово."
@@ -8238,10 +8250,6 @@ msgstr "Spindown (uyku zamanlayıcısı)"
 #: ui/views/power_management_view.py
 msgid "После указанного простоя диск останавливает шпиндель. Значение «Отключено» — шпиндель работает всегда. ⚠ &lt;30 мин ускоряет механический износ."
 msgstr "Belirtilen boşta kalma süresinden sonra motor durur. “Hiçbir zaman” — motor hep döner. ⚠ &lt;30 dk mekanik aşınmayı hızlandırır."
-
-#: ui/views/power_management_view.py
-msgid "Force Sleep (Zzz)"
-msgstr "Zorla Uyut (Zzz)"
 
 #: ui/views/power_management_view.py
 msgid "Немедленно переводит диск в режим standby. Используйте перед физическим отключением диска."
@@ -8355,10 +8363,6 @@ msgstr "uygulanmadı"
 #: ui/views/power_management_view.py
 msgid "Применение параметров питания..."
 msgstr "Güç ayarları uygulanıyor..."
-
-#: ui/views/power_management_view.py
-msgid "Force Sleep"
-msgstr "Zorla Uyut"
 
 #: ui/views/power_management_view.py
 #, python-brace-format
@@ -10810,6 +10814,14 @@ msgid "Измеряю скорость…"
 msgstr "Hız ölçülüyor…"
 
 #: ui/widgets/speed_graph_dialog.py
+msgid "Прошлый замер"
+msgstr "Önceki ölçüm"
+
+#: ui/widgets/speed_graph_dialog.py
+msgid "Сейчас"
+msgstr "Şimdi"
+
+#: ui/widgets/speed_graph_dialog.py
 #, python-brace-format
 msgid "Измерить не удалось: {e}"
 msgstr "Ölçülemedi: {e}"
@@ -10817,14 +10829,6 @@ msgstr "Ölçülemedi: {e}"
 #: ui/widgets/speed_graph_dialog.py
 msgid "Диск отвечает слишком медленно: измерена только часть. Скопируйте важные файлы и запустите проверку поверхности."
 msgstr "Disk çok yavaş yanıt veriyor: yalnızca bir kısmı ölçüldü. Önemli dosyaları kopyalayın ve yüzey denetimini başlatın."
-
-#: ui/widgets/speed_graph_dialog.py
-msgid "Прошлый замер"
-msgstr "Önceki ölçüm"
-
-#: ui/widgets/speed_graph_dialog.py
-msgid "Сейчас"
-msgstr "Şimdi"
 
 #: ui/widgets/speed_graph_dialog.py
 msgid "Провалы и ошибки"

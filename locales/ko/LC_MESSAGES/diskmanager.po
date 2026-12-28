@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: diskmanager\n"
-"PO-Revision-Date: 2026-12-27 17:37+0000\n"
+"PO-Revision-Date: 2026-12-28 14:17+0000\n"
 "Last-Translator: DiskManager contributors\n"
 "Language-Team: community\n"
 "Language: ko\n"
@@ -7753,8 +7753,8 @@ msgid "Отремонтировать секторы"
 msgstr "섹터 수리"
 
 #: ui/views/maintenance_view.py
-msgid "Проверить записью без потери данных…"
-msgstr "데이터를 잃지 않는 쓰기 검사…"
+msgid "Проверить записью…"
+msgstr "쓰기로 검사…"
 
 #: ui/views/maintenance_view.py
 msgid "Проверить записью без потери данных"
@@ -8196,16 +8196,28 @@ msgid "Применять при старте системы"
 msgstr "시스템 시작 시 적용"
 
 #: ui/views/power_management_view.py
-msgid "Прочитать текущее состояние"
-msgstr "현재 상태 읽기"
+msgid "Прочитать с диска"
+msgstr "드라이브에서 설정 읽기"
 
 #: ui/views/power_management_view.py
-msgid "Применить APM + Spindown"
-msgstr "APM + Spindown 적용"
+msgid "Считает текущие APM и таймер сна с диска и подставляет их в поля выше."
+msgstr "현재 APM과 절전 타이머를 드라이브에서 읽어 위 입력란에 채웁니다."
 
 #: ui/views/power_management_view.py
-msgid "Zzz (Force Sleep)"
-msgstr "Zzz (강제 절전)"
+msgid "Применить настройки"
+msgstr "설정 적용"
+
+#: ui/views/power_management_view.py
+msgid "Отправляет на диск выбранные APM и таймер сна."
+msgstr "선택한 APM과 절전 타이머를 드라이브로 보냅니다."
+
+#: ui/views/power_management_view.py
+msgid "Усыпить диск сейчас"
+msgstr "지금 드라이브 절전"
+
+#: ui/views/power_management_view.py
+msgid "Немедленно останавливает шпиндель (standby). Используйте перед физическим отключением диска."
+msgstr "스핀들을 즉시 정지합니다(대기). 드라이브를 물리적으로 분리하기 전에 사용하세요."
 
 #: ui/views/power_management_view.py
 msgid "Готово."
@@ -8238,10 +8250,6 @@ msgstr "Spindown(절전 타이머)"
 #: ui/views/power_management_view.py
 msgid "После указанного простоя диск останавливает шпиндель. Значение «Отключено» — шпиндель работает всегда. ⚠ &lt;30 мин ускоряет механический износ."
 msgstr "지정한 시간 동안 쓰지 않으면 모터가 멈춥니다. “안 함” — 모터가 항상 돕니다. ⚠ &lt;30분은 기계 마모를 앞당깁니다."
-
-#: ui/views/power_management_view.py
-msgid "Force Sleep (Zzz)"
-msgstr "강제 절전 (Zzz)"
 
 #: ui/views/power_management_view.py
 msgid "Немедленно переводит диск в режим standby. Используйте перед физическим отключением диска."
@@ -8355,10 +8363,6 @@ msgstr "적용 안 됨"
 #: ui/views/power_management_view.py
 msgid "Применение параметров питания..."
 msgstr "전원 설정 적용 중..."
-
-#: ui/views/power_management_view.py
-msgid "Force Sleep"
-msgstr "강제 절전"
 
 #: ui/views/power_management_view.py
 #, python-brace-format
@@ -10810,6 +10814,14 @@ msgid "Измеряю скорость…"
 msgstr "속도 측정 중…"
 
 #: ui/widgets/speed_graph_dialog.py
+msgid "Прошлый замер"
+msgstr "이전 측정"
+
+#: ui/widgets/speed_graph_dialog.py
+msgid "Сейчас"
+msgstr "지금"
+
+#: ui/widgets/speed_graph_dialog.py
 #, python-brace-format
 msgid "Измерить не удалось: {e}"
 msgstr "측정하지 못했습니다: {e}"
@@ -10817,14 +10829,6 @@ msgstr "측정하지 못했습니다: {e}"
 #: ui/widgets/speed_graph_dialog.py
 msgid "Диск отвечает слишком медленно: измерена только часть. Скопируйте важные файлы и запустите проверку поверхности."
 msgstr "디스크 응답이 너무 느려 일부만 측정했습니다. 중요한 파일을 복사하고 표면 검사를 시작하세요."
-
-#: ui/widgets/speed_graph_dialog.py
-msgid "Прошлый замер"
-msgstr "이전 측정"
-
-#: ui/widgets/speed_graph_dialog.py
-msgid "Сейчас"
-msgstr "지금"
 
 #: ui/widgets/speed_graph_dialog.py
 msgid "Провалы и ошибки"

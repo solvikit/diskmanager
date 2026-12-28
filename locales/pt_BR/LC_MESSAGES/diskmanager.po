@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: diskmanager\n"
-"PO-Revision-Date: 2026-12-27 17:37+0000\n"
+"PO-Revision-Date: 2026-12-28 14:17+0000\n"
 "Last-Translator: DiskManager contributors\n"
 "Language-Team: community\n"
 "Language: pt_BR\n"
@@ -7753,8 +7753,8 @@ msgid "Отремонтировать секторы"
 msgstr "Reparar setores"
 
 #: ui/views/maintenance_view.py
-msgid "Проверить записью без потери данных…"
-msgstr "Teste de gravação sem perda de dados…"
+msgid "Проверить записью…"
+msgstr "Verificar com gravação…"
 
 #: ui/views/maintenance_view.py
 msgid "Проверить записью без потери данных"
@@ -8196,16 +8196,28 @@ msgid "Применять при старте системы"
 msgstr "Aplicar ao iniciar o sistema"
 
 #: ui/views/power_management_view.py
-msgid "Прочитать текущее состояние"
-msgstr "Ler o estado atual"
+msgid "Прочитать с диска"
+msgstr "Ler configurações do disco"
 
 #: ui/views/power_management_view.py
-msgid "Применить APM + Spindown"
-msgstr "Aplicar APM + Spindown"
+msgid "Считает текущие APM и таймер сна с диска и подставляет их в поля выше."
+msgstr "Lê o APM e o temporizador de repouso atuais do disco e preenche os campos acima."
 
 #: ui/views/power_management_view.py
-msgid "Zzz (Force Sleep)"
-msgstr "Zzz (Forçar suspensão)"
+msgid "Применить настройки"
+msgstr "Aplicar configurações"
+
+#: ui/views/power_management_view.py
+msgid "Отправляет на диск выбранные APM и таймер сна."
+msgstr "Envia o APM e o temporizador de repouso escolhidos ao disco."
+
+#: ui/views/power_management_view.py
+msgid "Усыпить диск сейчас"
+msgstr "Suspender o disco agora"
+
+#: ui/views/power_management_view.py
+msgid "Немедленно останавливает шпиндель (standby). Используйте перед физическим отключением диска."
+msgstr "Para imediatamente o motor (standby). Use antes de desconectar fisicamente o disco."
 
 #: ui/views/power_management_view.py
 msgid "Готово."
@@ -8238,10 +8250,6 @@ msgstr "Spindown (temporizador de suspensão)"
 #: ui/views/power_management_view.py
 msgid "После указанного простоя диск останавливает шпиндель. Значение «Отключено» — шпиндель работает всегда. ⚠ &lt;30 мин ускоряет механический износ."
 msgstr "Após o tempo de inatividade definido, o motor para. “Nunca” — o motor gira sempre. ⚠ &lt;30 min acelera o desgaste mecânico."
-
-#: ui/views/power_management_view.py
-msgid "Force Sleep (Zzz)"
-msgstr "Forçar suspensão (Zzz)"
 
 #: ui/views/power_management_view.py
 msgid "Немедленно переводит диск в режим standby. Используйте перед физическим отключением диска."
@@ -8355,10 +8363,6 @@ msgstr "não aplicado"
 #: ui/views/power_management_view.py
 msgid "Применение параметров питания..."
 msgstr "Aplicando as configurações de energia..."
-
-#: ui/views/power_management_view.py
-msgid "Force Sleep"
-msgstr "Forçar suspensão"
 
 #: ui/views/power_management_view.py
 #, python-brace-format
@@ -10810,6 +10814,14 @@ msgid "Измеряю скорость…"
 msgstr "Medindo a velocidade…"
 
 #: ui/widgets/speed_graph_dialog.py
+msgid "Прошлый замер"
+msgstr "Medição anterior"
+
+#: ui/widgets/speed_graph_dialog.py
+msgid "Сейчас"
+msgstr "Agora"
+
+#: ui/widgets/speed_graph_dialog.py
 #, python-brace-format
 msgid "Измерить не удалось: {e}"
 msgstr "Não foi possível medir: {e}"
@@ -10817,14 +10829,6 @@ msgstr "Não foi possível medir: {e}"
 #: ui/widgets/speed_graph_dialog.py
 msgid "Диск отвечает слишком медленно: измерена только часть. Скопируйте важные файлы и запустите проверку поверхности."
 msgstr "O disco responde devagar demais: só uma parte foi medida. Copie os arquivos importantes e inicie a verificação da superfície."
-
-#: ui/widgets/speed_graph_dialog.py
-msgid "Прошлый замер"
-msgstr "Medição anterior"
-
-#: ui/widgets/speed_graph_dialog.py
-msgid "Сейчас"
-msgstr "Agora"
 
 #: ui/widgets/speed_graph_dialog.py
 msgid "Провалы и ошибки"

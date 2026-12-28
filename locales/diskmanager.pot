@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: diskmanager\n"
-"PO-Revision-Date: 2026-12-27 17:37+0000\n"
+"PO-Revision-Date: 2026-12-28 14:17+0000\n"
 "Last-Translator: DiskManager contributors\n"
 "Language-Team: community\n"
 "Language: \n"
@@ -7637,7 +7637,7 @@ msgid "Отремонтировать секторы"
 msgstr ""
 
 #: ui/views/maintenance_view.py
-msgid "Проверить записью без потери данных…"
+msgid "Проверить записью…"
 msgstr ""
 
 #: ui/views/maintenance_view.py
@@ -8077,15 +8077,27 @@ msgid "Применять при старте системы"
 msgstr ""
 
 #: ui/views/power_management_view.py
-msgid "Прочитать текущее состояние"
+msgid "Прочитать с диска"
 msgstr ""
 
 #: ui/views/power_management_view.py
-msgid "Применить APM + Spindown"
+msgid "Считает текущие APM и таймер сна с диска и подставляет их в поля выше."
 msgstr ""
 
 #: ui/views/power_management_view.py
-msgid "Zzz (Force Sleep)"
+msgid "Применить настройки"
+msgstr ""
+
+#: ui/views/power_management_view.py
+msgid "Отправляет на диск выбранные APM и таймер сна."
+msgstr ""
+
+#: ui/views/power_management_view.py
+msgid "Усыпить диск сейчас"
+msgstr ""
+
+#: ui/views/power_management_view.py
+msgid "Немедленно останавливает шпиндель (standby). Используйте перед физическим отключением диска."
 msgstr ""
 
 #: ui/views/power_management_view.py
@@ -8118,10 +8130,6 @@ msgstr ""
 
 #: ui/views/power_management_view.py
 msgid "После указанного простоя диск останавливает шпиндель. Значение «Отключено» — шпиндель работает всегда. ⚠ &lt;30 мин ускоряет механический износ."
-msgstr ""
-
-#: ui/views/power_management_view.py
-msgid "Force Sleep (Zzz)"
 msgstr ""
 
 #: ui/views/power_management_view.py
@@ -8235,10 +8243,6 @@ msgstr ""
 
 #: ui/views/power_management_view.py
 msgid "Применение параметров питания..."
-msgstr ""
-
-#: ui/views/power_management_view.py
-msgid "Force Sleep"
 msgstr ""
 
 #: ui/views/power_management_view.py
@@ -10623,20 +10627,20 @@ msgid "Измеряю скорость…"
 msgstr ""
 
 #: ui/widgets/speed_graph_dialog.py
+msgid "Прошлый замер"
+msgstr ""
+
+#: ui/widgets/speed_graph_dialog.py
+msgid "Сейчас"
+msgstr ""
+
+#: ui/widgets/speed_graph_dialog.py
 #, python-brace-format
 msgid "Измерить не удалось: {e}"
 msgstr ""
 
 #: ui/widgets/speed_graph_dialog.py
 msgid "Диск отвечает слишком медленно: измерена только часть. Скопируйте важные файлы и запустите проверку поверхности."
-msgstr ""
-
-#: ui/widgets/speed_graph_dialog.py
-msgid "Прошлый замер"
-msgstr ""
-
-#: ui/widgets/speed_graph_dialog.py
-msgid "Сейчас"
 msgstr ""
 
 #: ui/widgets/speed_graph_dialog.py

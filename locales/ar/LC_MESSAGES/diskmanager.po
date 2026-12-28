@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: diskmanager\n"
-"PO-Revision-Date: 2026-12-27 17:37+0000\n"
+"PO-Revision-Date: 2026-12-28 14:17+0000\n"
 "Last-Translator: DiskManager contributors\n"
 "Language-Team: community\n"
 "Language: ar\n"
@@ -7753,8 +7753,8 @@ msgid "Отремонтировать секторы"
 msgstr "إصلاح القطاعات"
 
 #: ui/views/maintenance_view.py
-msgid "Проверить записью без потери данных…"
-msgstr "فحص الكتابة دون فقد البيانات…"
+msgid "Проверить записью…"
+msgstr "فحص بالكتابة…"
 
 #: ui/views/maintenance_view.py
 msgid "Проверить записью без потери данных"
@@ -8196,16 +8196,28 @@ msgid "Применять при старте системы"
 msgstr "تطبيق عند بدء النظام"
 
 #: ui/views/power_management_view.py
-msgid "Прочитать текущее состояние"
-msgstr "قراءة الحالة الحالية"
+msgid "Прочитать с диска"
+msgstr "قراءة الإعدادات من القرص"
 
 #: ui/views/power_management_view.py
-msgid "Применить APM + Spindown"
-msgstr "تطبيق APM + Spindown"
+msgid "Считает текущие APM и таймер сна с диска и подставляет их в поля выше."
+msgstr "يقرأ قيم APM الحالية ومؤقّت السكون من القرص ويعبّئ الحقول أعلاه."
 
 #: ui/views/power_management_view.py
-msgid "Zzz (Force Sleep)"
-msgstr "⁨Zzz⁩ (فرض السكون)"
+msgid "Применить настройки"
+msgstr "تطبيق الإعدادات"
+
+#: ui/views/power_management_view.py
+msgid "Отправляет на диск выбранные APM и таймер сна."
+msgstr "يرسل قيم APM ومؤقّت السكون المحددة إلى القرص."
+
+#: ui/views/power_management_view.py
+msgid "Усыпить диск сейчас"
+msgstr "وضع القرص في السكون الآن"
+
+#: ui/views/power_management_view.py
+msgid "Немедленно останавливает шпиндель (standby). Используйте перед физическим отключением диска."
+msgstr "يوقف المحرك فوراً (وضع الاستعداد). استخدمه قبل فصل القرص فعلياً."
 
 #: ui/views/power_management_view.py
 msgid "Готово."
@@ -8238,10 +8250,6 @@ msgstr "‏Spindown (مؤقت السكون)"
 #: ui/views/power_management_view.py
 msgid "После указанного простоя диск останавливает шпиндель. Значение «Отключено» — шпиндель работает всегда. ⚠ &lt;30 мин ускоряет механический износ."
 msgstr "يتوقف المحرك بعد المدة المحددة دون استخدام. «أبدًا» — المحرك يدور دائمًا. ⚠ &lt;30 دقيقة تسرّع التآكل الميكانيكي."
-
-#: ui/views/power_management_view.py
-msgid "Force Sleep (Zzz)"
-msgstr "فرض السكون (Zzz)"
 
 #: ui/views/power_management_view.py
 msgid "Немедленно переводит диск в режим standby. Используйте перед физическим отключением диска."
@@ -8355,10 +8363,6 @@ msgstr "لم يُطبق"
 #: ui/views/power_management_view.py
 msgid "Применение параметров питания..."
 msgstr "تُطبق إعدادات الطاقة..."
-
-#: ui/views/power_management_view.py
-msgid "Force Sleep"
-msgstr "فرض السكون"
 
 #: ui/views/power_management_view.py
 #, python-brace-format
@@ -10810,6 +10814,14 @@ msgid "Измеряю скорость…"
 msgstr "جارٍ قياس السرعة…"
 
 #: ui/widgets/speed_graph_dialog.py
+msgid "Прошлый замер"
+msgstr "القياس السابق"
+
+#: ui/widgets/speed_graph_dialog.py
+msgid "Сейчас"
+msgstr "الآن"
+
+#: ui/widgets/speed_graph_dialog.py
 #, python-brace-format
 msgid "Измерить не удалось: {e}"
 msgstr "تعذر القياس: ⁨{e}⁩"
@@ -10817,14 +10829,6 @@ msgstr "تعذر القياس: ⁨{e}⁩"
 #: ui/widgets/speed_graph_dialog.py
 msgid "Диск отвечает слишком медленно: измерена только часть. Скопируйте важные файлы и запустите проверку поверхности."
 msgstr "القرص يستجيب ببطء شديد: لم يُقَس إلا جزء منه. انسخ الملفات المهمة وابدأ فحص السطح."
-
-#: ui/widgets/speed_graph_dialog.py
-msgid "Прошлый замер"
-msgstr "القياس السابق"
-
-#: ui/widgets/speed_graph_dialog.py
-msgid "Сейчас"
-msgstr "الآن"
 
 #: ui/widgets/speed_graph_dialog.py
 msgid "Провалы и ошибки"

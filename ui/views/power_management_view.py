@@ -179,18 +179,26 @@ class PowerManagementView(QWidget):
         pm_layout.addWidget(self._persist_checkbox)
 
         btn_row = QHBoxLayout()
-        self._btn_read_state = QPushButton(_("Прочитать текущее состояние"))
-        self._btn_apply = QPushButton(_("Применить APM + Spindown"))
-        self._btn_force = QPushButton(_("Zzz (Force Sleep)"))
+        self._btn_read_state = QPushButton(_("Прочитать с диска"))
+        self._btn_read_state.setToolTip(_(
+            "Считает текущие APM и таймер сна с диска "
+            "и подставляет их в поля выше."))
+        self._btn_apply = QPushButton(_("Применить настройки"))
+        self._btn_apply.setToolTip(_(
+            "Отправляет на диск выбранные APM и таймер сна."))
+        self._btn_force = QPushButton(_("Усыпить диск сейчас"))
+        self._btn_force.setToolTip(_(
+            "Немедленно останавливает шпиндель (standby). "
+            "Используйте перед физическим отключением диска."))
         self._btn_read_state.clicked.connect(self._read_current_state)
         self._btn_apply.clicked.connect(self._apply_settings)
         self._btn_force.clicked.connect(self._force_sleep)
+        # В окне 900 px ряд влезает впритык (uk, de): подписи не удлинять.
         btn_row.addWidget(self._btn_read_state)
         btn_row.addWidget(self._btn_apply)
+        btn_row.addWidget(self._btn_force)
         btn_row.addStretch()
         pm_layout.addLayout(btn_row)
-        # Отдельной строкой: три кнопки в ряд не помещаются в окно 900 px.
-        pm_layout.addWidget(self._btn_force, 0, Qt.AlignmentFlag.AlignLeft)
 
         root.addWidget(self._pm_group)
 
@@ -227,7 +235,7 @@ class PowerManagementView(QWidget):
                     _("После указанного простоя диск останавливает шпиндель. "
                       "Значение «Отключено» — шпиндель работает всегда. "
                       "⚠ &lt;30 мин ускоряет механический износ."))
-            + _term(_("Force Sleep (Zzz)"),
+            + _term(_("Усыпить диск сейчас"),
                     _("Немедленно переводит диск в режим standby. "
                       "Используйте перед физическим отключением диска."))
             + _term(_("Anti-Wakeup Shield"),
@@ -471,7 +479,7 @@ class PowerManagementView(QWidget):
             return
         reply = _confirm_q(
             self,
-            _("Force Sleep"),
+            _("Усыпить диск сейчас"),
             _("Усыпить диск {dev} немедленно?").format(dev=self._current_path),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
         )
