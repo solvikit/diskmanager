@@ -387,6 +387,8 @@ class SmartMonitor(QThread):
 
             # Poll all devices
             with QMutexLocker(self._mutex):
+                # Отключённый USB-диск выбывает; вернётся по событию udev «add»
+                self._devices = [d for d in self._devices if Path(d).exists()]
                 current_devices = self._devices.copy()
 
             # Параллельный опрос: один уснувший/таймаутящий USB-диск не
@@ -408,7 +410,8 @@ class SmartMonitor(QThread):
                             logger.error("Poll future failed for %s",
                                          device, exc_info=exc)
                             continue
-                        if disk_device:
+                        # Диск могли отключить, пока шло чтение
+                        if disk_device and Path(device).exists():
                             self.device_updated.emit(device, disk_device)
 
             with QMutexLocker(self._mutex):

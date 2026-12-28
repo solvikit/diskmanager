@@ -119,7 +119,7 @@ class TestSignals:
         received = []
         m.devices_discovered.connect(lambda devs: received.append(devs))
 
-        with patch.object(m, "_discover_devices", return_value=["/dev/sda"]), \
+        with patch.object(m, "_discover_devices", return_value=["/dev/null"]), \
              patch.object(m, "_poll_device", return_value=None):
             m.start_monitoring()
             assert _wait_until(lambda: len(received) > 0, timeout=2.0)
@@ -133,7 +133,7 @@ class TestSignals:
         errors = []
         m.error_occurred.connect(lambda msg: errors.append(msg))
 
-        with patch.object(m, "_discover_devices", return_value=["/dev/sda"]), \
+        with patch.object(m, "_discover_devices", return_value=["/dev/null"]), \
              patch.object(m, "_run_smartctl_with_d_check", side_effect=Exception("boom")):
             m.start_monitoring()
             assert _wait_until(lambda: len(errors) > 0, timeout=2.0)
@@ -198,3 +198,49 @@ class TestRequestRefresh:
         t0 = time.monotonic()
         m._sleep_interruptible(10)
         assert time.monotonic() - t0 < 1.0
+
+
+# ---------------------------------------------------------------------------
+# Hot-unplug: отключённый диск не возвращается карточкой «Нет данных»
+# ---------------------------------------------------------------------------
+
+def _run_two_cycles(monitor, devices, poll):
+    """Прогнать run() в текущем потоке: два круга опроса, без ожидания."""
+    updated = []
+    monitor.device_updated.connect(lambda path, _disk: updated.append(path))
+    cycles = []
+
+    def fake_sleep(_seconds):
+        cycles.append(1)
+        monitor._running = len(cycles) < 2
+
+    monitor._running = True
+    with patch.object(monitor, "_discover_devices", return_value=devices), \
+            patch.object(monitor, "_poll_device", side_effect=poll), \
+            patch.object(monitor, "_sleep_interruptible", side_effect=fake_sleep):
+        monitor.run()
+    return updated
+
+
+def test_unplugged_device_leaves_polling(tmp_path):
+    kept, gone = tmp_path / "sda", tmp_path / "sdd"
+    kept.touch()
+    polled = []
+
+    def poll(device):
+        polled.append(device)
+        return object()
+
+    updated = _run_two_cycles(_make_monitor(), [str(kept), str(gone)], poll)
+    assert polled == updated == [str(kept)] * 2
+
+
+def test_device_unplugged_during_poll_is_not_published(tmp_path):
+    disk = tmp_path / "sdd"
+    disk.touch()
+
+    def poll(_device):
+        disk.unlink()
+        return object()
+
+    assert _run_two_cycles(_make_monitor(), [str(disk)], poll) == []
