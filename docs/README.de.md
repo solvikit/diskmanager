@@ -58,7 +58,11 @@ Updates installieren Sie genauso über die alte Version. Entfernen: `sudo apt re
 
 ## Aus dem Quellcode starten
 
+Installieren Sie zuerst die [Systemvoraussetzungen](../CONTRIBUTING.md#running-from-source) (Englisch). CI prüft Ubuntu 24.04 mit Python 3.12; vorausgesetzt wird Python 3.11 oder neuer.
+
 ```bash
+git clone https://github.com/solvikit/diskmanager.git
+cd diskmanager
 python3 -m venv venv && venv/bin/pip install -r requirements.txt   # einmalig
 venv/bin/python3 main.py
 ```

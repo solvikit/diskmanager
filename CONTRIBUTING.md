@@ -8,13 +8,42 @@ are welcome in English or Russian.
 
 ## Running from source
 
+Use Python **3.11 or newer**. Automated CI currently runs on **Ubuntu 24.04
+with Python 3.12**; this does not establish coverage of every supported distribution.
+A graphical desktop session and a polkit authentication agent are needed for
+interactive use and administrator prompts.
+
+On Debian 12 / Ubuntu 24.04, install the system prerequisites:
+
 ```bash
-python3 -m venv venv && venv/bin/pip install -r requirements.txt
+sudo apt update
+sudo apt install git python3 python3-venv smartmontools polkitd pkexec \
+    libegl1 libxkbcommon0 libglib2.0-0 libdbus-1-3 libfontconfig1
+```
+
+Then obtain the sources and install the Python dependencies in a venv:
+
+```bash
+git clone https://github.com/solvikit/diskmanager.git
+cd diskmanager
+python3 -m venv venv
+venv/bin/pip install -r requirements.txt
+scripts/setup_pkexec_helper_policy.sh
 venv/bin/python3 main.py
 ```
 
-The system `python3` without a venv will not work: PyQt6 and other dependencies
-will be missing. When running from source, settings are stored in `config.ini`
+The setup script uses `sudo` to install the privileged helper and polkit policy
+system-wide. It can replace the helper from an installed `.deb`; use a development
+machine or VM if you need to keep that installation unchanged. Run the GUI as a
+regular user. Use the venv to isolate Python dependencies from the system.
+
+Optional tools enable additional features: `sg3-utils` / `nvme-cli` for device
+logs, `gddrescue` / `testdisk` / OpenSuperClone for recovery, `fio` for speed tests,
+`f3` for fake-flash detection and `hdparm` for drive commands. See the package's
+`Recommends` / `Suggests` in [scripts/build.sh](scripts/build.sh); these are not
+all required just to start the GUI.
+
+When running from source, settings are stored in `config.ini`
 next to `main.py` (the installed program uses `~/.config/diskmanager/`).
 
 ## Tests

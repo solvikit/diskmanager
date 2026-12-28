@@ -58,7 +58,11 @@ Les mises à jour s’installent de la même façon, par-dessus l’ancienne ver
 
 ## Lancer depuis le code source
 
+Installez d’abord les [prérequis système](../CONTRIBUTING.md#running-from-source) (en anglais). La CI vérifie Ubuntu 24.04 avec Python 3.12 ; Python 3.11 ou ultérieur est requis.
+
 ```bash
+git clone https://github.com/solvikit/diskmanager.git
+cd diskmanager
 python3 -m venv venv && venv/bin/pip install -r requirements.txt   # une seule fois
 venv/bin/python3 main.py
 ```

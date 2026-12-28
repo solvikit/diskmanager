@@ -58,7 +58,11 @@ sudo apt install ./diskmanager_*_all.deb
 
 ## 从源代码运行
 
+请先安装[系统依赖](../CONTRIBUTING.md#running-from-source)（英文说明）。CI 使用 Ubuntu 24.04 和 Python 3.12；需要 Python 3.11 或更新版本。
+
 ```bash
+git clone https://github.com/solvikit/diskmanager.git
+cd diskmanager
 python3 -m venv venv && venv/bin/pip install -r requirements.txt   # 只需一次
 venv/bin/python3 main.py
 ```

@@ -7,13 +7,41 @@
 
 ## Запуск из исходников
 
+Нужен Python **3.11 или новее**. Автоматический CI сейчас работает на **Ubuntu
+24.04 с Python 3.12**; это не подтверждает проверку всех поддерживаемых дистрибутивов.
+Для работы GUI и запросов пароля нужны графический сеанс и агент аутентификации polkit.
+
+На Debian 12 / Ubuntu 24.04 установите системные зависимости:
+
 ```bash
-python3 -m venv venv && venv/bin/pip install -r requirements.txt
+sudo apt update
+sudo apt install git python3 python3-venv smartmontools polkitd pkexec \
+    libegl1 libxkbcommon0 libglib2.0-0 libdbus-1-3 libfontconfig1
+```
+
+Затем получите исходники и установите Python-зависимости в venv:
+
+```bash
+git clone https://github.com/solvikit/diskmanager.git
+cd diskmanager
+python3 -m venv venv
+venv/bin/pip install -r requirements.txt
+scripts/setup_pkexec_helper_policy.sh
 venv/bin/python3 main.py
 ```
 
-Системный `python3` без venv не подойдёт — не хватит PyQt6 и других
-зависимостей. Настройки при запуске из исходников лежат в `config.ini`
+Скрипт настройки использует `sudo` и устанавливает helper и политику polkit
+для всей системы. Он может заменить helper установленного `.deb`; если нужно
+сохранить ту установку без изменений, используйте машину разработки или VM.
+GUI запускайте обычным пользователем. Venv изолирует зависимости Python от системы.
+
+Дополнительные утилиты нужны для отдельных функций: `sg3-utils` / `nvme-cli`
+для журналов устройств, `gddrescue` / `testdisk` / OpenSuperClone для восстановления,
+`fio` для тестов скорости, `f3` для проверки поддельных флешек и `hdparm` для
+команд накопителя. Список `Recommends` / `Suggests` приведён в
+[scripts/build.sh](scripts/build.sh); для самого запуска GUI нужны не все эти инструменты.
+
+Настройки при запуске из исходников лежат в `config.ini`
 рядом с `main.py` (у установленной программы — `~/.config/diskmanager/`).
 
 ## Тесты

@@ -39,7 +39,10 @@ A desktop app for Linux that watches the health of your disks and warns you befo
 
 ## Installation
 
-Needs Debian 12, Ubuntu 24.04 or newer (or a distribution based on them).
+Targets Debian 12, Ubuntu 24.04 or newer (or a distribution based on them).
+Python 3.11 or newer is required. Automated CI currently covers Ubuntu 24.04
+with Python 3.12; installation and hardware behavior on other systems need
+separate validation.
 
 1. Download `diskmanager_<version>_all.deb` from the [latest release](https://github.com/solvikit/diskmanager/releases/latest).
 2. Double-click the file — installation starts in your package manager (Discover, GDebi, etc.).
@@ -62,12 +65,18 @@ Updates install the same way on top of the old version. To hear about new versio
 
 ## Running from source
 
+Install the [system prerequisites](CONTRIBUTING.md#running-from-source) first, then:
+
 ```bash
-python3 -m venv venv && venv/bin/pip install -r requirements.txt   # once
+git clone https://github.com/solvikit/diskmanager.git
+cd diskmanager
+python3 -m venv venv
+venv/bin/pip install -r requirements.txt
+scripts/setup_pkexec_helper_policy.sh
 venv/bin/python3 main.py
 ```
 
-The system `python3` without a venv will fail on missing dependencies (PyQt6 and others).
+The helper setup asks for administrator privileges; run the GUI as your regular user. Use the venv so Python dependencies are isolated from the system.
 
 ## SMART permissions
 

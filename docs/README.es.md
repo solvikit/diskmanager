@@ -58,7 +58,11 @@ Las actualizaciones se instalan igual, encima de la versión anterior. Para desi
 
 ## Ejecutar desde el código fuente
 
+Instale primero los [requisitos del sistema](../CONTRIBUTING.md#running-from-source) (en inglés). CI comprueba Ubuntu 24.04 con Python 3.12; se requiere Python 3.11 o posterior.
+
 ```bash
+git clone https://github.com/solvikit/diskmanager.git
+cd diskmanager
 python3 -m venv venv && venv/bin/pip install -r requirements.txt   # una sola vez
 venv/bin/python3 main.py
 ```

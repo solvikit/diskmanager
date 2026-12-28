@@ -67,7 +67,10 @@ permission model:
 
 ### What has been checked
 
-Last check: 27 December 2026, before the 1.1.0 release.
+Last recorded check: 27 December 2026, before the 1.1.0 release.
+The results below describe that check. They do not establish that changes in
+1.2.0 or later have received the same review. A new review should record its
+date, version or commit, tools and remaining findings.
 
 - The application code was scanned with Snyk Code and Semgrep, and the source
   tree with gitleaks (leaked secrets). No open high-severity issues are known to
