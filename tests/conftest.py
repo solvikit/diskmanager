@@ -40,6 +40,13 @@ def _isolated_crc_trend_state(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_real_card_reader(tmp_path, monkeypatch):
+    """«/dev/sda» из теста на этой машине может быть пустым гнездом картридера."""
+    import core.mounts as mounts
+    monkeypatch.setattr(mounts, "_SYS_BLOCK", tmp_path / "no_sys_block")
+
+
+@pytest.fixture(autouse=True)
 def _isolated_user_data(tmp_path, monkeypatch):
     """Тесты не пишут в настоящий домой каталог и в реальную history.db.
 

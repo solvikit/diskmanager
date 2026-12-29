@@ -57,7 +57,7 @@ from core.device_state_store import DeviceSnapshot, DeviceStateStore
 from core.freshness import age_seconds, fmt_age, is_stale
 from core.health_gatekeeper import health_label as _health_label
 from core.i18n import _
-from core.mounts import lsblk_mountpoints_all
+from core.mounts import is_empty_slot, lsblk_mountpoints_all
 from ui.theme_helpers import (
     themed, semantic, sidebar_qss, header_panel_qss,
     retheme_widgets, theme_colours,
@@ -159,7 +159,7 @@ def _is_present_block_device(path: str) -> bool:
         # Keep non-/dev synthetic identifiers visible in UI.
         return True
     p = Path(path)
-    if not p.exists():
+    if not p.exists() or is_empty_slot(path):
         return False
     try:
         mode = p.stat().st_mode

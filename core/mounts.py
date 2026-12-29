@@ -10,11 +10,23 @@ from __future__ import annotations
 import json
 import logging
 import subprocess
+from pathlib import Path
 from typing import Optional
 
 logger = logging.getLogger(__name__)
 
 _LSBLK_TIMEOUT_S = 8
+_SYS_BLOCK = Path("/sys/block")
+
+
+def is_empty_slot(device: str) -> bool:
+    """Съёмное устройство без носителя: пустое гнездо картридера."""
+    base = _SYS_BLOCK / Path(device).name
+    try:
+        return ((base / "removable").read_text().strip() == "1"
+                and (base / "size").read_text().strip() == "0")
+    except OSError:
+        return False
 
 
 def lsblk_mounts(device: str) -> Optional[list[dict[str, str]]]:

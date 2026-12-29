@@ -33,7 +33,7 @@ def _status(json_stdout: str, text_stdout: str | None = None):
         out = []
         with patch("sys.stdout") as mock_stdout:
             mock_stdout.write = lambda s: out.append(s)
-            rc = _HELPER._cmd_smartctl_selftest_status("/dev/sda", _log())
+            rc = _HELPER._cmd_smartctl_selftest_status("/dev/sdzz", _log())
     return rc, json.loads("".join(out))
 
 
@@ -112,7 +112,7 @@ def test_single_call_when_json_valid():
         out = []
         with patch("sys.stdout") as mock_stdout:
             mock_stdout.write = lambda s: out.append(s)
-            rc = _HELPER._cmd_smartctl_selftest_status("/dev/sda", _log())
+            rc = _HELPER._cmd_smartctl_selftest_status("/dev/sdzz", _log())
     assert rc == 0
     assert len(made) == 1
 

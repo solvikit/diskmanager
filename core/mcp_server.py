@@ -35,6 +35,7 @@ import sys
 import time
 from typing import Any, Optional
 
+from core.mounts import is_empty_slot
 from core.version import APP_VERSION
 
 logger = logging.getLogger(__name__)
@@ -161,6 +162,8 @@ def _tool_get_attached_disks(args: dict, helper_path: Optional[str]) -> dict:
                     if not name:
                         continue
                     dev_path = f"/dev/{name}"
+                    if is_empty_slot(dev_path):
+                        continue
                     rota = bd.get("rota", "1")
                     tran = (bd.get("tran") or "").upper()
                     model = bd.get("model") or ""

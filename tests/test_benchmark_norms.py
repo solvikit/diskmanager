@@ -215,6 +215,14 @@ except Exception:
 
 @pytest.mark.skipif(not HAS_QT, reason="PyQt6 not available")
 class TestBenchmarkViewVerdict:
+    @pytest.fixture(autouse=True)
+    def _no_real_sysfs(self, tmp_path, monkeypatch):
+        """Настоящий /dev/sda этой машины может быть USB-устройством."""
+        import functools
+        import ui.views.benchmark_view as bv
+        monkeypatch.setattr(bv, "transport_class",
+                            functools.partial(bv.transport_class, sysfs=tmp_path))
+
     def _make_view(self):
         from core.device_state_store import DeviceSnapshot, DeviceStateStore
         from ui.views.benchmark_view import BenchmarkView

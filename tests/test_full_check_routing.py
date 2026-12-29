@@ -436,6 +436,59 @@ def test_tray_exit_stops_full_check(monkeypatch):
         win.deleteLater()
 
 
+def test_confirm_quit_runs_before_stop_hook(monkeypatch):
+    """before_stop вызывается после подтверждения, но до stop_full_check —
+    иконка трея уходит сразу, не дожидаясь остановки воркеров."""
+    import main
+    from ui.widgets import message_box
+
+    win = _make_window("/dev/sda")
+    try:
+        runner = _RunnerStub("/dev/sda")
+        win.full_check_runner = runner
+        monkeypatch.setattr(main.QApplication, "topLevelWidgets",
+                            staticmethod(lambda: [win]))
+        monkeypatch.setattr(message_box, "confirm_exit",
+                            lambda parent, warning="", **k: "quit")
+        order = []
+        monkeypatch.setattr(_RunnerStub, "stop",
+                            lambda self: order.append("stop"))
+        assert main._confirm_quit(
+            before_stop=lambda: order.append("vanish")) is True
+        assert order == ["vanish", "stop"]
+
+        # отмена — хук не вызывается
+        order.clear()
+        monkeypatch.setattr(message_box, "confirm_exit",
+                            lambda parent, warning="", **k: "cancel")
+        assert main._confirm_quit(
+            before_stop=lambda: order.append("vanish")) is False
+        assert order == []
+    finally:
+        win.deleteLater()
+
+
+def test_hard_exit_waits_for_block_refresh(monkeypatch):
+    """Сторож выхода не обрывает запись на диск и возврат разделов."""
+    import threading
+    import time
+    import main
+    from ui.widgets import slow_blocks_box
+
+    order = []
+    started = threading.Event()
+    monkeypatch.setattr(slow_blocks_box, "_run", lambda: (
+        started.set(), time.sleep(0.3), order.append("mounted back")))
+    monkeypatch.setattr(main, "_kill_own_children", lambda: order.append("kill"))
+    monkeypatch.setattr(main.os, "_exit", lambda _code: order.append("exit"))
+    refresh = threading.Thread(target=slow_blocks_box._run_to_the_end)
+    refresh.start()
+    assert started.wait(5)
+    main._hard_exit()
+    refresh.join()
+    assert order == ["mounted back", "kill", "exit"]
+
+
 def test_stop_and_quit_really_quits(monkeypatch):
     """Последнее окно закрыто, но трей держит программу — нужен quit()."""
     from PyQt6.QtWidgets import QMessageBox

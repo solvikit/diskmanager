@@ -33,6 +33,7 @@ from typing import Any, Dict, List, Optional
 from PyQt6.QtCore import QThread, pyqtSignal
 
 from core.i18n import _
+from core.mounts import is_empty_slot
 
 logger = logging.getLogger(__name__)
 
@@ -386,15 +387,30 @@ class DeviceListener(QThread):
             logger.info("udev event: %s %s", action, dev_path)
 
             if action == "add":
+                if is_empty_slot(dev_path):
+                    continue
                 self._known_devices.add(dev_path)
                 self.device_added.emit(dev_path)
             elif action == "remove":
                 self._known_devices.discard(dev_path)
                 self.device_removed.emit(dev_path)
             elif action == "change":
-                self.device_changed.emit(dev_path)
+                self._on_change(dev_path)
 
         logger.info("DeviceListener (udev) thread finished")
+
+    def _on_change(self, dev_path: str) -> None:
+        """Карту вставили или вынули — для программы диск появился или исчез."""
+        if is_empty_slot(dev_path):
+            if dev_path in self._known_devices:
+                self._known_devices.discard(dev_path)
+                self.device_removed.emit(dev_path)
+        elif (dev_path not in self._known_devices
+              and dev_path in self._scan_sysfs()):
+            self._known_devices.add(dev_path)
+            self.device_added.emit(dev_path)
+        else:
+            self.device_changed.emit(dev_path)
 
     # ------------------------------------------------------------------
     # sysfs polling fallback
@@ -434,7 +450,7 @@ class DeviceListener(QThread):
             for item in sys_block.iterdir():
                 if item.is_dir() and not item.name.startswith(("loop", "ram", "dm-", "zram")):
                     dev_path = f"/dev/{item.name}"
-                    if Path(dev_path).exists():
+                    if Path(dev_path).exists() and not is_empty_slot(dev_path):
                         devices.add(dev_path)
         except Exception as exc:
             logger.debug("sysfs scan error: %s", exc)

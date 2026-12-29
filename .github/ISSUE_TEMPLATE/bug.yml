@@ -13,7 +13,7 @@ body:
     attributes:
       label: "DiskManager version / Версия"
       description: "See Help → About / Справка → О программе"
-      placeholder: "1.2.2"
+      placeholder: "1.2.3"
     validations:
       required: true
   - type: input

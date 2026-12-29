@@ -19,6 +19,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from PyQt6.QtCore import QThread, pyqtSignal, QTimer, QMutex, QMutexLocker
 
 from core.app_config import _CONFIG_PATH
+from core.mounts import is_empty_slot
 from core.smart_parser import read_smart, should_use_helper_first
 from core.disk_device import DiskDevice
 from core.smart_thresholds import SmartThresholds
@@ -124,6 +125,10 @@ class SmartMonitor(QThread):
             self.msleep(current_step)
             remaining_ms -= current_step
 
+    @staticmethod
+    def _is_present(device: str) -> bool:
+        return Path(device).exists() and not is_empty_slot(device)
+
     def _discover_devices(self) -> List[str]:
         """Discover available block devices."""
         devices_set = set()
@@ -134,7 +139,7 @@ class SmartMonitor(QThread):
                 if item.is_dir() and not item.name.startswith(("loop", "ram", "dm-")):
                     # Check if it's a disk (not a partition)
                     device_path = f"/dev/{item.name}"
-                    if Path(device_path).exists():
+                    if self._is_present(device_path):
                         devices_set.add(device_path)
             # Also check for NVMe namespaces
             nvme_base = Path("/sys/class/nvme")
@@ -389,7 +394,8 @@ class SmartMonitor(QThread):
             with QMutexLocker(self._mutex):
                 # Отключённый USB-диск выбывает; вернётся по событию udev «add»
                 self._devices = [d for d in self._devices if Path(d).exists()]
-                current_devices = self._devices.copy()
+                # Пустое гнездо остаётся в списке: карту могли тут же вернуть
+                current_devices = [d for d in self._devices if not is_empty_slot(d)]
 
             # Параллельный опрос: один уснувший/таймаутящий USB-диск не
             # должен задерживать остальные NVMe/SATA на весь цикл.
@@ -411,7 +417,7 @@ class SmartMonitor(QThread):
                                          device, exc_info=exc)
                             continue
                         # Диск могли отключить, пока шло чтение
-                        if disk_device and Path(device).exists():
+                        if disk_device and self._is_present(device):
                             self.device_updated.emit(device, disk_device)
 
             with QMutexLocker(self._mutex):

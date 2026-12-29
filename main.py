@@ -18,6 +18,7 @@ import threading
 import time
 import json
 from pathlib import Path
+from typing import Optional
 from fcntl import flock, LOCK_EX, LOCK_NB
 from PyQt6.QtWidgets import (
     QApplication,
@@ -152,11 +153,15 @@ def _hide_top_level_windows() -> None:
             w.hide()
 
 
-def _confirm_quit() -> bool:
+def _confirm_quit(before_stop=None) -> bool:
     """Диалог «Выход» из трея; при согласии останавливает полную проверку.
 
     Окна прячутся до quit(), поэтому closeEvent главного окна не придёт —
-    без остановки здесь самотест остался бы крутиться на диске."""
+    без остановки здесь самотест остался бы крутиться на диске.
+
+    before_stop — вызывается сразу после подтверждения, до stop_full_check:
+    остановка ждёт воркеров (~секунды), иконку трея и окна надо убрать
+    раньше, чтобы программа не «висела» в трее видимой."""
     from ui.widgets.message_box import confirm_exit
     app = QApplication.instance()
     windows = [w for w in (app.topLevelWidgets() if app is not None else ())
@@ -164,9 +169,62 @@ def _confirm_quit() -> bool:
     warning = " ".join(filter(None, (w.exit_warning() for w in windows)))
     if confirm_exit(None, warning=warning) != "quit":
         return False
+    if before_stop is not None:
+        try:
+            before_stop()
+        except Exception:
+            logger.exception("quit before_stop hook failed")
     for w in windows:
         w.stop_full_check()
     return True
+
+
+def _kill_own_children() -> None:
+    """SIGTERM прямым детям процесса — subprocess-помощники (smartctl и пр.)
+    не должны пережить программу. Root-дети pkexec пропускаются (EPERM)."""
+    me = os.getpid()
+    try:
+        entries = os.listdir("/proc")
+    except OSError:
+        return
+    for entry in entries:
+        if not entry.isdigit():
+            continue
+        try:
+            with open(os.path.join("/proc", entry, "stat"), "rb") as fh:
+                stat = fh.read()
+            # comm может содержать пробелы — ppid идёт после последней ')'
+            ppid = int(stat.rsplit(b")", 1)[1].split()[1])
+            if ppid == me:
+                os.kill(int(entry), 15)  # SIGTERM
+        except (OSError, ValueError, IndexError):
+            continue
+
+
+_HARD_EXIT_BUDGET_S = 12.0
+_exit_watchdog: Optional[threading.Timer] = None
+
+
+def _hard_exit(_code: int = 0) -> None:
+    """Страховка: graceful-остановка зависла — доубиваем детей и умираем."""
+    try:
+        # Освежение блоков пишет на диск и потом подключает разделы обратно —
+        # обрывать нельзя (slow_blocks_box._run_to_the_end)
+        for thread in threading.enumerate():
+            if thread.name == "refresh-blocks":
+                thread.join()
+        _kill_own_children()
+    finally:
+        os._exit(0)
+
+
+def _arm_exit_watchdog() -> None:
+    """Сторож до конца жизни процесса: при нормальном выходе daemon-таймер
+    умрёт с процессом, при зависании interpreter shutdown — добьёт os._exit."""
+    global _exit_watchdog
+    _exit_watchdog = threading.Timer(_HARD_EXIT_BUDGET_S, _hard_exit)
+    _exit_watchdog.daemon = True
+    _exit_watchdog.start()
 
 
 class DiskManagerTray(QSystemTrayIcon):
@@ -531,13 +589,20 @@ class DiskManagerTray(QSystemTrayIcon):
         if cb:
             cb()
 
+    def _vanish(self) -> None:
+        """Иконка прячется сразу — фоновая остановка потоков может занять
+        секунды, а «висящая» в трее иконка выглядит как зависание."""
+        self.hide()
+        _hide_top_level_windows()
+        app = QApplication.instance()
+        if app is not None:
+            app.processEvents()     # сразу отправить hide по D-Bus
+
     def exit_app(self):
-        if not _confirm_quit():
+        if not _confirm_quit(before_stop=self._vanish):
             return
         self.logger.info("Выход из DiskManager")
         print(_("Выход из DiskManager"))
-        self.hide()
-        _hide_top_level_windows()
         QCoreApplication.quit()
 
     def _on_activated(self, reason):
@@ -642,11 +707,10 @@ class DiskStatusWindow(QWidget):
         self.resize(260, 120)
 
     def _quit(self):
-        if not _confirm_quit():
+        if not _confirm_quit(before_stop=_hide_top_level_windows):
             return
         self.logger.info("Выход из DiskManager (window fallback)")
         self.close()
-        _hide_top_level_windows()
         QCoreApplication.quit()
 
     def _build_context_menu(self):
@@ -695,12 +759,11 @@ class DiskStatusWindow(QWidget):
                 cb()
 
     def exit_app(self):
-        if not _confirm_quit():
+        if not _confirm_quit(before_stop=_hide_top_level_windows):
             return
         self.logger.info("Выход из DiskManager")
         print(_("Выход из DiskManager"))
         self.hide()
-        _hide_top_level_windows()
         QCoreApplication.quit()
 
     def event(self, event):
@@ -1494,8 +1557,12 @@ def main():
                 return
 
     def on_device_status(dev_path, disk_device):
+        if not monitor._is_present(dev_path):  # отключён, пока сигнал шёл из потока
+            return
         color = getattr(disk_device, "get_overall_status_color", lambda: "unknown")()
         device_statuses[dev_path] = color
+        if dev_path not in devices_list:  # подключён после запуска
+            devices_list.append(dev_path)
         reason = "ok"
         if color == "unknown":
             raw = getattr(disk_device, "get_raw", lambda: None)() or {}
@@ -1593,6 +1660,7 @@ def main():
         logger.info("Hotplug: устройство подключено: %s", dev_path)
         # Re-discover so SmartMonitor picks up the new device on next cycle
         monitor.set_devices(monitor._discover_devices())
+        monitor.request_refresh()  # иначе диск появится лишь через interval_seconds
 
     def on_device_removed(dev_path: str):
         logger.info("Hotplug: устройство отключено: %s", dev_path)
@@ -1692,6 +1760,9 @@ def main():
     listener.start_listening()
 
     def _shutdown():
+        # иконка уходит сразу — дальше потоки могут останавливаться секунды
+        tray.hide()
+        _arm_exit_watchdog()   # если остановка зависнет — os._exit + kill детей
         monitor.stop_monitoring()
         listener.stop_listening()
         # Stop telemetry monitor
@@ -1726,6 +1797,10 @@ def main():
                     app_cfg.save()
                 except Exception as _exc:
                     logger.debug("Failed to persist last_device: %s", _exc)
+        # watchdog НЕ снимаем: interpreter shutdown может ждать зависших
+        # QThread-воркеров (stop_monitoring игнорирует свой таймаут) — пусть
+        # сторож дожмёт os._exit. При нормальном выходе daemon-таймер просто
+        # умрёт вместе с процессом, не успев сработать.
 
     # Periodic status recompute: keeps the tray tooltip honest about data
     # freshness and surfaces "monitor not running" even when no SMART
