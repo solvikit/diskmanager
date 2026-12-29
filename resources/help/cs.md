@@ -5,7 +5,7 @@
 - DiskManager se spouští se systémem a sídlí v oznamovací oblasti (vedle hodin).
 - Hlídá disky sám: dotazuje se jich každých 5 minut a upozorní, když něco není v pořádku.
 - Kliknutím na ikonu v oznamovací oblasti zobrazíte stav nebo otevřete okno programu.
-- Chcete-li disk zkontrolovat hned, stiskněte na jeho kartě **Zkontrolovat teď**.
+- Chcete-li disk zkontrolovat hned, stiskněte na jeho kartě **Kompletní kontrola**.
 
 ## Co znamenají barvy
 
@@ -37,7 +37,7 @@ Takto vypadá seznam disků v položce **Stav**:
 
 ## Části programu
 
-- **Přehled** — karta každého disku: verdikt jednoduchými slovy, důvod a tlačítko se správnou akcí. **Podrobnosti** otevře hodnoty SMART, grafy a prognózu.
+- **Přehled** — karta každého disku: verdikt jednoduchými slovy, důvod a tlačítko se správnou akcí. **Podrobnosti** otevře hodnoty SMART, grafy a prognózu. Jsou tam vidět i připojené oddíly: název, souborový systém, obsazené a volné místo.
 - **Historie kontrol** — všechny kontroly a akce u všech disků, s filtry. Zprávu z každé kontroly lze otevřít, zkopírovat nebo uložit.
 - **Diagnostika** — jednotlivé kontroly: autotest, povrch, protokol chyb, kabel a port, odhalení falešné flešky.
 - **Údržba** — uvolnění nepoužitého místa SSD (TRIM), úspora energie a hluk, oprava sektorů, firmware, restart zamrzlého disku. Tlačítko **Vymazat disk…** před prodejem zaplní disk nulami: data už nepůjde vrátit.
@@ -45,15 +45,16 @@ Takto vypadá seznam disků v položce **Stav**:
 - **Test rychlosti** — rychlost čtení a zápisu ve srovnání s normou pro daný typ disku. **Rychlý graf rychlosti…** ukáže asi za minutu rychlost po celém disku a nic nezapisuje.
 - **Nastavení** — jazyk, vzhled, velikost písma, spouštění, četnost kontrol, přístup AI, součásti.
 
-## Úplná kontrola disku
+## Kompletní kontrola
 
-Tlačítko **Zkontrolovat teď** na kartě disku otevře úplnou kontrolu. Probíhá po krocích: stav SMART, protokol chyb disku, systémový protokol, rychlost odezvy, krátký autotest a prognóza. Dlouhé kroky se vybírají zvlášť: čtení celého povrchu, dlouhý autotest, test rychlosti, kontrola flešky.
+Tlačítko **Kompletní kontrola** na kartě disku otevře kompletní kontrolu. Probíhá po krocích: stav SMART, protokol chyb disku, systémový protokol, rychlost odezvy, krátký autotest a prognóza. Dlouhé kroky se vybírají zvlášť: čtení celého povrchu, dlouhý autotest, test rychlosti, kontrola flešky.
 
 - Kontrolu lze pozastavit, zastavit a dokončit později, i po restartu programu.
 - Jeden krok lze spustit samostatně tlačítkem **Jen tento**.
 - Během kontroly počítač sám neusne.
 - Na konci uvidíte výsledek: **Disk je v pořádku**, **Jsou připomínky**, **Zkopírujte důležitá data** nebo **Kontrola nedokončena**.
 - **Uložit zprávu** uloží výsledek do souboru a záznam zůstane v části **Historie kontrol**.
+- Rychlost, odezva a IOPS ve zprávě pocházejí z jednoho testu, jehož název je uveden vedle. **SEQ1M** jsou velké bloky za sebou, **RND4K** malé bloky na náhodných místech, což je vždy mnohem pomalejší.
 
 ## Kdy program varuje
 
@@ -131,6 +132,17 @@ Mnoho USB adaptérů **nepropouští** údaje vlastní diagnostiky disku a progr
 - V seznamu bývá takový disk šedý.
 - Zkuste jiný adaptér nebo port a pro přesnou kontrolu připojte disk uvnitř počítače.
 - Kopírování souborů a kontrola povrchu přes USB obvykle fungují.
+
+## Flash disky a paměťové karty
+
+Flash disky nehlásí svůj zdravotní stav. To není závada.
+
+- Místo hodnocení je na kartě **Bez vlastní diagnostiky**; vidíte také název, jmenovku, souborový systém a místo.
+- V **Podrobnostech** není teplota, provozní hodiny, prognóza ani hodnoty SMART: flash disk je nemá.
+- **Kompletní kontrola** otevře kontrolu. **Kontrola flash paměti** ukáže, zda skutečná kapacita odpovídá udávané.
+- Systém může upozornit, že na flash disku dochází místo. To je normální: testovací soubory se po kontrole smažou.
+- Test rychlosti u flash disků funguje.
+- Karta **Žádná data** znamená, že disk je připojen, ale nepodařilo se ho přečíst: zobrazí se model a velikost.
 
 ## Zálohování podle plánu
 
@@ -237,7 +249,7 @@ Experimentální funkce: model ve vašem počítači vysvětluje prognózu jedno
 4. Stiskněte **Zkontrolovat připojení** a podle potřeby vyberte model.
 
 - **Režimy:** **Jen vysvětlení** nebo **Vysvětlení + doporučení** (rady jsou označeny zvlášť).
-- **Kde je to vidět:** v bloku **Vysvětlení AI (experimentální)** v prognóze a v řádku zprávy z úplné kontroly.
+- **Kde je to vidět:** v bloku **Vysvětlení AI (experimentální)** v prognóze a v řádku zprávy z kompletní kontroly.
 - Model dostává jen technická fakta: typ disku, teplotu, nalezené problémy. Sériové číslo a cesty k souborům se nepředávají.
 - Je-li Ollama vypnutá nebo odpovídá dlouho, blok se prostě nezobrazí.
 - Malé modely se mohou mýlit a některé jazyky ovládají hůře.

@@ -434,6 +434,14 @@ def _parse_fio_json(raw_json: str, spec: FioTestSpec) -> TestResult:
 # BenchmarkWorker — QThread
 # ---------------------------------------------------------------------------
 
+def _watchdog_secs(spec, write: bool, test_file: str) -> int:
+    """Сколько ждать fio. Пока тестового файла нет, fio сначала создаёт его
+    целиком, и это идёт в счёт времени даже у замера чтения."""
+    if write or not os.path.exists(test_file):
+        return 600
+    return spec.runtime_secs + 60
+
+
 class BenchmarkWorker(QThread):
     """Run fio benchmark in background; emit progress and result signals.
 
@@ -676,6 +684,9 @@ class BenchmarkWorker(QThread):
         else:
             cmd.append("--time_based")
 
+        # до запуска: потом fio успеет создать файл, и замер получит короткий срок
+        timeout = _watchdog_secs(spec, write, test_file)
+
         logger.debug("BenchmarkWorker: fio cmd=%s", cmd)
 
         try:
@@ -704,7 +715,6 @@ class BenchmarkWorker(QThread):
 
             # shortcut: сброс на диск не ограничен --runtime; 10 минут хватает
             # для 1 ГБ даже на 2 МБ/с
-            timeout = 600 if write else spec.runtime_secs + 60  # watchdog
             deadline = time.monotonic() + timeout
             pct_re = re.compile(r"\[(\d+(?:\.\d+)?)%\]")
             timed_out = False

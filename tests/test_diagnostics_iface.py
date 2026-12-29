@@ -247,9 +247,9 @@ def test_iface_aam_moved_to_extra_block(monkeypatch):
     _patch_reads(monkeypatch)
     view, _ = _make_view(monkeypatch, "hdd")
     view.set_device("/dev/sda")
-    # В меню карточки «Кабель и порт» остались только действия очереди.
-    texts = [a.text()
-             for a in view._iface_card.more_button().menu().actions()]
+    # Действия очереди — видимые строки «кнопка + пояснение», не меню.
+    from PyQt6.QtWidgets import QPushButton
+    texts = [b.text() for b in view._iface_card.findChildren(QPushButton)]
     assert any("Снизить нагрузку" in t for t in texts)
     assert any("Вернуть как было" in t for t in texts)
     assert not any("AAM" in t for t in texts)

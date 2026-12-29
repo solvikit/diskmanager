@@ -5,7 +5,7 @@
 - DiskManager si avvia con il sistema e resta nell’area di notifica (accanto all’orologio).
 - Controlla i dischi da solo: li interroga ogni 5 minuti e avvisa se qualcosa non va.
 - Fai clic sull’icona nell’area di notifica per vedere lo stato o aprire la finestra del programma.
-- Per controllare subito un disco, premi **Controlla ora** sulla sua scheda.
+- Per controllare subito un disco, premi **Controllo completo** sulla sua scheda.
 
 ## Che cosa significano i colori
 
@@ -37,7 +37,7 @@ Ecco l’elenco dei dischi in **Stato**:
 
 ## Sezioni del programma
 
-- **Panoramica** — una scheda per ogni disco: il verdetto in parole semplici, il motivo e un pulsante con l’azione giusta. **Dettagli** apre i valori SMART, i grafici e la previsione.
+- **Panoramica** — una scheda per ogni disco: il verdetto in parole semplici, il motivo e un pulsante con l’azione giusta. **Dettagli** apre i valori SMART, i grafici e la previsione. Mostra anche le partizioni montate: nome, file system, spazio occupato e libero.
 - **Cronologia dei controlli** — tutti i controlli e le azioni per tutti i dischi, con filtri. Il rapporto di ogni controllo si può aprire, copiare o salvare.
 - **Diagnostica** — controlli separati: autotest, superficie, registro errori, cavo e porta, riconoscimento delle chiavette contraffatte.
 - **Manutenzione** — liberazione dello spazio inutilizzato dell’SSD (TRIM), risparmio energetico e rumore, riparazione dei settori, firmware, riavvio di un disco bloccato. Il pulsante **Cancella disco…** riempie il disco di zeri prima della vendita: i dati non si potranno recuperare.
@@ -45,15 +45,16 @@ Ecco l’elenco dei dischi in **Stato**:
 - **Test di velocità** — velocità di lettura e scrittura confrontata con la norma per quel tipo di disco. **Grafico rapido della velocità…** mostra in circa un minuto la velocità su tutto il disco e non scrive nulla.
 - **Impostazioni** — lingua, aspetto, dimensione del carattere, avvio, frequenza dei controlli, accesso dell’IA, componenti.
 
-## Controllo completo del disco
+## Controllo completo
 
-Il pulsante **Controlla ora** sulla scheda apre il controllo completo. Procede a passi: stato SMART, registro errori del disco, registro di sistema, tempo di risposta, autotest breve e previsione. I passi lunghi si scelgono a parte: lettura di tutta la superficie, autotest lungo, test di velocità, controllo della chiavetta.
+Il pulsante **Controllo completo** sulla scheda apre il controllo completo. Procede a passi: stato SMART, registro errori del disco, registro di sistema, tempo di risposta, autotest breve e previsione. I passi lunghi si scelgono a parte: lettura di tutta la superficie, autotest lungo, test di velocità, controllo della chiavetta.
 
 - Il controllo si può mettere in pausa, fermare e riprendere più tardi, anche dopo aver riavviato il programma.
 - Un singolo passo si può avviare da solo con il pulsante **Solo questo**.
 - Durante il controllo il computer non va in sospensione da solo.
 - Alla fine vedi il risultato: **Disco in buono stato**, **Ci sono osservazioni**, **Copi i dati importanti** o **Controllo non completato**.
 - **Salva il rapporto** salva il risultato in un file e la voce resta in **Cronologia dei controlli**.
+- Velocità, latenza e IOPS nel rapporto vengono da un solo test, il cui nome è indicato accanto. **SEQ1M** sono blocchi grandi in sequenza, **RND4K** blocchi piccoli a caso, sempre molto più lenti.
 
 ## Quando il programma avvisa
 
@@ -131,6 +132,17 @@ Molti adattatori USB **non trasmettono** i dati di autodiagnosi del disco e il p
 - Nell’elenco un disco così è di solito grigio.
 - Prova un altro adattatore o un’altra porta; per un controllo preciso collega il disco dentro il computer.
 - La copia dei file e il controllo della superficie di solito funzionano via USB.
+
+## Chiavette USB e schede di memoria
+
+Le chiavette non comunicano il proprio stato di salute. Non è un guasto.
+
+- Al posto del giudizio la scheda riporta **Nessuna autodiagnosi**; mostra anche nome, etichetta, file system e spazio.
+- In **Dettagli** non ci sono temperatura, ore di lavoro, previsione né valori SMART: una chiavetta non li ha.
+- **Controllo completo** apre il controllo. Il **Controllo della chiavetta** mostra se la capacità reale corrisponde a quella dichiarata.
+- Il sistema può avvisare che lo spazio sulla chiavetta sta finendo. È normale: i file di prova vengono eliminati dopo il controllo.
+- Il test di velocità funziona con le chiavette.
+- Una scheda **Nessun dato** significa che il disco è collegato ma non è stato possibile leggerlo: si vedono modello e dimensione.
 
 ## Copie di sicurezza pianificate
 

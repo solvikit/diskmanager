@@ -53,6 +53,8 @@ def _via_usb(name: str, sysfs: Path) -> Optional[bool]:
 def _kind(dtype: str, rotational: bool, removable: bool, via_usb: bool) -> str:
     if dtype == "nvme":
         return "nvme"
+    if dtype == "flash":
+        return "usb_flash"
     if dtype == "hdd" or (dtype in ("", "unknown") and rotational):
         return "hdd"
     if dtype == "ssd" and not (via_usb and removable):

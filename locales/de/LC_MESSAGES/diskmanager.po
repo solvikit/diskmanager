@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: diskmanager\n"
-"PO-Revision-Date: 2026-12-28 14:17+0000\n"
+"PO-Revision-Date: 2026-12-29 17:21+0000\n"
 "Last-Translator: DiskManager contributors\n"
 "Language-Team: community\n"
 "Language: de\n"
@@ -787,8 +787,8 @@ msgstr "{v} µs"
 
 #: core/check_explain.py
 #, python-brace-format
-msgid "{n} тестов измерено"
-msgstr "{n} Tests gemessen"
+msgid "Измерено тестов: {n}"
+msgstr "Gemessene Tests: {n}"
 
 #: core/check_explain.py
 msgid "Результаты тестов не записаны"
@@ -928,8 +928,8 @@ msgid "Все проверки пройдены"
 msgstr "Alle Prüfungen bestanden"
 
 #: core/check_explain.py
-msgid "Диск прошёл полную проверку — серьёзных проблем не найдено."
-msgstr "Das Laufwerk hat die vollständige Prüfung bestanden — keine ernsten Probleme gefunden."
+msgid "Диск прошёл комплексную проверку — серьёзных проблем не найдено."
+msgstr "Das Laufwerk hat die Komplettprüfung bestanden — keine ernsten Probleme gefunden."
 
 #: core/check_explain.py
 msgid "Большинство проверок прошло, но по некоторым шагам есть замечания — детали ниже."
@@ -944,8 +944,8 @@ msgid "Найдены проблемы"
 msgstr "Probleme gefunden"
 
 #: core/check_explain.py
-msgid "При полной проверке нашлись серьёзные проблемы — детали по шагам ниже."
-msgstr "Die vollständige Prüfung hat ernste Probleme gefunden — Details zu den Schritten unten."
+msgid "При комплексной проверке нашлись серьёзные проблемы — детали по шагам ниже."
+msgstr "Die Komplettprüfung hat ernste Probleme gefunden — Details zu den Schritten unten."
 
 #: core/check_explain.py
 msgid "Проверка не дошла до конца"
@@ -956,12 +956,12 @@ msgid "Проверку остановили раньше конца, поэто
 msgstr "Die Prüfung wurde vorzeitig gestoppt, einige Schritte wurden nicht ausgeführt."
 
 #: core/check_explain.py
-msgid "Запустите полную проверку ещё раз, когда будет время."
-msgstr "Starten Sie die vollständige Prüfung erneut, wenn Sie Zeit haben."
+msgid "Запустите комплексную проверку ещё раз, когда будет время."
+msgstr "Starten Sie die Komplettprüfung erneut, wenn Sie Zeit haben."
 
-#: core/check_explain.py core/check_kinds.py ui/views/diagnostics_by_type_view.py ui/views/full_check_view.py
-msgid "Полная проверка"
-msgstr "Vollständige Prüfung"
+#: core/check_explain.py core/check_kinds.py ui/views/diagnostics_view.py ui/views/disk_details_view.py ui/views/full_check_view.py ui/widgets/disk_card.py
+msgid "Комплексная проверка"
+msgstr "Komplettprüfung"
 
 #: core/check_explain.py
 msgid "Результаты проверки записаны без общего вердикта."
@@ -3043,8 +3043,8 @@ msgstr "USB-Stick ist gefälscht: Daten gehen verloren"
 
 #: core/full_check_steps.py
 #, python-brace-format
-msgid "объём честный, проверено {ok}"
-msgstr "Kapazität echt, {ok} geprüft"
+msgid "объём честный; проверено только свободное место: {ok}"
+msgstr "Kapazität ist echt; geprüft wurde nur der freie Speicher: {ok}"
 
 #: core/full_check_steps.py
 msgid "объём честный"
@@ -3246,9 +3246,13 @@ msgstr "Braucht Aufmerksamkeit"
 msgid "Диск может отказать"
 msgstr "Das Laufwerk kann ausfallen"
 
-#: core/health_gatekeeper.py ui/views/diagnostics_by_type_view.py ui/views/disk_details_view.py ui/views/repair_view.py ui/widgets/disk_card.py
+#: core/health_gatekeeper.py ui/views/diagnostics_by_type_view.py ui/views/disk_details_view.py ui/views/repair_view.py
 msgid "Нет данных"
 msgstr "Keine Daten"
+
+#: core/health_gatekeeper.py
+msgid "Без самодиагностики"
+msgstr "Keine Selbstdiagnose"
 
 #: core/health_gatekeeper.py ui/widgets/disk_card.py
 msgid "Проблема с контроллером или кабелем"
@@ -3645,6 +3649,10 @@ msgstr "SMART-Daten nicht verfügbar — die Bewertung ist unzuverlässig"
 #: core/prognosis_engine.py
 msgid "Продолжайте регулярный мониторинг"
 msgstr "Setzen Sie die regelmäßige Überwachung fort"
+
+#: core/prognosis_engine.py ui/views/diagnostics_by_type_view.py
+msgid "Сделайте копию важных данных"
+msgstr "Sichern Sie wichtige Daten"
 
 #: core/prognosis_engine.py
 msgid "Убедитесь, что SMART включён и helper настроен корректно"
@@ -5474,7 +5482,7 @@ msgstr "Installieren"
 msgid "Компоненты и обновления"
 msgstr "Komponenten und Updates"
 
-#: ui/views/components_panel.py ui/views/diagnostics_view.py ui/views/disk_details_view.py ui/widgets/disk_card.py
+#: ui/views/components_panel.py
 msgid "Проверить сейчас"
 msgstr "Jetzt prüfen"
 
@@ -5763,10 +5771,6 @@ msgid "Итог по данным самого диска и истории пр
 msgstr "Zusammenfassung aus den Daten des Laufwerks und dem Prüfverlauf."
 
 #: ui/views/diagnostics_by_type_view.py
-msgid "Сделайте копию важных данных"
-msgstr "Sichern Sie wichtige Daten"
-
-#: ui/views/diagnostics_by_type_view.py
 msgid "Проверьте диск блоками ниже"
 msgstr "Prüfen Sie das Laufwerk mit den Blöcken unten"
 
@@ -5819,6 +5823,10 @@ msgstr "Schnellen Selbsttest starten"
 #: ui/views/diagnostics_by_type_view.py
 msgid "Несколько минут"
 msgstr "Einige Minuten"
+
+#: ui/views/diagnostics_by_type_view.py
+msgid "Полная проверка"
+msgstr "Vollständige Prüfung"
 
 #: ui/views/diagnostics_by_type_view.py
 msgid "Запустить полную самопроверку"
@@ -6425,6 +6433,10 @@ msgstr ""
 "\n"
 "Achtung: Ist der Stick gefälscht, kann die Prüfung vorhandene Dateien beschädigen. Kopieren Sie wichtige Dateien vorher an einen anderen Ort."
 
+#: ui/views/diagnostics_by_type_view.py ui/views/full_check_view.py
+msgid "Система может предупредить, что на флешке кончается место. Это нормально: после проверки тестовые файлы удаляются."
+msgstr "Das System meldet eventuell, dass auf dem USB-Stick der Platz knapp wird. Das ist normal: Die Testdateien werden nach der Prüfung gelöscht."
+
 #: ui/views/diagnostics_by_type_view.py
 #, python-brace-format
 msgid "Запись тестовых файлов — файл {n}"
@@ -6560,6 +6572,10 @@ msgstr "Das Laufwerk hat Datenintegritätsfehler registriert"
 #: ui/views/diagnostics_view.py
 msgid "Диск недавно записал ошибку в свой журнал"
 msgstr "Das Laufwerk hat kürzlich einen Fehler protokolliert"
+
+#: ui/views/diagnostics_view.py
+msgid "Для флешек это нормально: они не сообщают о своём здоровье. Исправность покажет проверка."
+msgstr "Bei USB-Sticks ist das normal: Sie melden ihren Zustand nicht. Ob der Stick in Ordnung ist, zeigt eine Prüfung."
 
 #: ui/views/diagnostics_view.py ui/views/smart_diff_view.py
 msgid "ID"
@@ -6853,6 +6869,10 @@ msgstr "Datenträger jetzt prüfen"
 #: ui/views/disk_details_view.py
 msgid "Повреждённые участки"
 msgstr "Beschädigte Bereiche"
+
+#: ui/views/disk_details_view.py
+msgid "Место на диске"
+msgstr "Speicherplatz"
 
 #: ui/views/disk_details_view.py
 msgid "Показатели SMART"
@@ -7517,6 +7537,16 @@ msgstr "einige Tests endeten mit einem Fehler"
 
 #: ui/views/full_check_view.py
 #, python-brace-format
+msgid "не уложились во время замеры: {names} — на медленном носителе так бывает"
+msgstr "Zeit reichte nicht für die Tests: {names} — bei langsamen Datenträgern kommt das vor"
+
+#: ui/views/full_check_view.py
+#, python-brace-format
+msgid "замеры завершились ошибкой: {names}"
+msgstr "Tests mit Fehler beendet: {names}"
+
+#: ui/views/full_check_view.py
+#, python-brace-format
 msgid "{mbps} МБ/с — {verdict}"
 msgstr "{mbps} MB/s — {verdict}"
 
@@ -7587,8 +7617,8 @@ msgstr "Erneut prüfen"
 
 #: ui/views/full_check_view.py
 #, python-brace-format
-msgid "Полная проверка · {m} ({d})"
-msgstr "Vollständige Prüfung · {m} ({d})"
+msgid "Комплексная проверка · {m} ({d})"
+msgstr "Komplettprüfung · {m} ({d})"
 
 #: ui/views/full_check_view.py
 #, python-brace-format
@@ -10442,6 +10472,11 @@ msgstr "Überwachung funktioniert nicht"
 #: ui/widgets/disk_card.py
 msgid "Запустить наблюдение"
 msgstr "Überwachung starten"
+
+#: ui/widgets/disk_card.py
+#, python-brace-format
+msgid "занято {used} из {total} GB, свободно {free}"
+msgstr "{used} von {total} GB belegt, {free} frei"
 
 #: ui/widgets/disk_card.py
 msgid "Действие для диска"

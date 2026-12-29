@@ -5,7 +5,7 @@
 - DiskManager démarre avec le système et se trouve dans la zone de notification (près de l’horloge).
 - Il surveille les disques tout seul : il les interroge toutes les 5 minutes et vous prévient si quelque chose ne va pas.
 - Cliquez sur l’icône de la zone de notification pour voir l’état ou ouvrir la fenêtre du programme.
-- Pour contrôler un disque tout de suite, cliquez sur **Vérifier maintenant** sur sa carte.
+- Pour contrôler un disque tout de suite, cliquez sur **Contrôle complet** sur sa carte.
 
 ## Signification des couleurs
 
@@ -37,7 +37,7 @@ Voici la liste des disques dans **État**:
 
 ## Sections du programme
 
-- **Aperçu** — une carte par disque : le verdict en mots simples, la raison et un bouton avec l’action utile. **Détails** ouvre les valeurs SMART, les graphiques et la prévision.
+- **Aperçu** — une carte par disque : le verdict en mots simples, la raison et un bouton avec l’action utile. **Détails** ouvre les valeurs SMART, les graphiques et la prévision. On y voit aussi les partitions montées : nom, système de fichiers, espace occupé et libre.
 - **Historique des contrôles** — tous les contrôles et actions pour tous les disques, avec des filtres. Le rapport de chaque contrôle peut être ouvert, copié ou enregistré.
 - **Diagnostic** — contrôles séparés : autotest, surface, journal d’erreurs, câble et port, détection des fausses clés USB.
 - **Maintenance** — libération de l’espace inutilisé du SSD (TRIM), économie d’énergie et bruit, réparation de secteurs, micrologiciel, redémarrage d’un disque bloqué. Le bouton **Effacer le disque…** remplit le disque de zéros avant une vente : les données ne pourront pas être récupérées.
@@ -45,15 +45,16 @@ Voici la liste des disques dans **État**:
 - **Test de vitesse** — vitesse de lecture et d’écriture comparée à la norme pour ce type de disque. **Graphique de vitesse rapide…** montre en une minute environ la vitesse sur tout le disque et n’écrit rien.
 - **Paramètres** — langue, apparence, taille de police, démarrage, fréquence des contrôles, accès de l’IA, composants.
 
-## Contrôle complet du disque
+## Contrôle complet
 
-Le bouton **Vérifier maintenant** de la carte ouvre le contrôle complet. Il avance par étapes : état SMART, journal d’erreurs du disque, journal système, temps de réponse, autotest court et prévision. Les étapes longues se choisissent à part : lecture de toute la surface, autotest long, test de vitesse, contrôle de la clé USB.
+Le bouton **Contrôle complet** de la carte ouvre le contrôle complet. Il avance par étapes : état SMART, journal d’erreurs du disque, journal système, temps de réponse, autotest court et prévision. Les étapes longues se choisissent à part : lecture de toute la surface, autotest long, test de vitesse, contrôle de la clé USB.
 
 - Le contrôle peut être mis en pause, arrêté et repris plus tard, même après un redémarrage du programme.
 - Une étape peut être lancée seule avec le bouton **Celle-ci seulement**.
 - Pendant le contrôle, l’ordinateur ne se met pas en veille tout seul.
 - À la fin, vous voyez le résultat : **Disque en bon état**, **Il y a des remarques**, **Copiez vos données importantes** ou **Vérification inachevée**.
 - **Enregistrer le rapport** enregistre le résultat dans un fichier, et l’entrée reste dans **Historique des contrôles**.
+- La vitesse, la latence et les IOPS du rapport viennent d’un seul test, dont le nom figure à côté. **SEQ1M** : grands blocs à la suite ; **RND4K** : petits blocs au hasard, ce qui est toujours beaucoup plus lent.
 
 ## Quand le programme vous prévient
 
@@ -131,6 +132,17 @@ Beaucoup d’adaptateurs USB **ne transmettent pas** les données d’autodiagno
 - Dans la liste, un tel disque est en général gris.
 - Essayez un autre adaptateur ou port et, pour un contrôle précis, branchez le disque à l’intérieur de l’ordinateur.
 - La copie de fichiers et le contrôle de surface fonctionnent en général en USB.
+
+## Clés USB et cartes mémoire
+
+Les clés USB ne communiquent pas leur état de santé. Ce n'est pas une panne.
+
+- À la place d'un verdict, la carte indique **Pas d'autodiagnostic** ; on y voit aussi le nom, l'étiquette, le système de fichiers et l'espace.
+- **Détails** ne contient ni température, ni heures de fonctionnement, ni pronostic, ni valeurs SMART : une clé n'en a pas.
+- **Contrôle complet** ouvre le contrôle. Le **Contrôle de la clé USB** montre si la capacité réelle correspond à celle annoncée.
+- Le système peut signaler que la clé USB manque de place. C'est normal : les fichiers de test sont supprimés après le contrôle.
+- Le test de vitesse fonctionne pour les clés USB.
+- Une carte **Aucune donnée** signifie que le disque est branché mais n'a pas pu être lu : le modèle et la taille sont affichés.
 
 ## Sauvegardes planifiées
 

@@ -5,7 +5,7 @@
 - O DiskManager inicia com o sistema e fica na bandeja do sistema (ao lado do relógio).
 - Ele vigia os discos sozinho: consulta-os a cada 5 minutos e avisa se algo estiver errado.
 - Clique no ícone da bandeja para ver o estado ou abrir a janela do programa.
-- Para verificar um disco agora mesmo, clique em **Verificar agora** no cartão dele.
+- Para verificar um disco agora mesmo, clique em **Verificação completa** no cartão dele.
 
 ## O que as cores significam
 
@@ -37,7 +37,7 @@ Assim aparece a lista de discos em **Estado**:
 
 ## Seções do programa
 
-- **Visão geral** — um cartão por disco: o veredito em palavras simples, o motivo e um botão com a ação certa. **Detalhes** abre os valores SMART, os gráficos e a previsão.
+- **Visão geral** — um cartão por disco: o veredito em palavras simples, o motivo e um botão com a ação certa. **Detalhes** abre os valores SMART, os gráficos e a previsão. Também mostra as partições montadas: nome, sistema de arquivos, espaço usado e livre.
 - **Histórico de verificações** — todas as verificações e ações de todos os discos, com filtros. O relatório de qualquer verificação pode ser aberto, copiado ou salvo.
 - **Diagnóstico** — verificações separadas: autoteste, superfície, registro de erros, cabo e porta, detecção de pendrive falso.
 - **Manutenção** — liberação do espaço não usado do SSD (TRIM), economia de energia e ruído, reparo de setores, firmware, reinício de um disco travado. O botão **Apagar disco…** preenche o disco com zeros antes da venda: não será possível recuperar os dados.
@@ -45,15 +45,16 @@ Assim aparece a lista de discos em **Estado**:
 - **Teste de velocidade** — velocidade de leitura e gravação comparada com o normal para esse tipo de disco. **Gráfico rápido de velocidade…** mostra em cerca de um minuto a velocidade em todo o disco e não grava nada.
 - **Configurações** — idioma, aparência, tamanho da fonte, inicialização, frequência das verificações, acesso da IA, componentes.
 
-## Verificação completa do disco
+## Verificação completa
 
-O botão **Verificar agora** no cartão abre a verificação completa. Ela segue por etapas: estado SMART, registro de erros do disco, registro do sistema, tempo de resposta, autoteste curto e previsão. As etapas longas são escolhidas à parte: leitura de toda a superfície, autoteste longo, teste de velocidade, verificação do pendrive.
+O botão **Verificação completa** no cartão abre a verificação completa. Ela segue por etapas: estado SMART, registro de erros do disco, registro do sistema, tempo de resposta, autoteste curto e previsão. As etapas longas são escolhidas à parte: leitura de toda a superfície, autoteste longo, teste de velocidade, verificação do pendrive.
 
 - A verificação pode ser pausada, parada e continuada depois, mesmo após reiniciar o programa.
 - Uma única etapa pode ser executada à parte com o botão **Só esta**.
 - Durante a verificação o computador não entra em suspensão sozinho.
 - No fim você vê o resultado: **Disco em bom estado**, **Há observações**, **Copie os dados importantes** ou **Verificação não concluída**.
 - **Salvar relatório** salva o resultado em um arquivo, e o registro fica em **Histórico de verificações**.
+- Velocidade, latência e IOPS no relatório vêm de um único teste, cujo nome aparece ao lado. **SEQ1M** são blocos grandes em sequência; **RND4K**, blocos pequenos aleatórios, sempre muito mais lentos.
 
 ## Quando o programa avisa
 
@@ -131,6 +132,17 @@ Muitos adaptadores USB **não repassam** os dados de autodiagnóstico do disco, 
 - Na lista, esse disco costuma aparecer em cinza.
 - Tente outro adaptador ou porta e, para uma verificação precisa, conecte o disco dentro do computador.
 - A cópia de arquivos e a verificação da superfície costumam funcionar via USB.
+
+## Pen drives e cartões de memória
+
+Pen drives não informam o próprio estado de saúde. Isso não é defeito.
+
+- Em vez de um veredito, o cartão mostra **Sem autodiagnóstico**; mostra também nome, rótulo, sistema de arquivos e espaço.
+- Em **Detalhes** não há temperatura, horas de uso, previsão nem valores SMART: um pen drive não os tem.
+- **Verificação completa** abre a verificação. A **Verificação do pen drive** mostra se a capacidade real corresponde à anunciada.
+- O sistema pode avisar que o pen drive está ficando sem espaço. Isso é normal: os arquivos de teste são apagados após a verificação.
+- O teste de velocidade funciona em pen drives.
+- Um cartão **Sem dados** significa que o disco está conectado, mas não pôde ser lido: aparecem o modelo e o tamanho.
 
 ## Backup agendado
 

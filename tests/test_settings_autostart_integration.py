@@ -162,7 +162,7 @@ start_minimized = false
 
     def test_config_default_values(self) -> None:
         """Test that config has correct default values."""
-        cfg = AppConfig()
+        cfg = AppConfig(Path(tempfile.mkdtemp()) / "config.ini")
         
         # Test default value
         self.assertFalse(cfg.start_with_system)

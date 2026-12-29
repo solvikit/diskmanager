@@ -44,6 +44,8 @@ def _no_real_card_reader(tmp_path, monkeypatch):
     """«/dev/sda» из теста на этой машине может быть пустым гнездом картридера."""
     import core.mounts as mounts
     monkeypatch.setattr(mounts, "_SYS_BLOCK", tmp_path / "no_sys_block")
+    import core.device_state_store as device_state_store
+    monkeypatch.setattr(device_state_store, "_SYS_BLOCK", tmp_path / "no_sys_block")
 
 
 @pytest.fixture(autouse=True)

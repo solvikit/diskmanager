@@ -5,7 +5,7 @@
 - DiskManager uruchamia się razem z systemem i działa w zasobniku systemowym (obok zegara).
 - Sam pilnuje dysków: odpytuje je co 5 minut i informuje, gdy coś jest nie tak.
 - Kliknij ikonę w zasobniku, aby zobaczyć stan lub otworzyć okno programu.
-- Aby sprawdzić dysk od razu, naciśnij **Sprawdź teraz** na jego karcie.
+- Aby sprawdzić dysk od razu, naciśnij **Pełne sprawdzenie** na jego karcie.
 
 ## Co oznaczają kolory
 
@@ -37,7 +37,7 @@ Tak wygląda lista dysków w pozycji **Stan**:
 
 ## Sekcje programu
 
-- **Przegląd** — karta każdego dysku: ocena prostymi słowami, przyczyna i przycisk z właściwym działaniem. **Szczegóły** otwiera wskaźniki SMART, wykresy i prognozę.
+- **Przegląd** — karta każdego dysku: ocena prostymi słowami, przyczyna i przycisk z właściwym działaniem. **Szczegóły** otwiera wskaźniki SMART, wykresy i prognozę. Widać tam też zamontowane partycje: nazwę, system plików, zajęte i wolne miejsce.
 - **Historia sprawdzeń** — wszystkie kontrole i działania dla wszystkich dysków, z filtrami. Raport każdej kontroli można otworzyć, skopiować lub zapisać.
 - **Diagnostyka** — osobne kontrole: autotest, powierzchnia, dziennik błędów, kabel i port, wykrywanie podrobionych pendrive’ów.
 - **Konserwacja** — zwalnianie nieużywanego miejsca SSD (TRIM), oszczędzanie energii i hałas, naprawa sektorów, oprogramowanie układowe, restart zawieszonego dysku. Przycisk **Wymaż dysk…** wypełnia dysk zerami przed sprzedażą: danych nie da się odzyskać.
@@ -45,15 +45,16 @@ Tak wygląda lista dysków w pozycji **Stan**:
 - **Test szybkości** — szybkość odczytu i zapisu w porównaniu z normą dla tego typu dysku. **Szybki wykres prędkości…** w około minutę pokazuje prędkość na całym dysku i niczego nie zapisuje.
 - **Ustawienia** — język, wygląd, rozmiar czcionki, uruchamianie, częstotliwość kontroli, dostęp AI, składniki.
 
-## Pełna kontrola dysku
+## Pełne sprawdzenie
 
-Przycisk **Sprawdź teraz** na karcie dysku otwiera pełną kontrolę. Przebiega ona krokami: stan SMART, dziennik błędów dysku, dziennik systemowy, czas odpowiedzi, krótki autotest i prognoza. Długie kroki wybiera się osobno: odczyt całej powierzchni, długi autotest, test szybkości, kontrola pendrive’a.
+Przycisk **Pełne sprawdzenie** na karcie dysku otwiera pełne sprawdzenie. Przebiega ono krokami: stan SMART, dziennik błędów dysku, dziennik systemowy, czas odpowiedzi, krótki autotest i prognoza. Długie kroki wybiera się osobno: odczyt całej powierzchni, długi autotest, test szybkości, kontrola pendrive’a.
 
 - Kontrolę można wstrzymać, zatrzymać i dokończyć później, nawet po ponownym uruchomieniu programu.
 - Pojedynczy krok można uruchomić osobno przyciskiem **Tylko ten**.
 - W czasie kontroli komputer sam się nie uśpi.
 - Na końcu widać wynik: **Dysk sprawny**, **Są uwagi**, **Skopiuj ważne dane** lub **Sprawdzanie niedokończone**.
 - **Zapisz raport** zapisuje wynik do pliku, a wpis pozostaje w sekcji **Historia sprawdzeń**.
+- Szybkość, opóźnienie i IOPS w raporcie pochodzą z jednego testu, którego nazwa stoi obok. **SEQ1M** to duże bloki po kolei, **RND4K** to małe bloki w losowych miejscach, zawsze dużo wolniejsze.
 
 ## Kiedy program ostrzega
 
@@ -131,6 +132,17 @@ Wiele przejściówek USB **nie przepuszcza** danych autodiagnostyki dysku i prog
 - Na liście taki dysk jest zwykle szary.
 - Spróbuj innej przejściówki lub portu, a do dokładnej kontroli podłącz dysk wewnątrz komputera.
 - Kopiowanie plików i kontrola powierzchni przez USB zwykle działają.
+
+## Pendrive’y i karty pamięci
+
+Pendrive’y nie zgłaszają swojego stanu zdrowia. To nie jest usterka.
+
+- Zamiast oceny na karcie widnieje **Brak autodiagnostyki**; są też nazwa, etykieta, system plików i miejsce.
+- W **Szczegółach** nie ma temperatury, czasu pracy, prognozy ani wartości SMART: pendrive ich nie ma.
+- **Pełne sprawdzenie** otwiera sprawdzanie. **Sprawdzanie pendrive’a** pokazuje, czy rzeczywista pojemność zgadza się z deklarowaną.
+- System może ostrzec, że na pendrive’ie kończy się miejsce. To normalne: po sprawdzeniu pliki testowe są usuwane.
+- Test prędkości działa dla pendrive’ów.
+- Karta **Brak danych** oznacza, że dysk jest podłączony, ale nie udało się go odczytać: widać model i rozmiar.
 
 ## Kopie zapasowe według harmonogramu
 
@@ -237,7 +249,7 @@ Funkcja eksperymentalna: model na Twoim komputerze wyjaśnia prognozę prostymi 
 4. Naciśnij **Sprawdź połączenie** i w razie potrzeby wybierz model.
 
 - **Tryby:** **Tylko wyjaśnienia** lub **Wyjaśnienia + zalecenia** (porady są oznaczone osobno).
-- **Gdzie to widać:** w bloku **Wyjaśnienie AI (eksperymentalne)** w prognozie i w wierszu raportu pełnej kontroli.
+- **Gdzie to widać:** w bloku **Wyjaśnienie AI (eksperymentalne)** w prognozie i w wierszu raportu pełnego sprawdzenia.
 - Model otrzymuje tylko fakty techniczne: typ dysku, temperaturę, znalezione problemy. Numer seryjny i ścieżki plików nie są przekazywane.
 - Jeśli Ollama jest wyłączona lub długo odpowiada, blok po prostu się nie pojawia.
 - Małe modele mogą się mylić i gorzej znać niektóre języki.

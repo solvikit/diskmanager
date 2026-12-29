@@ -31,6 +31,7 @@ from PyQt6.QtWidgets import (
 from core.device_state_store import DeviceSnapshot
 from core.freshness import age_seconds, fmt_age, is_stale
 from core.guided_decision import GuidedAction, GuidedDecisionSupport
+from core.health_gatekeeper import health_label
 from core.i18n import _
 from ui.theme_helpers import (
     primary_button_qss, secondary_button_qss, semantic, themed,
@@ -65,7 +66,8 @@ _ICON_BY_STATUS = {
     "Bad": "emblem-error",
     "Failed": "emblem-error",
     "ControllerFault": "emblem-warning",
-    "Unknown": "emblem-warning",
+    "Unknown": "dialog-information",   # ещё не опрошен: это не предупреждение
+    "NoSmart": "dialog-information",
 }
 
 
@@ -93,9 +95,9 @@ def _verdict(snap: DeviceSnapshot, interval_s: float) -> tuple[str, str, str, st
     status = snap.health_status
     action = _guided_action(snap).action
     role = _ROLE_BY_STATUS.get(status, "muted")
-    icon = _ICON_BY_STATUS.get(status, "emblem-warning")
+    icon = _ICON_BY_STATUS.get(status, "dialog-information")
     if status == "Good":
-        return (_("Всё хорошо"), _("Проверить сейчас"), action, role, icon)
+        return (_("Всё хорошо"), _("Комплексная проверка"), action, role, icon)
     if status == "Caution":
         return (_("Нужно внимание"), _("Сделать резервную копию"), action, role, icon)
     if status in ("Bad", "Failed"):
@@ -103,7 +105,7 @@ def _verdict(snap: DeviceSnapshot, interval_s: float) -> tuple[str, str, str, st
     if status == "ControllerFault":
         return (_("Проблема с контроллером или кабелем"),
                 _("Что делать"), action, role, icon)
-    return (_("Нет данных"), _("Проверить сейчас"), action, role, icon)
+    return (health_label(status), _("Комплексная проверка"), action, role, icon)
 
 
 def _reason_text(snap: DeviceSnapshot) -> str:
@@ -120,6 +122,28 @@ def _reason_text(snap: DeviceSnapshot) -> str:
             return ""
         text = text.format(t=f"{snap.temperature_c:.0f}")
     return text
+
+
+_MAX_VOLUMES = 3
+
+
+def _gb(size: int) -> str:
+    return f"{size / 1e9:.0f}" if size >= 100e9 else f"{size / 1e9:.1f}"
+
+
+def volumes_text(volumes: list) -> str:
+    """По строке на том: «DATA1 · ntfs · занято 333 из 500 GB, свободно 167»."""
+    lines = []
+    for vol in volumes[:_MAX_VOLUMES]:
+        parts = [vol["name"][:24], vol["fstype"]]
+        if None not in (vol["size"], vol["used"], vol["free"]):
+            space = _("занято {used} из {total} GB, свободно {free}").format(
+                used=_gb(vol["used"]), total=_gb(vol["size"]), free=_gb(vol["free"]))
+            parts.append(f"\u2068{space}\u2069")   # арабский текст среди латиницы не путать
+        lines.append(" · ".join(p for p in parts if p))
+    if len(volumes) > _MAX_VOLUMES:
+        lines[-1] += f" · +{len(volumes) - _MAX_VOLUMES}"
+    return "\n".join(lines)
 
 
 class DiskCard(QFrame):
@@ -174,6 +198,9 @@ class DiskCard(QFrame):
         if snap.temperature_c is not None:
             tech.append(f"{snap.temperature_c:.0f} °C")
         self._tech_lbl.setText(" · ".join(tech))
+        volumes = volumes_text(snap.volumes)
+        self._volume_lbl.setText(volumes)
+        self._volume_lbl.setVisible(bool(volumes))
         self._serial_lbl.setText(f"S/N: {snap.serial}" if snap.serial else "")
         self._serial_lbl.setVisible(bool(snap.serial))
 
@@ -251,13 +278,15 @@ class DiskCard(QFrame):
         model_row.addWidget(self._model_lbl, stretch=1)
         lay.addLayout(model_row)
 
-        for attr in ("_meta_lbl", "_tech_lbl", "_serial_lbl"):
+        for attr in ("_meta_lbl", "_tech_lbl", "_volume_lbl", "_serial_lbl"):
             lbl = QLabel()
             lbl.setObjectName("cardField")
             lbl.setStyleSheet(themed(
                 "font-size: 11px; color: #7f8c8d; padding-left: 8px;"))
             setattr(self, attr, lbl)
             lay.addWidget(lbl)
+        self._volume_lbl.setWordWrap(True)
+        self._volume_lbl.setTextFormat(Qt.TextFormat.PlainText)  # метку тома пишет кто угодно
 
         verdict_row = QHBoxLayout()
         verdict_row.setSpacing(6)
@@ -296,7 +325,7 @@ class DiskCard(QFrame):
         )
         left_col.addWidget(self._details_btn)
         self._check_btn = QPushButton()
-        self._check_btn.setText(_("Проверить сейчас"))
+        self._check_btn.setText(_("Комплексная проверка"))
         self._check_btn.setObjectName("diskCardCheckBtn")
         self._check_btn.setAccessibleName(_("Проверить диск сейчас"))
         self._check_btn.setStyleSheet(secondary_button_qss(font_size=11))

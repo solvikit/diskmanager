@@ -31,7 +31,7 @@ def record_prognosis_if_due(history_store: Any, snap: Any, app_cfg: Any = None,
     """Посчитать и записать прогноз, если он устарел или здоровье изменилось."""
     path = getattr(snap, "path", "") or ""
     health = getattr(snap, "health_status", "")
-    if not path or not history_store or health == "Unknown":
+    if not path or not history_store or health in ("Unknown", "NoSmart"):
         return False
     try:
         changed = _last_health.get(path) not in (None, health)

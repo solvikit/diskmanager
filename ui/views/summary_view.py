@@ -204,7 +204,7 @@ class SummaryView(QWidget):
     def _needs_action(self, snap: DeviceSnapshot) -> bool:
         if is_stale(snap.last_updated_ts, self._interval_s):
             return True
-        return snap.health_status != "Good"
+        return snap.health_status not in ("Good", "NoSmart")
 
     def status_line_text(self) -> str:
         return self._status_line.text()

@@ -652,3 +652,43 @@ class TestIoLatencyRecording:
             assert calls == []
         finally:
             view.deleteLater()
+
+
+def test_flash_hides_what_it_cannot_fill():
+    from core.device_state_store import DeviceSnapshot, FaultEvent
+    from ui.views.disk_details_view import DiskDetailsView
+    store = _make_store()
+    store._devices["/dev/sdx"] = DeviceSnapshot(
+        path="/dev/sdx", model="UDisk", health_status="NoSmart", device_type="Flash",
+        transport="USB", volumes=[{"name": "MY", "fstype": "exfat", "size": 8 * 10**9,
+                                   "used": 6 * 10**9, "free": 2 * 10**9}])
+    view = DiskDetailsView(store, latency_probe=MagicMock(sample=MagicMock(return_value={})))
+
+    def visible():
+        return ({k for k, b in view._tile_boxes.items() if not b.isHidden()},
+                {k for k, s in view._sections.items() if not s.isHidden()})
+
+    view.set_device("/dev/sdx")
+    assert visible() == (set(), {"telemetry", "technical"})
+    assert "MY" in view._space_lbl.text() and not view._space_box.isHidden()
+    view._latency_verdict = "fast"                      # отклик измерен — плитка появилась
+    view._refresh_tiles(store.device("/dev/sdx"))
+    assert visible()[0] == {"io_latency"}
+
+    # у сбойной флешки журнал ошибок остаётся доступен
+    snap = store.device("/dev/sdx")
+    snap.hardware_fault = {"summary": "I/O"}
+    view._refresh_tiles(snap)
+    assert visible()[1] == {"telemetry", "technical", "diagnostics"}
+    snap.hardware_fault = None
+    store.record_fault(FaultEvent("/dev/sdx", "2026-01-01T00:00:00", "critical", "io", "x"))
+    view._refresh_tiles(snap)
+    assert "diagnostics" in visible()[1]
+
+    # обычный диск после флешки показан целиком, и пустой экран тоже
+    everything = (set(view._tile_boxes), set(view._sections))
+    view.set_device("/dev/sda")
+    assert visible() == everything and view._space_box.isHidden()
+    view.set_device("/dev/sdx")
+    view.set_device("/dev/none")
+    assert visible() == everything and view._space_box.isHidden()

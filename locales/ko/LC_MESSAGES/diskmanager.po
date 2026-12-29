@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: diskmanager\n"
-"PO-Revision-Date: 2026-12-28 14:17+0000\n"
+"PO-Revision-Date: 2026-12-29 17:21+0000\n"
 "Last-Translator: DiskManager contributors\n"
 "Language-Team: community\n"
 "Language: ko\n"
@@ -787,7 +787,7 @@ msgstr "{v} µs"
 
 #: core/check_explain.py
 #, python-brace-format
-msgid "{n} тестов измерено"
+msgid "Измерено тестов: {n}"
 msgstr "측정한 테스트: {n}"
 
 #: core/check_explain.py
@@ -928,7 +928,7 @@ msgid "Все проверки пройдены"
 msgstr "모든 검사 통과"
 
 #: core/check_explain.py
-msgid "Диск прошёл полную проверку — серьёзных проблем не найдено."
+msgid "Диск прошёл комплексную проверку — серьёзных проблем не найдено."
 msgstr "디스크가 종합 검사를 통과했습니다 — 심각한 문제가 없습니다."
 
 #: core/check_explain.py
@@ -944,7 +944,7 @@ msgid "Найдены проблемы"
 msgstr "문제 발견"
 
 #: core/check_explain.py
-msgid "При полной проверке нашлись серьёзные проблемы — детали по шагам ниже."
+msgid "При комплексной проверке нашлись серьёзные проблемы — детали по шагам ниже."
 msgstr "종합 검사에서 심각한 문제를 찾았습니다 — 단계별 내용은 아래에 있습니다."
 
 #: core/check_explain.py
@@ -956,11 +956,11 @@ msgid "Проверку остановили раньше конца, поэто
 msgstr "검사가 일찍 멈춰 일부 단계가 실행되지 않았습니다."
 
 #: core/check_explain.py
-msgid "Запустите полную проверку ещё раз, когда будет время."
+msgid "Запустите комплексную проверку ещё раз, когда будет время."
 msgstr "시간이 있을 때 종합 검사를 다시 시작하세요."
 
-#: core/check_explain.py core/check_kinds.py ui/views/diagnostics_by_type_view.py ui/views/full_check_view.py
-msgid "Полная проверка"
+#: core/check_explain.py core/check_kinds.py ui/views/diagnostics_view.py ui/views/disk_details_view.py ui/views/full_check_view.py ui/widgets/disk_card.py
+msgid "Комплексная проверка"
 msgstr "종합 검사"
 
 #: core/check_explain.py
@@ -3043,8 +3043,8 @@ msgstr "가짜 USB 메모리: 데이터가 사라짐"
 
 #: core/full_check_steps.py
 #, python-brace-format
-msgid "объём честный, проверено {ok}"
-msgstr "진짜 용량, 확인됨: {ok}"
+msgid "объём честный; проверено только свободное место: {ok}"
+msgstr "용량은 진짜입니다. 빈 공간만 확인했습니다: {ok}"
 
 #: core/full_check_steps.py
 msgid "объём честный"
@@ -3246,9 +3246,13 @@ msgstr "주의 필요"
 msgid "Диск может отказать"
 msgstr "디스크가 고장 날 수 있음"
 
-#: core/health_gatekeeper.py ui/views/diagnostics_by_type_view.py ui/views/disk_details_view.py ui/views/repair_view.py ui/widgets/disk_card.py
+#: core/health_gatekeeper.py ui/views/diagnostics_by_type_view.py ui/views/disk_details_view.py ui/views/repair_view.py
 msgid "Нет данных"
 msgstr "데이터 없음"
+
+#: core/health_gatekeeper.py
+msgid "Без самодиагностики"
+msgstr "자가 진단 없음"
 
 #: core/health_gatekeeper.py ui/widgets/disk_card.py
 msgid "Проблема с контроллером или кабелем"
@@ -3645,6 +3649,10 @@ msgstr "SMART 데이터 없음 — 평가를 신뢰할 수 없습니다"
 #: core/prognosis_engine.py
 msgid "Продолжайте регулярный мониторинг"
 msgstr "정기 관찰을 계속하세요"
+
+#: core/prognosis_engine.py ui/views/diagnostics_by_type_view.py
+msgid "Сделайте копию важных данных"
+msgstr "중요한 데이터를 복사하세요"
 
 #: core/prognosis_engine.py
 msgid "Убедитесь, что SMART включён и helper настроен корректно"
@@ -5474,7 +5482,7 @@ msgstr "설치"
 msgid "Компоненты и обновления"
 msgstr "구성 요소와 업데이트"
 
-#: ui/views/components_panel.py ui/views/diagnostics_view.py ui/views/disk_details_view.py ui/widgets/disk_card.py
+#: ui/views/components_panel.py
 msgid "Проверить сейчас"
 msgstr "지금 확인"
 
@@ -5763,10 +5771,6 @@ msgid "Итог по данным самого диска и истории пр
 msgstr "디스크 데이터와 검사 기록에 따른 판정입니다."
 
 #: ui/views/diagnostics_by_type_view.py
-msgid "Сделайте копию важных данных"
-msgstr "중요한 데이터를 복사하세요"
-
-#: ui/views/diagnostics_by_type_view.py
 msgid "Проверьте диск блоками ниже"
 msgstr "아래 항목으로 디스크를 검사하세요"
 
@@ -5819,6 +5823,10 @@ msgstr "빠른 자체 테스트 시작"
 #: ui/views/diagnostics_by_type_view.py
 msgid "Несколько минут"
 msgstr "몇 분 걸립니다"
+
+#: ui/views/diagnostics_by_type_view.py
+msgid "Полная проверка"
+msgstr "종합 검사"
 
 #: ui/views/diagnostics_by_type_view.py
 msgid "Запустить полную самопроверку"
@@ -6425,6 +6433,10 @@ msgstr ""
 "\n"
 "주의: 가짜 메모리라면 검사가 안에 있는 파일을 손상시킬 수 있습니다. 먼저 중요한 파일을 다른 곳에 복사하세요."
 
+#: ui/views/diagnostics_by_type_view.py ui/views/full_check_view.py
+msgid "Система может предупредить, что на флешке кончается место. Это нормально: после проверки тестовые файлы удаляются."
+msgstr "시스템에서 USB 메모리의 공간이 부족하다고 알릴 수 있습니다. 정상입니다. 검사 파일은 검사 후 삭제됩니다."
+
 #: ui/views/diagnostics_by_type_view.py
 #, python-brace-format
 msgid "Запись тестовых файлов — файл {n}"
@@ -6560,6 +6572,10 @@ msgstr "디스크가 데이터 무결성 오류를 발견함"
 #: ui/views/diagnostics_view.py
 msgid "Диск недавно записал ошибку в свой журнал"
 msgstr "디스크가 최근 오류를 기록함"
+
+#: ui/views/diagnostics_view.py
+msgid "Для флешек это нормально: они не сообщают о своём здоровье. Исправность покажет проверка."
+msgstr "USB 메모리에서는 정상입니다. USB 메모리는 자신의 상태를 보고하지 않습니다. 정상 작동 여부는 검사로 확인할 수 있습니다."
 
 #: ui/views/diagnostics_view.py ui/views/smart_diff_view.py
 msgid "ID"
@@ -6853,6 +6869,10 @@ msgstr "지금 디스크 검사"
 #: ui/views/disk_details_view.py
 msgid "Повреждённые участки"
 msgstr "나쁜 위치"
+
+#: ui/views/disk_details_view.py
+msgid "Место на диске"
+msgstr "디스크 공간"
 
 #: ui/views/disk_details_view.py
 msgid "Показатели SMART"
@@ -7517,6 +7537,16 @@ msgstr "일부 테스트가 오류로 끝남"
 
 #: ui/views/full_check_view.py
 #, python-brace-format
+msgid "не уложились во время замеры: {names} — на медленном носителе так бывает"
+msgstr "시간 안에 끝나지 않은 측정: {names} — 느린 저장 장치에서는 흔합니다"
+
+#: ui/views/full_check_view.py
+#, python-brace-format
+msgid "замеры завершились ошибкой: {names}"
+msgstr "오류로 끝난 측정: {names}"
+
+#: ui/views/full_check_view.py
+#, python-brace-format
 msgid "{mbps} МБ/с — {verdict}"
 msgstr "{mbps} MB/s — {verdict}"
 
@@ -7587,7 +7617,7 @@ msgstr "다시 검사"
 
 #: ui/views/full_check_view.py
 #, python-brace-format
-msgid "Полная проверка · {m} ({d})"
+msgid "Комплексная проверка · {m} ({d})"
 msgstr "종합 검사 · {m}({d})"
 
 #: ui/views/full_check_view.py
@@ -10442,6 +10472,11 @@ msgstr "모니터링이 작동하지 않음"
 #: ui/widgets/disk_card.py
 msgid "Запустить наблюдение"
 msgstr "모니터링 시작"
+
+#: ui/widgets/disk_card.py
+#, python-brace-format
+msgid "занято {used} из {total} GB, свободно {free}"
+msgstr "{total} GB 중 {used} 사용, {free} 여유"
 
 #: ui/widgets/disk_card.py
 msgid "Действие для диска"

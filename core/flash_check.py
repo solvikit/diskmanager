@@ -73,6 +73,7 @@ _SPEED_RE = re.compile(
 _FREE_RE = re.compile(r"Free space:\s*([\d.,]+)\s*(\S+)", re.IGNORECASE)
 _CREATE_FILE_RE = re.compile(r"Creating file\s+(\d+)\.h2w", re.IGNORECASE)
 _VALIDATE_FILE_RE = re.compile(r"Validating file\s+(\d+)\.h2w", re.IGNORECASE)
+_PERCENT_RE = re.compile(r"(\d+(?:\.\d+)?)%")
 
 
 def _parse_size(num: str, unit: str) -> int:
@@ -164,6 +165,12 @@ def f3read_file_index(line: str) -> Optional[int]:
     """Номер файла из строки «Validating file N.h2w …» — для прогресса."""
     m = _VALIDATE_FILE_RE.search(line)
     return int(m.group(1)) if m else None
+
+
+def f3_percent(line: str) -> Optional[float]:
+    """Процент всей записи/чтения из вывода ``--show-progress=1``."""
+    m = _PERCENT_RE.search(line)
+    return float(m.group(1)) if m else None
 
 
 def f3write_free_bytes(line: str) -> Optional[int]:
@@ -308,10 +315,20 @@ def _default_runner(cmd: list, on_line: Callable[[str], None], *,
                 return
         threading.Thread(target=_watch_cancel, daemon=True).start()
     buf: list[str] = []
+    part: list[str] = []
     assert proc.stdout is not None
-    for line in proc.stdout:
-        buf.append(line)
-        on_line(line)
+    # f3 переписывает проценты на месте через \b — по строкам читать нельзя,
+    # иначе прогресс виден только раз на файл в 1 ГБ.
+    while ch := proc.stdout.read(1):
+        buf.append(ch)
+        if ch in "\b\n":
+            if part:
+                on_line("".join(part))
+                part.clear()
+        else:
+            part.append(ch)
+    if part:
+        on_line("".join(part))
     proc.wait()
     return proc.returncode, "".join(buf)
 
@@ -423,6 +440,16 @@ def _run_check_pinned(mp: str, mp_fd: int, *, device: Optional[str],
     try:
         # --- f3write ---
         est_total = 0
+        current = 0
+
+        def _step(phase: str, line: str, n: Optional[int], total: int) -> None:
+            nonlocal current
+            current = n or current
+            pct = f3_percent(line)
+            if current and (n or pct is not None):
+                extra = {} if pct is None else {"percent": pct}
+                _emit(progress, phase=phase, done=current,
+                      total=max(total, current), **extra)
 
         def _on_write_line(line: str) -> None:
             nonlocal est_total
@@ -431,14 +458,11 @@ def _run_check_pinned(mp: str, mp_fd: int, *, device: Optional[str],
                 est_total = max(
                     est_total, math.ceil(free / _F3WRITE_FILE_BYTES))
                 return
-            n = f3write_file_index(line)
-            if n:
-                _emit(progress, phase="write", done=n,
-                      total=max(est_total, n))
+            _step("write", line, f3write_file_index(line), est_total)
 
         _emit(progress, phase="write", done=0, total=0)
         try:
-            rc, write_text = runner(["f3write", workdir], _on_write_line)
+            rc, write_text = runner(["f3write", workdir, "--show-progress=1"], _on_write_line)
         except Exception:  # noqa: BLE001
             logger.exception("flash_check: f3write failed to start")
             res["error"] = "run_error"
@@ -462,16 +486,14 @@ def _run_check_pinned(mp: str, mp_fd: int, *, device: Optional[str],
 
         # --- f3read ---
         total_files = len(written)
+        current = 0
         _emit(progress, phase="read", done=0, total=total_files)
 
         def _on_read_line(line: str) -> None:
-            n = f3read_file_index(line)
-            if n:
-                _emit(progress, phase="read", done=n,
-                      total=max(total_files, n))
+            _step("read", line, f3read_file_index(line), total_files)
 
         try:
-            rc, read_text = runner(["f3read", workdir], _on_read_line)
+            rc, read_text = runner(["f3read", workdir, "--show-progress=1"], _on_read_line)
         except Exception:  # noqa: BLE001
             logger.exception("flash_check: f3read failed to start")
             res["error"] = "run_error"

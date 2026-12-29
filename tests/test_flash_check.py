@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -412,3 +413,23 @@ def test_run_check_for_device_checks_partition_identity(tmp_path, monkeypatch):
         _which=lambda c: f"/usr/bin/{c}")
     assert res["ok"] is True and res["fake"] is False
     assert res["mountpoint"] == str(tmp_path)
+
+
+def test_runner_splits_backspace_progress():
+    """f3 переписывает проценты через \\b: каждое обновление — отдельный кусок."""
+    seen = []
+    code = r"import sys; sys.stdout.write('file 1 ... 0.00%\b\b  \b\b12.50%\b\b OK!\n')"
+    rc, text = flash_check._default_runner([sys.executable, "-c", code], seen.append)
+    assert rc == 0 and "OK!" in text
+    assert [s for s in (flash_check.f3_percent(x) for x in seen) if s is not None] == [0.0, 12.5]
+
+
+def test_run_check_reports_percent(tmp_path):
+    write_out = "Creating file 1.h2w ... \n50.00% -- 1 MB/s\n"
+    read_out = (DATA / "f3read_ok.txt").read_text(encoding="utf-8")
+    progress = []
+    flash_check.run_check(
+        str(tmp_path), progress=progress.append,
+        _runner=_fake_runner(write_out, read_out),
+        _which=lambda c: f"/usr/bin/{c}")
+    assert any(p["phase"] == "write" and p.get("percent") == 50.0 for p in progress)

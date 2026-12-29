@@ -722,6 +722,33 @@ def test_bench_slow_is_warn():
     assert state.status.name == "WARN"
 
 
+def test_bench_partial_names_the_failed_test():
+    step, holder = _bench_step()
+    ctx, state = _ctx_state()
+    step.start(ctx, state)
+    holder["w"].benchmark_finished.emit(
+        {"device": "/dev/sda", "partial_failures": 1, "results": [
+            {"label": "SEQ1M Q32T4", "error": "fio timeout"},
+            {"label": "SEQ1M Q1T1", "read_mbps": 28.0, "error": ""}]})
+    step.poll(ctx, state)
+    assert state.status.name == "WARN"
+    assert "SEQ1M Q32T4" in state.summary and "Q1T1" not in state.summary
+    assert state.metrics["test"] == "SEQ1M Q1T1"
+
+
+def test_bench_write_error_is_not_called_a_timeout():
+    step, holder = _bench_step()
+    ctx, state = _ctx_state()
+    step.start(ctx, state)
+    holder["w"].benchmark_finished.emit(
+        {"device": "/dev/sda", "partial_failures": 2, "results": [
+            {"label": "SEQ1M Q32T4", "error": "fio timeout"},
+            {"label": "SEQ1M Q1T1", "read_mbps": 28.0, "error": "",
+             "write_error": "fio rc=1: I/O error"}]})
+    step.poll(ctx, state)
+    assert "SEQ1M Q1T1" in state.summary and "ошибкой" in state.summary
+
+
 def test_bench_failed_is_error():
     step, holder = _bench_step()
     ctx, state = _ctx_state()

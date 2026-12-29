@@ -281,3 +281,12 @@ def test_fmt_remaining():
     assert fmt_remaining(30) == "около минуты"
     assert fmt_remaining(600) == "~10 мин"
     assert fmt_remaining(7200) == "~2 ч"
+
+
+def test_flash_without_smart_hides_disk_only_steps():
+    """Флешке без SMART не предлагаются проверки, которых она не умеет."""
+    snap = _snap(health_status="NoSmart", device_type="Flash", smart_enabled=False)
+    ctx = _ctx(is_removable=lambda s: True)
+    shown = [k for k in LIGHT + HEAVY + ("selftest_short",)
+             if not availability(snap, k, ctx).hidden]
+    assert sorted(shown) == ["benchmark", "flash_f3", "kernel_log", "latency"]

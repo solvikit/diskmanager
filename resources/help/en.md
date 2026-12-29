@@ -5,7 +5,7 @@
 - DiskManager starts with the system and lives in the system tray (next to the clock).
 - It watches the disks by itself: it polls them every 5 minutes and tells you if something is wrong.
 - Click the tray icon to see the status or open the program window.
-- To check a disk right now, press **Check now** on its card.
+- To check a disk right now, press **Full check** on its card.
 
 ## What the colors mean
 
@@ -37,7 +37,7 @@ This is how the disk list looks under **Status**:
 
 ## Program sections
 
-- **Summary** — a card for each disk: a verdict in plain words, the reason and a button with the right action. **Details** opens the SMART readings, charts and forecast.
+- **Summary** — a card for each disk: a verdict in plain words, the reason and a button with the right action. **Details** opens the SMART readings, charts and forecast. It also shows mounted partitions: name, file system, used and free space.
 - **Check history** — all checks and actions for all disks, with filters. The report of any check can be opened, copied or saved.
 - **Diagnostics** — separate checks: self-test, surface, error log, cable and port, fake flash drive check.
 - **Maintenance** — freeing unused SSD space (TRIM), power saving and noise, sector repair, firmware, restarting a stuck disk. The **Erase disk…** button fills a disk with zeros before you sell it: the data cannot be brought back.
@@ -45,15 +45,16 @@ This is how the disk list looks under **Status**:
 - **Speed test** — read and write speed compared with the norm for this type of disk. **Quick speed graph…** shows the speed across the whole disk in about a minute and writes nothing.
 - **Settings** — language, appearance, font size, startup, polling frequency, AI access, components.
 
-## Full disk check
+## Full check
 
-The **Check now** button on the disk card opens the full check. It goes step by step: SMART state, the disk error log, the system log, response time, a short self-test and the forecast. Long steps are selected separately: reading the whole surface, the long self-test, the speed test, the flash drive check.
+The **Full check** button on the disk card opens the full check. It goes step by step: SMART state, the disk error log, the system log, response time, a short self-test and the forecast. Long steps are selected separately: reading the whole surface, the long self-test, the speed test, the flash drive check.
 
 - You can pause the check, stop it and continue later, even after restarting the program.
 - A single step can be run separately with the **Only this** button.
 - The computer will not go to sleep by itself during a check.
 - At the end you see the result: **The disk is fine**, **There are remarks**, **Copy your important data** or **Check not finished**.
 - **Save report** saves the result to a file, and the record stays in **Check history**.
+- Speed, latency and IOPS in the report come from one test, named next to them. **SEQ1M** means large blocks in sequence, **RND4K** means small blocks at random, which is always much slower.
 
 ## When the program warns you
 
@@ -131,6 +132,17 @@ Many USB adapters **do not pass** the disk's self-diagnosis data, and the progra
 - Such a disk is usually gray in the list.
 - Try another adapter or port, and for an accurate check connect the disk inside the computer.
 - Copying files and checking the surface usually work over USB.
+
+## Flash drives and memory cards
+
+Flash drives do not report their own health. This is not a fault.
+
+- Instead of a health verdict the card says **No self-diagnostics**; it also shows the name, label, file system and space.
+- **Details** has no temperature, power-on hours, forecast or SMART values: a flash drive has none.
+- **Full check** opens the check. **Flash drive check** shows whether the real capacity matches the declared one.
+- The system may warn that the flash drive is running out of space. This is normal: the test files are deleted after the check.
+- The speed test works for flash drives.
+- A **No data** card means the drive is connected but could not be read: the model and size are shown.
 
 ## Scheduled backups
 

@@ -52,6 +52,7 @@ from ui.views.diagnostics_view import (
 from ui.views.prognosis_view import _lifetime_label
 from ui.views.smart_diff_view import _delta_text, _ERROR_ATTR_IDS
 from ui.widgets.collapsible import Collapsible
+from ui.widgets.disk_card import volumes_text
 
 logger = logging.getLogger(__name__)
 
@@ -67,6 +68,7 @@ _STATUS_ICON = {
     "Failed": "emblem-error",
     "ControllerFault": "emblem-error",
     "Unknown": "emblem-warning",
+    "NoSmart": "dialog-information",
 }
 
 
@@ -285,6 +287,7 @@ class DiskDetailsView(QWidget):
         self._llm_gen = 0
         self._llm_worker = None
         self._latency_pending = None
+        self._latency_verdict = ""
         self._build_ui()
         # Периодическая переоценка свежести данных — как в DiagnosticsView:
         # «N мин назад» / «данные устарели» должны обновляться без новых снимков.
@@ -366,7 +369,7 @@ class DiskDetailsView(QWidget):
         btn_col.addWidget(self._btn_verdict)
         # Когда рекомендация — резервная копия, полная проверка остаётся
         # доступной вторичной кнопкой (старые повреждения не блокируют её).
-        self._btn_verdict_check = QPushButton(_("Проверить сейчас"))
+        self._btn_verdict_check = QPushButton(_("Комплексная проверка"))
         self._btn_verdict_check.setAccessibleName(_("Проверить диск сейчас"))
         self._btn_verdict_check.setStyleSheet(secondary_button_qss(font_size=11))
         self._btn_verdict_check.clicked.connect(
@@ -381,10 +384,12 @@ class DiskDetailsView(QWidget):
         vl.setAlignment(btn_col, Qt.AlignmentFlag.AlignVCenter)
         cl.addWidget(verdict)
 
-        # --- 4 плитки ---
+        # --- Плитки ---
         tiles = QGridLayout()
         tiles.setSpacing(8)
         self._tiles: dict[str, QLabel] = {}
+        self._tiles_grid = tiles
+        self._tile_boxes: dict[str, QGroupBox] = {}
         tile_defs = [
             ("temperature", _("Температура")),
             ("poh",         _("Наработка")),
@@ -392,7 +397,7 @@ class DiskDetailsView(QWidget):
             ("prognosis",   _("Прогноз")),
             ("io_latency",  _("Отклик диска")),
         ]
-        for col, (key, title) in enumerate(tile_defs):
+        for key, title in tile_defs:
             box = QGroupBox(title)
             bl = QVBoxLayout(box)
             value = QLabel("—")
@@ -403,11 +408,21 @@ class DiskDetailsView(QWidget):
                 "font-size: 16px; font-weight: bold; color: #2c3e50;"
             ))
             bl.addWidget(value)
-            # По три в ряд: пять в ряд обрезали заголовки на длинных языках.
-            tiles.addWidget(box, col // 3, col % 3)
-            tiles.setColumnStretch(col % 3, 1)
             self._tiles[key] = value
+            self._tile_boxes[key] = box
+        for col in range(3):
+            tiles.setColumnStretch(col, 1)
         cl.addLayout(tiles)
+
+        self._space_box = QGroupBox(_("Место на диске"))
+        self._space_lbl = QLabel()
+        self._space_lbl.setTextFormat(Qt.TextFormat.PlainText)
+        self._space_lbl.setWordWrap(True)
+        self._space_lbl.setAccessibleName(_("Место на диске"))
+        self._space_lbl.setStyleSheet(themed("font-size: 13px; color: #2c3e50;"))
+        QVBoxLayout(self._space_box).addWidget(self._space_lbl)
+        self._space_box.hide()
+        cl.addWidget(self._space_box)
 
         # --- Сворачиваемые блоки ---
         section_defs = [
@@ -426,6 +441,37 @@ class DiskDetailsView(QWidget):
             cl.addWidget(section)
 
         cl.addStretch()
+        self._show_available(None)
+
+    def _show_available(self, snap: Optional[DeviceSnapshot]) -> None:
+        """У флешки обычно нет SMART: плитки и разделы, которые нечем заполнить, прячем."""
+        hidden: set = set()
+        if snap is not None and snap.device_type == "Flash":
+            hidden = {key for key, empty in (
+                ("temperature", snap.temperature_c is None),
+                ("poh", snap.power_on_hours is None),
+                ("damaged", not any(a.attr_id in _DAMAGED_ATTR_IDS
+                                    for a in snap.smart_attributes)),
+                ("io_latency", self._latency_verdict not in ("fast", "slow")),
+            ) if empty}
+            if not snap.smart_attributes:
+                hidden |= {"prognosis", "smart"}
+                # Журнал ошибок и отчёт нужны и без SMART, если с флешкой что-то случилось.
+                if not (snap.hardware_fault or snap.in_hardware_fallback
+                        or self._store.recent_faults(device_path=snap.path)):
+                    hidden.add("diagnostics")
+        shown = [key for key in self._tile_boxes if key not in hidden]
+        for key, box in self._tile_boxes.items():
+            self._tiles_grid.removeWidget(box)
+            box.setVisible(key in shown)
+        for i, key in enumerate(shown):
+            # По три в ряд: пять в ряд обрезали заголовки на длинных языках.
+            self._tiles_grid.addWidget(self._tile_boxes[key], i // 3, i % 3)
+        for key, section in self._sections.items():
+            section.setVisible(key not in hidden)
+        space = volumes_text(snap.volumes) if snap is not None else ""
+        self._space_lbl.setText(space)
+        self._space_box.setVisible(bool(space))
 
     # ------------------------------------------------------------------
     # Lazy section factories
@@ -481,6 +527,7 @@ class DiskDetailsView(QWidget):
 
     def set_device(self, path: str) -> None:
         self._current_path = path
+        self._latency_verdict = ""
         snap = self._store.device(path)
         if snap is not None:
             self._refresh_header(snap)
@@ -520,6 +567,7 @@ class DiskDetailsView(QWidget):
         диска, а клик испускал бы уже новый path.
         """
         self._current_snap = None
+        self._show_available(None)
         # Незавершённое измерение отклика и LLM-запрос прежнего диска
         # отменяем — иначе их запоздалые ответы попадут на экран.
         self._latency_gen += 1
@@ -537,7 +585,7 @@ class DiskDetailsView(QWidget):
         self._verdict_icon.setPixmap(_status_icon(status).pixmap(32, 32))
         self._verdict_reason.setText(_("Проверка ещё не выполнялась"))
         self._verdict_action = "check"
-        self._btn_verdict.setText(_("Проверить сейчас"))
+        self._btn_verdict.setText(_("Комплексная проверка"))
         self._btn_verdict.setEnabled(False)
         self._btn_verdict_check.hide()
         for lbl in self._tiles.values():
@@ -600,7 +648,7 @@ class DiskDetailsView(QWidget):
             self._btn_verdict.setText(_("Что делать"))
         else:
             self._verdict_action = "check"
-            self._btn_verdict.setText(_("Проверить сейчас"))
+            self._btn_verdict.setText(_("Комплексная проверка"))
         backup = self._verdict_action == "backup"
         self._btn_verdict_check.setVisible(backup)
         # Как на карточке «Сводки»: «Проверить сейчас» — главная кнопка
@@ -640,6 +688,7 @@ class DiskDetailsView(QWidget):
         return _("Последняя проверка: {age}").format(age=fmt_age(age))
 
     def _refresh_tiles(self, snap: DeviceSnapshot) -> None:
+        self._show_available(snap)
         # Температура
         if snap.temperature_c is not None:
             self._tiles["temperature"].setText(f"{snap.temperature_c:.0f} °C")
@@ -677,6 +726,9 @@ class DiskDetailsView(QWidget):
             )
 
         # Прогноз (ожидаемый ресурс — та же оценка, что в PrognosisView)
+        if self._tile_boxes["prognosis"].isHidden():
+            self._llm_gen += 1      # запоздалый ответ ИИ о прежнем диске не нужен
+            return
         self._tiles["prognosis"].setText(self._prognosis_text(snap))
         self._llm_explain_async(snap)
 
@@ -695,6 +747,7 @@ class DiskDetailsView(QWidget):
                 return
             from core.llm_explain import explain
             from core.maintenance_manager import CallWorker
+            from ui.widgets.surface_scan_panel import keep_alive
             from core.ollama_client import OllamaClient, OllamaError
             from core.prognosis_engine import compute_prognosis
             client = OllamaClient(
@@ -725,7 +778,8 @@ class DiskDetailsView(QWidget):
             )
             return (explain(snap, result, client, mode), gen)
 
-        w = CallWorker(work, parent=self)
+        w = CallWorker(work)
+        keep_alive(w)
         w.done.connect(self._on_llm_done)
         self._llm_worker = w
         w.start()
@@ -837,6 +891,9 @@ class DiskDetailsView(QWidget):
         result = io_latency.assess(
             {name: prev}, stats, self._current_path or "", rotational
         )
+        self._latency_verdict = result.verdict
+        if self._current_snap is not None:
+            self._show_available(self._current_snap)
         if result.verdict == "fast":
             tile.setText(_("Диск отвечает быстро"))
             self._latency_tile_style("ok")

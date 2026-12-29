@@ -41,6 +41,7 @@ if __name__ == "__main__":
     # До остальных импортов: часть текстов переводится при загрузке модулей.
     set_language(AppConfig().language)
 
+from core.health_gatekeeper import health_label
 from core.dependency_checker import check_dependencies
 from core.freshness import fmt_age
 from core.theme import apply_theme, install_dialog_icon_filter
@@ -396,6 +397,7 @@ class DiskManagerTray(QSystemTrayIcon):
             "red": QColor(200, 0, 0),
             "black": QColor(0, 0, 0),
             "unknown": QColor(128, 128, 128),
+            "nosmart": QColor(128, 128, 128),
         }
         for name, col in colors.items():
             pix = QPixmap(32, 32)
@@ -1461,7 +1463,7 @@ def main():
             tray.update_status("unknown", f"DiskManager: {hint}")
             tray.update_status_menu(devices_list, device_statuses, hint, device_meta)
             return
-        priority = ["black", "red", "yellow", "unknown", "green"]
+        priority = ["black", "red", "yellow", "unknown", "green", "nosmart"]
         counts = {k: 0 for k in priority}
         by_color = {k: [] for k in priority}
         for color in device_statuses.values():
@@ -1522,6 +1524,8 @@ def main():
                     )
                 if by_color.get("green"):
                     lines.append(_("Норма: {n}").format(n=len(by_color["green"])))
+                if by_color.get("nosmart"):
+                    lines.append(f"{health_label('NoSmart')}: {len(by_color['nosmart'])}")
 
                 if device_update_times:
                     now_mono = time.monotonic()
@@ -1560,20 +1564,28 @@ def main():
         if not monitor._is_present(dev_path):  # отключён, пока сигнал шёл из потока
             return
         color = getattr(disk_device, "get_overall_status_color", lambda: "unknown")()
+        raw = getattr(disk_device, "get_raw", lambda: None)() or {}
+        snap = None
+        try:
+            snap = DeviceStateStore.snapshot_from_smart_dict(
+                dev_path, raw if isinstance(raw, dict) else {}, ts=time.monotonic()
+            )
+            if snap.health_status == "NoSmart":     # флешка: это не неполадка
+                color = "nosmart"
+        except Exception as _exc:
+            logger.debug("snapshot_from_smart_dict error: %s", _exc)
         device_statuses[dev_path] = color
         if dev_path not in devices_list:  # подключён после запуска
             devices_list.append(dev_path)
         reason = "ok"
         if color == "unknown":
-            raw = getattr(disk_device, "get_raw", lambda: None)() or {}
             if isinstance(raw, dict) and raw.get("smart_support_unavailable"):
                 reason = "unsupported"
             else:
                 reason = "permissions_or_no_data"
-        raw = getattr(disk_device, "get_raw", lambda: None)() or {}
         if isinstance(raw, dict):
-            model = raw.get("model_name") or raw.get("product")
-            serial = raw.get("serial_number")
+            model = raw.get("model_name") or raw.get("product") or (snap and snap.model)
+            serial = raw.get("serial_number") or (snap and snap.serial)
             if model or serial:
                 device_meta[dev_path] = {"model": model or "", "serial": serial or ""}
             _check_cycle_wear_alert(dev_path, raw)
@@ -1581,16 +1593,32 @@ def main():
         device_update_times[dev_path] = time.monotonic()
         recompute_status()
         # Publish into DeviceStateStore for window UI
-        import time as _time
+        if snap is None:
+            return
         try:
-            snap = DeviceStateStore.snapshot_from_smart_dict(
-                dev_path, raw if isinstance(raw, dict) else {}, ts=_time.monotonic()
-            )
             store.publish_snapshot(snap)
             if isinstance(raw, dict):
                 _apply_persisted_power_profile_async(dev_path, snap)
         except Exception as _exc:
             logger.debug("store.publish_snapshot error: %s", _exc)
+
+    def on_device_unreadable(dev_path):
+        """Подключённый диск виден и тогда, когда опрос завершился ошибкой."""
+        if not monitor._is_present(dev_path):
+            return
+        snap = known = store.device(dev_path)
+        if not known or known.error_message:    # прежние показания не затираем
+            snap = DeviceStateStore.unreadable_snapshot(
+                dev_path, ts=time.monotonic())
+        device_statuses.setdefault(dev_path, "unknown")
+        device_reasons.setdefault(dev_path, "permissions_or_no_data")
+        device_meta.setdefault(
+            dev_path, {"model": snap.model, "serial": snap.serial})
+        if dev_path not in devices_list:
+            devices_list.append(dev_path)
+        recompute_status()
+        if snap is not known:
+            store.publish_snapshot(snap)
 
     def on_devices_list(devs):
         nonlocal devices_list
@@ -1651,6 +1679,7 @@ def main():
         on_devices(devs)
 
     monitor.device_updated.connect(on_device_status)
+    monitor.device_unreadable.connect(on_device_unreadable)
     monitor.devices_discovered.connect(on_devices_list)
 
     # --- DeviceListener (hotplug + Hardware Fallback Mode) ---

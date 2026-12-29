@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: diskmanager\n"
-"PO-Revision-Date: 2026-12-28 14:17+0000\n"
+"PO-Revision-Date: 2026-12-29 17:21+0000\n"
 "Last-Translator: DiskManager contributors\n"
 "Language-Team: community\n"
 "Language: tr\n"
@@ -787,7 +787,7 @@ msgstr "{v} µs"
 
 #: core/check_explain.py
 #, python-brace-format
-msgid "{n} тестов измерено"
+msgid "Измерено тестов: {n}"
 msgstr "Ölçülen test: {n}"
 
 #: core/check_explain.py
@@ -928,7 +928,7 @@ msgid "Все проверки пройдены"
 msgstr "Tüm denetimler geçildi"
 
 #: core/check_explain.py
-msgid "Диск прошёл полную проверку — серьёзных проблем не найдено."
+msgid "Диск прошёл комплексную проверку — серьёзных проблем не найдено."
 msgstr "Disk tam denetimi geçti — ciddi sorun bulunmadı."
 
 #: core/check_explain.py
@@ -944,7 +944,7 @@ msgid "Найдены проблемы"
 msgstr "Sorunlar bulundu"
 
 #: core/check_explain.py
-msgid "При полной проверке нашлись серьёзные проблемы — детали по шагам ниже."
+msgid "При комплексной проверке нашлись серьёзные проблемы — детали по шагам ниже."
 msgstr "Tam denetim ciddi sorunlar buldu — adımların ayrıntıları aşağıda."
 
 #: core/check_explain.py
@@ -956,11 +956,11 @@ msgid "Проверку остановили раньше конца, поэто
 msgstr "Denetim erken durdu, bazı adımlar yapılmadı."
 
 #: core/check_explain.py
-msgid "Запустите полную проверку ещё раз, когда будет время."
+msgid "Запустите комплексную проверку ещё раз, когда будет время."
 msgstr "Zamanınız olduğunda tam denetimi yeniden başlatın."
 
-#: core/check_explain.py core/check_kinds.py ui/views/diagnostics_by_type_view.py ui/views/full_check_view.py
-msgid "Полная проверка"
+#: core/check_explain.py core/check_kinds.py ui/views/diagnostics_view.py ui/views/disk_details_view.py ui/views/full_check_view.py ui/widgets/disk_card.py
+msgid "Комплексная проверка"
 msgstr "Tam denetim"
 
 #: core/check_explain.py
@@ -3043,8 +3043,8 @@ msgstr "bellek sahte: veriler kayboluyor"
 
 #: core/full_check_steps.py
 #, python-brace-format
-msgid "объём честный, проверено {ok}"
-msgstr "kapasite gerçek, denetlenen: {ok}"
+msgid "объём честный; проверено только свободное место: {ok}"
+msgstr "kapasite gerçek; yalnızca boş alan denetlendi: {ok}"
 
 #: core/full_check_steps.py
 msgid "объём честный"
@@ -3246,9 +3246,13 @@ msgstr "Dikkat gerekiyor"
 msgid "Диск может отказать"
 msgstr "Disk arızalanabilir"
 
-#: core/health_gatekeeper.py ui/views/diagnostics_by_type_view.py ui/views/disk_details_view.py ui/views/repair_view.py ui/widgets/disk_card.py
+#: core/health_gatekeeper.py ui/views/diagnostics_by_type_view.py ui/views/disk_details_view.py ui/views/repair_view.py
 msgid "Нет данных"
 msgstr "Veri yok"
+
+#: core/health_gatekeeper.py
+msgid "Без самодиагностики"
+msgstr "Kendi kendine tanılama yok"
 
 #: core/health_gatekeeper.py ui/widgets/disk_card.py
 msgid "Проблема с контроллером или кабелем"
@@ -3645,6 +3649,10 @@ msgstr "SMART verisi yok — değerlendirme güvenilir değil"
 #: core/prognosis_engine.py
 msgid "Продолжайте регулярный мониторинг"
 msgstr "Düzenli gözlemi sürdürün"
+
+#: core/prognosis_engine.py ui/views/diagnostics_by_type_view.py
+msgid "Сделайте копию важных данных"
+msgstr "Önemli verileri kopyalayın"
 
 #: core/prognosis_engine.py
 msgid "Убедитесь, что SMART включён и helper настроен корректно"
@@ -5474,7 +5482,7 @@ msgstr "Kur"
 msgid "Компоненты и обновления"
 msgstr "Bileşenler ve güncellemeler"
 
-#: ui/views/components_panel.py ui/views/diagnostics_view.py ui/views/disk_details_view.py ui/widgets/disk_card.py
+#: ui/views/components_panel.py
 msgid "Проверить сейчас"
 msgstr "Şimdi denetle"
 
@@ -5763,10 +5771,6 @@ msgid "Итог по данным самого диска и истории пр
 msgstr "Diskin verilerine ve denetim geçmişine göre sonuç."
 
 #: ui/views/diagnostics_by_type_view.py
-msgid "Сделайте копию важных данных"
-msgstr "Önemli verileri kopyalayın"
-
-#: ui/views/diagnostics_by_type_view.py
 msgid "Проверьте диск блоками ниже"
 msgstr "Diski aşağıdaki bloklarla denetleyin"
 
@@ -5819,6 +5823,10 @@ msgstr "Hızlı öz testi başlat"
 #: ui/views/diagnostics_by_type_view.py
 msgid "Несколько минут"
 msgstr "Birkaç dakika sürer"
+
+#: ui/views/diagnostics_by_type_view.py
+msgid "Полная проверка"
+msgstr "Tam denetim"
 
 #: ui/views/diagnostics_by_type_view.py
 msgid "Запустить полную самопроверку"
@@ -6425,6 +6433,10 @@ msgstr ""
 "\n"
 "Dikkat: bellek sahteyse denetim üzerindeki dosyalara zarar verebilir. Önce önemli dosyaları başka yere kopyalayın."
 
+#: ui/views/diagnostics_by_type_view.py ui/views/full_check_view.py
+msgid "Система может предупредить, что на флешке кончается место. Это нормально: после проверки тестовые файлы удаляются."
+msgstr "Sistem, USB bellekte yer kalmadığı konusunda uyarabilir. Bu normaldir: deneme dosyaları denetimden sonra silinir."
+
 #: ui/views/diagnostics_by_type_view.py
 #, python-brace-format
 msgid "Запись тестовых файлов — файл {n}"
@@ -6560,6 +6572,10 @@ msgstr "Disk veri bütünlüğü hataları fark etti"
 #: ui/views/diagnostics_view.py
 msgid "Диск недавно записал ошибку в свой журнал"
 msgstr "Disk yakın zamanda hata kaydetti"
+
+#: ui/views/diagnostics_view.py
+msgid "Для флешек это нормально: они не сообщают о своём здоровье. Исправность покажет проверка."
+msgstr "USB bellekler için bu normaldir: sağlık durumlarını bildirmezler. Düzgün çalışıp çalışmadığını kontrol gösterir."
 
 #: ui/views/diagnostics_view.py ui/views/smart_diff_view.py
 msgid "ID"
@@ -6853,6 +6869,10 @@ msgstr "Diski şimdi denetle"
 #: ui/views/disk_details_view.py
 msgid "Повреждённые участки"
 msgstr "Bozuk yerler"
+
+#: ui/views/disk_details_view.py
+msgid "Место на диске"
+msgstr "Disk alanı"
 
 #: ui/views/disk_details_view.py
 msgid "Показатели SMART"
@@ -7517,6 +7537,16 @@ msgstr "bazı testler hatayla bitti"
 
 #: ui/views/full_check_view.py
 #, python-brace-format
+msgid "не уложились во время замеры: {names} — на медленном носителе так бывает"
+msgstr "zamanında bitmeyen ölçümler: {names} — yavaş ortamlarda bu olur"
+
+#: ui/views/full_check_view.py
+#, python-brace-format
+msgid "замеры завершились ошибкой: {names}"
+msgstr "hatayla biten ölçümler: {names}"
+
+#: ui/views/full_check_view.py
+#, python-brace-format
 msgid "{mbps} МБ/с — {verdict}"
 msgstr "{mbps} MB/s — {verdict}"
 
@@ -7587,7 +7617,7 @@ msgstr "Yeniden denetle"
 
 #: ui/views/full_check_view.py
 #, python-brace-format
-msgid "Полная проверка · {m} ({d})"
+msgid "Комплексная проверка · {m} ({d})"
 msgstr "Tam denetim · {m} ({d})"
 
 #: ui/views/full_check_view.py
@@ -10442,6 +10472,11 @@ msgstr "İzleme çalışmıyor"
 #: ui/widgets/disk_card.py
 msgid "Запустить наблюдение"
 msgstr "İzlemeyi başlat"
+
+#: ui/widgets/disk_card.py
+#, python-brace-format
+msgid "занято {used} из {total} GB, свободно {free}"
+msgstr "{used} / {total} GB dolu, {free} boş"
 
 #: ui/widgets/disk_card.py
 msgid "Действие для диска"

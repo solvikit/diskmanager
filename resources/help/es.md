@@ -5,7 +5,7 @@
 - DiskManager arranca con el sistema y vive en la bandeja del sistema (junto al reloj).
 - Vigila los discos por sí mismo: los consulta cada 5 minutos y avisa si algo va mal.
 - Haga clic en el icono de la bandeja para ver el estado o abrir la ventana del programa.
-- Para comprobar un disco ahora mismo, pulse **Comprobar ahora** en su tarjeta.
+- Para comprobar un disco ahora mismo, pulse **Comprobación completa** en su tarjeta.
 
 ## Qué significan los colores
 
@@ -37,7 +37,7 @@ Así se ve la lista de discos en **Estado**:
 
 ## Secciones del programa
 
-- **Resumen** — una tarjeta por disco: el veredicto en palabras sencillas, el motivo y un botón con la acción adecuada. **Detalles** abre los valores SMART, los gráficos y el pronóstico.
+- **Resumen** — una tarjeta por disco: el veredicto en palabras sencillas, el motivo y un botón con la acción adecuada. **Detalles** abre los valores SMART, los gráficos y el pronóstico. También muestra las particiones montadas: nombre, sistema de archivos, espacio usado y libre.
 - **Historial de pruebas** — todas las comprobaciones y acciones de todos los discos, con filtros. El informe de cualquier comprobación se puede abrir, copiar o guardar.
 - **Diagnóstico** — comprobaciones por separado: autotest, superficie, registro de errores, cable y puerto, detección de memorias USB falsas.
 - **Mantenimiento** — liberación del espacio sin usar del SSD (TRIM), ahorro de energía y ruido, reparación de sectores, firmware, reinicio de un disco bloqueado. El botón **Borrar disco…** llena el disco de ceros antes de venderlo: los datos no se podrán recuperar.
@@ -45,15 +45,16 @@ Así se ve la lista de discos en **Estado**:
 - **Prueba de velocidad** — velocidad de lectura y escritura comparada con lo normal para ese tipo de disco. **Gráfico rápido de velocidad…** muestra en un minuto aproximadamente la velocidad en todo el disco y no escribe nada.
 - **Ajustes** — idioma, aspecto, tamaño de letra, arranque, frecuencia de comprobación, acceso de la IA, componentes.
 
-## Comprobación completa del disco
+## Comprobación completa
 
-El botón **Comprobar ahora** de la tarjeta abre la comprobación completa. Avanza por pasos: estado SMART, registro de errores del disco, registro del sistema, tiempo de respuesta, autotest corto y pronóstico. Los pasos largos se eligen aparte: lectura de toda la superficie, autotest largo, prueba de velocidad, comprobación de la memoria USB.
+El botón **Comprobación completa** de la tarjeta abre la comprobación completa. Avanza por pasos: estado SMART, registro de errores del disco, registro del sistema, tiempo de respuesta, autotest corto y pronóstico. Los pasos largos se eligen aparte: lectura de toda la superficie, autotest largo, prueba de velocidad, comprobación de la memoria USB.
 
 - La comprobación se puede pausar, detener y continuar más tarde, incluso después de reiniciar el programa.
 - Un solo paso se puede ejecutar aparte con el botón **Solo este**.
 - Durante la comprobación el equipo no se suspende solo.
 - Al final verá el resultado: **Disco en buen estado**, **Hay observaciones**, **Copie sus datos importantes** o **Comprobación sin terminar**.
 - **Guardar el informe** guarda el resultado en un archivo y el registro queda en **Historial de pruebas**.
+- La velocidad, la latencia y las IOPS del informe proceden de una sola prueba, cuyo nombre aparece al lado. **SEQ1M** son bloques grandes seguidos; **RND4K**, bloques pequeños al azar, siempre mucho más lentos.
 
 ## Cuándo avisa el programa
 
@@ -131,6 +132,17 @@ Muchos adaptadores USB **no transmiten** los datos de autodiagnóstico del disco
 - En la lista, ese disco suele aparecer en gris.
 - Pruebe otro adaptador o puerto y, para una comprobación exacta, conecte el disco dentro del equipo.
 - La copia de archivos y la comprobación de la superficie suelen funcionar por USB.
+
+## Memorias USB y tarjetas de memoria
+
+Las memorias USB no informan de su estado de salud. No es una avería.
+
+- En lugar de un veredicto, la tarjeta dice **Sin autodiagnóstico**; también muestra nombre, etiqueta, sistema de archivos y espacio.
+- En **Detalles** no hay temperatura, horas de uso, pronóstico ni valores SMART: una memoria USB no los tiene.
+- **Comprobación completa** abre la comprobación. La **Prueba de la memoria USB** muestra si la capacidad real coincide con la declarada.
+- El sistema puede avisar de que a la memoria USB le queda poco espacio. Es normal: los archivos de prueba se eliminan al terminar.
+- La prueba de velocidad funciona con memorias USB.
+- Una tarjeta **Sin datos** significa que el disco está conectado pero no se pudo leer: se muestran el modelo y el tamaño.
 
 ## Copias de seguridad programadas
 

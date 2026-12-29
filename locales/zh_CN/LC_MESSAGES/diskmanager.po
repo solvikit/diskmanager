@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: diskmanager\n"
-"PO-Revision-Date: 2026-12-28 14:17+0000\n"
+"PO-Revision-Date: 2026-12-29 17:21+0000\n"
 "Last-Translator: DiskManager contributors\n"
 "Language-Team: community\n"
 "Language: zh_CN\n"
@@ -787,8 +787,8 @@ msgstr "{v} 微秒"
 
 #: core/check_explain.py
 #, python-brace-format
-msgid "{n} тестов измерено"
-msgstr "已测量的测试：{n}"
+msgid "Измерено тестов: {n}"
+msgstr "已测试项数:{n}"
 
 #: core/check_explain.py
 msgid "Результаты тестов не записаны"
@@ -928,8 +928,8 @@ msgid "Все проверки пройдены"
 msgstr "所有检查均通过"
 
 #: core/check_explain.py
-msgid "Диск прошёл полную проверку — серьёзных проблем не найдено."
-msgstr "磁盘通过了完整检查 — 未发现严重问题。"
+msgid "Диск прошёл комплексную проверку — серьёзных проблем не найдено."
+msgstr "磁盘通过了全面检查 — 未发现严重问题。"
 
 #: core/check_explain.py
 msgid "Большинство проверок прошло, но по некоторым шагам есть замечания — детали ниже."
@@ -944,8 +944,8 @@ msgid "Найдены проблемы"
 msgstr "发现问题"
 
 #: core/check_explain.py
-msgid "При полной проверке нашлись серьёзные проблемы — детали по шагам ниже."
-msgstr "完整检查发现严重问题 — 各步骤详情见下。"
+msgid "При комплексной проверке нашлись серьёзные проблемы — детали по шагам ниже."
+msgstr "全面检查发现严重问题 — 各步骤详情见下。"
 
 #: core/check_explain.py
 msgid "Проверка не дошла до конца"
@@ -956,12 +956,12 @@ msgid "Проверку остановили раньше конца, поэто
 msgstr "检查提前停止，部分步骤未执行。"
 
 #: core/check_explain.py
-msgid "Запустите полную проверку ещё раз, когда будет время."
-msgstr "有时间时请重新开始完整检查。"
+msgid "Запустите комплексную проверку ещё раз, когда будет время."
+msgstr "有时间时请重新开始全面检查。"
 
-#: core/check_explain.py core/check_kinds.py ui/views/diagnostics_by_type_view.py ui/views/full_check_view.py
-msgid "Полная проверка"
-msgstr "完整检查"
+#: core/check_explain.py core/check_kinds.py ui/views/diagnostics_view.py ui/views/disk_details_view.py ui/views/full_check_view.py ui/widgets/disk_card.py
+msgid "Комплексная проверка"
+msgstr "全面检查"
 
 #: core/check_explain.py
 msgid "Результаты проверки записаны без общего вердикта."
@@ -3043,8 +3043,8 @@ msgstr "假冒 U 盘：数据会丢失"
 
 #: core/full_check_steps.py
 #, python-brace-format
-msgid "объём честный, проверено {ok}"
-msgstr "容量真实，已检查：{ok}"
+msgid "объём честный; проверено только свободное место: {ok}"
+msgstr "容量属实;仅检查了可用空间:{ok}"
 
 #: core/full_check_steps.py
 msgid "объём честный"
@@ -3246,9 +3246,13 @@ msgstr "需要注意"
 msgid "Диск может отказать"
 msgstr "磁盘可能会损坏"
 
-#: core/health_gatekeeper.py ui/views/diagnostics_by_type_view.py ui/views/disk_details_view.py ui/views/repair_view.py ui/widgets/disk_card.py
+#: core/health_gatekeeper.py ui/views/diagnostics_by_type_view.py ui/views/disk_details_view.py ui/views/repair_view.py
 msgid "Нет данных"
 msgstr "无数据"
+
+#: core/health_gatekeeper.py
+msgid "Без самодиагностики"
+msgstr "无自诊断功能"
 
 #: core/health_gatekeeper.py ui/widgets/disk_card.py
 msgid "Проблема с контроллером или кабелем"
@@ -3645,6 +3649,10 @@ msgstr "SMART 数据不可用 — 评估不可靠"
 #: core/prognosis_engine.py
 msgid "Продолжайте регулярный мониторинг"
 msgstr "请继续定期观察"
+
+#: core/prognosis_engine.py ui/views/diagnostics_by_type_view.py
+msgid "Сделайте копию важных данных"
+msgstr "请备份重要数据"
 
 #: core/prognosis_engine.py
 msgid "Убедитесь, что SMART включён и helper настроен корректно"
@@ -5474,7 +5482,7 @@ msgstr "安装"
 msgid "Компоненты и обновления"
 msgstr "组件和更新"
 
-#: ui/views/components_panel.py ui/views/diagnostics_view.py ui/views/disk_details_view.py ui/widgets/disk_card.py
+#: ui/views/components_panel.py
 msgid "Проверить сейчас"
 msgstr "立即检查"
 
@@ -5763,10 +5771,6 @@ msgid "Итог по данным самого диска и истории пр
 msgstr "根据磁盘数据和检查历史得出的结论。"
 
 #: ui/views/diagnostics_by_type_view.py
-msgid "Сделайте копию важных данных"
-msgstr "请备份重要数据"
-
-#: ui/views/diagnostics_by_type_view.py
 msgid "Проверьте диск блоками ниже"
 msgstr "请用下面的模块检查磁盘"
 
@@ -5819,6 +5823,10 @@ msgstr "启动快速自检"
 #: ui/views/diagnostics_by_type_view.py
 msgid "Несколько минут"
 msgstr "需要几分钟"
+
+#: ui/views/diagnostics_by_type_view.py
+msgid "Полная проверка"
+msgstr "完整检查"
 
 #: ui/views/diagnostics_by_type_view.py
 msgid "Запустить полную самопроверку"
@@ -6425,6 +6433,10 @@ msgstr ""
 "\n"
 "注意：如果 U 盘是假的，检查可能损坏上面的文件。请先把重要文件复制到别处。"
 
+#: ui/views/diagnostics_by_type_view.py ui/views/full_check_view.py
+msgid "Система может предупредить, что на флешке кончается место. Это нормально: после проверки тестовые файлы удаляются."
+msgstr "系统可能提示 U 盘空间不足。这是正常现象：检查结束后测试文件会被删除。"
+
 #: ui/views/diagnostics_by_type_view.py
 #, python-brace-format
 msgid "Запись тестовых файлов — файл {n}"
@@ -6560,6 +6572,10 @@ msgstr "磁盘发现数据完整性错误"
 #: ui/views/diagnostics_view.py
 msgid "Диск недавно записал ошибку в свой журнал"
 msgstr "磁盘最近记录了错误"
+
+#: ui/views/diagnostics_view.py
+msgid "Для флешек это нормально: они не сообщают о своём здоровье. Исправность покажет проверка."
+msgstr "这对 U 盘来说是正常的：U 盘不会报告自身健康状况。运行检查即可了解它是否正常。"
 
 #: ui/views/diagnostics_view.py ui/views/smart_diff_view.py
 msgid "ID"
@@ -6853,6 +6869,10 @@ msgstr "立即检查磁盘"
 #: ui/views/disk_details_view.py
 msgid "Повреждённые участки"
 msgstr "坏的位置"
+
+#: ui/views/disk_details_view.py
+msgid "Место на диске"
+msgstr "磁盘空间"
 
 #: ui/views/disk_details_view.py
 msgid "Показатели SMART"
@@ -7517,6 +7537,16 @@ msgstr "部分测试以错误结束"
 
 #: ui/views/full_check_view.py
 #, python-brace-format
+msgid "не уложились во время замеры: {names} — на медленном носителе так бывает"
+msgstr "未在限定时间内完成的测试:{names} — 慢速介质常见"
+
+#: ui/views/full_check_view.py
+#, python-brace-format
+msgid "замеры завершились ошибкой: {names}"
+msgstr "出错结束的测试:{names}"
+
+#: ui/views/full_check_view.py
+#, python-brace-format
 msgid "{mbps} МБ/с — {verdict}"
 msgstr "{mbps} MB/s — {verdict}"
 
@@ -7587,8 +7617,8 @@ msgstr "重新检查"
 
 #: ui/views/full_check_view.py
 #, python-brace-format
-msgid "Полная проверка · {m} ({d})"
-msgstr "完整检查 · {m}（{d}）"
+msgid "Комплексная проверка · {m} ({d})"
+msgstr "全面检查 · {m}（{d}）"
 
 #: ui/views/full_check_view.py
 #, python-brace-format
@@ -10442,6 +10472,11 @@ msgstr "监测未运行"
 #: ui/widgets/disk_card.py
 msgid "Запустить наблюдение"
 msgstr "启动监测"
+
+#: ui/widgets/disk_card.py
+#, python-brace-format
+msgid "занято {used} из {total} GB, свободно {free}"
+msgstr "已用 {used} / {total} GB，可用 {free}"
 
 #: ui/widgets/disk_card.py
 msgid "Действие для диска"

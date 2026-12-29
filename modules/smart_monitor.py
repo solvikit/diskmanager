@@ -19,7 +19,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from PyQt6.QtCore import QThread, pyqtSignal, QTimer, QMutex, QMutexLocker
 
 from core.app_config import _CONFIG_PATH
-from core.mounts import is_empty_slot
+from core.mounts import disk_volumes, is_empty_slot
 from core.smart_parser import read_smart, should_use_helper_first
 from core.disk_device import DiskDevice
 from core.smart_thresholds import SmartThresholds
@@ -38,6 +38,7 @@ class SmartMonitor(QThread):
     # Signals for GUI communication
     devices_discovered = pyqtSignal(list)  # List of device paths
     device_updated = pyqtSignal(str, object)  # device_path, DiskDevice
+    device_unreadable = pyqtSignal(str)  # диск на месте, но опрос не удался
     error_occurred = pyqtSignal(str)  # error message
     monitoring_stopped = pyqtSignal()
 
@@ -225,6 +226,11 @@ class SmartMonitor(QThread):
                 audit.smart_read(device, result="error",
                                  data={"error": err_msg})
                 return None
+
+            if raw_smart.get("smart_support_unavailable"):
+                logger.debug("No SMART from %s, answer fields: %s", device, sorted(raw_smart))
+
+            raw_smart["_volumes"] = disk_volumes(device)
 
             # Create DiskDevice with thresholds
             disk_device = DiskDevice(raw_smart, thresholds=self._thresholds)
@@ -415,10 +421,14 @@ class SmartMonitor(QThread):
                         except Exception as exc:
                             logger.error("Poll future failed for %s",
                                          device, exc_info=exc)
-                            continue
+                            disk_device = None
                         # Диск могли отключить, пока шло чтение
-                        if disk_device and self._is_present(device):
+                        if not self._is_present(device):
+                            continue
+                        if disk_device:
                             self.device_updated.emit(device, disk_device)
+                        else:
+                            self.device_unreadable.emit(device)
 
             with QMutexLocker(self._mutex):
                 self._last_poll_end = time.monotonic()

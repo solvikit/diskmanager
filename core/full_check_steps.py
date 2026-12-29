@@ -633,7 +633,7 @@ class FlashF3Step:
             state.status = StepStatus.OK
             ok_h = res.get("ok_h") or ""
             state.summary = (
-                _("объём честный, проверено {ok}").format(ok=ok_h)
+                _("объём честный; проверено только свободное место: {ok}").format(ok=ok_h)
                 if ok_h else _("объём честный"))
         else:
             state.status = StepStatus.WARN
@@ -653,9 +653,14 @@ class FlashF3Step:
     def poll(self, ctx: StepContext, state: StepState) -> None:
         ph = self._phase
         done, total = ph.get("done"), ph.get("total")
-        base = _F3_PHASES.get(str(ph.get("phase") or ""), 0)
-        if isinstance(done, (int, float)) and total:
-            state.progress = min(99, base + int(done / total * 35))
+        phase = str(ph.get("phase") or "")
+        base = _F3_PHASES.get(phase, 0)
+        span = 60 if phase == "write" else 35        # доли из _F3_PHASES
+        pct = ph.get("percent")
+        if pct is not None:
+            state.progress = min(99, base + int(pct / 100 * span))
+        elif isinstance(done, (int, float)) and total:
+            state.progress = min(99, base + int(done / total * span))
         else:
             state.progress = base
 

@@ -5,7 +5,7 @@
 - DiskManager sistemle birlikte başlar ve sistem tepsisinde (saatin yanında) çalışır.
 - Diskleri kendisi izler: her 5 dakikada bir sorgular ve bir sorun varsa haber verir.
 - Durumu görmek veya program penceresini açmak için tepsi simgesine tıklayın.
-- Bir diski hemen kontrol etmek için kartındaki **Şimdi denetle** düğmesine basın.
+- Bir diski hemen kontrol etmek için kartındaki **Tam denetim** düğmesine basın.
 
 ## Renkler ne anlama gelir
 
@@ -37,7 +37,7 @@ Disk listesinin görünümü:
 
 ## Programın bölümleri
 
-- **Genel bakış** — her disk için bir kart: basit sözlerle sonuç, nedeni ve doğru işlemi yapan bir düğme. **Ayrıntılar** SMART değerlerini, grafikleri ve tahmini açar.
+- **Genel bakış** — her disk için bir kart: basit sözlerle sonuç, nedeni ve doğru işlemi yapan bir düğme. **Ayrıntılar** SMART değerlerini, grafikleri ve tahmini açar. Bağlı bölümler de görünür: ad, dosya sistemi, dolu ve boş alan.
 - **Denetim geçmişi** — tüm disklerin tüm kontrolleri ve işlemleri, filtrelerle. Her kontrolün raporu açılabilir, kopyalanabilir veya kaydedilebilir.
 - **Tanılama** — ayrı kontroller: öz test, yüzey, hata günlüğü, kablo ve bağlantı noktası, sahte USB bellek kontrolü.
 - **Bakım** — SSD’deki kullanılmayan alanı boşaltma (TRIM), enerji tasarrufu ve gürültü, sektör onarımı, donanım yazılımı, takılan diski yeniden başlatma. **Diski sil…** düğmesi, satıştan önce diski sıfırlarla doldurur: veriler geri getirilemez.
@@ -45,15 +45,16 @@ Disk listesinin görünümü:
 - **Hız testi** — okuma ve yazma hızı ile bu disk türü için normal değerin karşılaştırması. **Hızlı hız grafiği…** yaklaşık bir dakikada tüm diskteki hızı gösterir ve hiçbir şey yazmaz.
 - **Ayarlar** — dil, görünüm, yazı tipi boyutu, başlangıç, kontrol sıklığı, yapay zeka erişimi, bileşenler.
 
-## Diskin tam kontrolü
+## Tam denetim
 
-Disk kartındaki **Şimdi denetle** düğmesi tam kontrolü açar. Kontrol adım adım ilerler: SMART durumu, diskin hata günlüğü, sistem günlüğü, yanıt süresi, kısa öz test ve tahmin. Uzun adımlar ayrıca seçilir: tüm yüzeyi okuma, uzun öz test, hız testi, USB bellek kontrolü.
+Disk kartındaki **Tam denetim** düğmesi tam denetimi açar. Kontrol adım adım ilerler: SMART durumu, diskin hata günlüğü, sistem günlüğü, yanıt süresi, kısa öz test ve tahmin. Uzun adımlar ayrıca seçilir: tüm yüzeyi okuma, uzun öz test, hız testi, USB bellek kontrolü.
 
 - Kontrol duraklatılabilir, durdurulabilir ve program yeniden başlatıldıktan sonra bile sürdürülebilir.
 - Tek bir adım **Yalnızca bu** düğmesiyle ayrı çalıştırılabilir.
 - Kontrol sürerken bilgisayar kendiliğinden uykuya geçmez.
 - Sonunda sonucu görürsünüz: **Disk sağlam**, **Uyarılar var**, **Önemli verileri kopyalayın** veya **Denetim tamamlanmadı**.
 - **Raporu kaydet** sonucu dosyaya kaydeder, kayıt ise **Denetim geçmişi** bölümünde kalır.
+- Rapordaki hız, gecikme ve IOPS tek bir ölçümden alınır; ölçümün adı yanında yazar. **SEQ1M** art arda büyük bloklar, **RND4K** rastgele küçük bloklar demektir; ikincisi her zaman çok daha yavaştır.
 
 ## Program ne zaman uyarır
 
@@ -131,6 +132,17 @@ Birçok USB adaptörü diskin öz tanılama verilerini **iletmez** ve program bu
 - Böyle bir disk listede genellikle gridir.
 - Başka bir adaptör veya bağlantı noktası deneyin, kesin kontrol için diski bilgisayarın içine bağlayın.
 - Dosya kopyalama ve yüzey kontrolü USB üzerinden genellikle çalışır.
+
+## USB bellekler ve hafıza kartları
+
+USB bellekler kendi sağlık durumunu bildirmez. Bu bir arıza değildir.
+
+- Kartta sağlık değerlendirmesi yerine **Kendi kendine tanılama yok** yazar; ad, etiket, dosya sistemi ve alan da görünür.
+- **Ayrıntılar** bölümünde sıcaklık, çalışma saati, tahmin ve SMART değerleri yoktur: USB bellekte bunlar bulunmaz.
+- **Tam denetim** denetimi açar. **USB bellek denetimi** gerçek kapasitenin belirtilenle aynı olup olmadığını gösterir.
+- Sistem, USB bellekte yer kalmadığı konusunda uyarabilir. Bu normaldir: deneme dosyaları denetimden sonra silinir.
+- Hız testi USB belleklerde çalışır.
+- **Veri yok** kartı, diskin bağlı olduğu ama okunamadığı anlamına gelir: model ve boyut gösterilir.
 
 ## Zamanlanmış yedekleme
 
@@ -237,7 +249,7 @@ Deneysel özellik: bilgisayarınızdaki bir model tahmini basit sözlerle açık
 4. **Bağlantıyı denetle** düğmesine basın ve isterseniz bir model seçin.
 
 - **Modlar:** **Yalnızca açıklama** veya **Açıklama + öneriler** (öneriler ayrıca işaretlenir).
-- **Nerede görünür:** tahmindeki **Yapay zeka açıklaması (deneysel)** bölümünde ve tam kontrol raporunun bir satırında.
+- **Nerede görünür:** tahmindeki **Yapay zeka açıklaması (deneysel)** bölümünde ve tam denetim raporunun bir satırında.
 - Model yalnızca teknik bilgileri alır: disk türü, sıcaklık, bulunan sorunlar. Seri numarası ve dosya yolları iletilmez.
 - Ollama kapalıysa veya geç yanıt veriyorsa bölüm gösterilmez.
 - Küçük modeller yanılabilir ve bazı dilleri daha az iyi bilir.

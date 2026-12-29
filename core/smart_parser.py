@@ -97,11 +97,30 @@ def _has_useful_smart_payload(data: Dict[str, Any]) -> bool:
     smart_support = data.get("smart_support", {})
     if isinstance(smart_support, dict) and smart_support.get("available") is True:
         return True
+    # Прямое «диск отказывает» важнее ответа «SMART нет» от другого типа подключения.
+    if (data.get("smart_status") or {}).get("passed") is False:
+        return True
     # Treat a positive temperature as useful health telemetry.
     temp = data.get("temperature", {}).get("current")
     if isinstance(temp, (int, float)) and temp > 0:
         return True
     return False
+
+
+def _smart_confirmed_absent(data: Optional[Dict[str, Any]]) -> bool:
+    """smartctl опросил диск, и тот ответил, что SMART у него нет (не ошибка чтения)."""
+    data = data or {}
+    support = data.get("smart_support")
+    if isinstance(support, dict):
+        return support.get("available") is False
+    # Дешёвые флешки на вопрос о SMART отвечают бессмыслицей. smartctl тогда выходит
+    # сразу после имени и размера, до device_type (scsiprint.cpp: «some USB keys»).
+    # При ошибке чтения не было бы размера, при неготовом диске — был бы device_type.
+    messages = str((data.get("smartctl") or {}).get("messages") or "").lower()
+    if "fail" in messages or "error" in messages:
+        return False
+    return ("scsi_product" in data and "device_type" not in data
+            and bool((data.get("user_capacity") or {}).get("bytes")))
 
 
 def _inject_probe_meta(data: Dict[str, Any], *, used_type: Optional[str], attempted: list[Optional[str]]) -> Dict[str, Any]:
@@ -392,7 +411,8 @@ def read_smart(device: str, timeout: int = SMARTCTL_TIMEOUT, *, logger_in: Optio
             if _has_useful_smart_payload(payload):
                 _DEVICE_TYPE_HINTS[device] = dev_type
                 return _inject_probe_meta(payload, used_type=dev_type, attempted=attempted_types)
-            last_json = payload
+            if not _smart_confirmed_absent(last_json):
+                last_json = payload
             return None
         last_error = payload
         return None
@@ -488,8 +508,12 @@ def read_smart(device: str, timeout: int = SMARTCTL_TIMEOUT, *, logger_in: Optio
                 resolved = _consume_helper_result(via_helper, dev_type)
                 if isinstance(resolved, dict):
                     return resolved
+                if "error" not in via_helper:
+                    continue    # ответ helper'а не затирать отказом в доступе
 
-        last_json = data
+        # Ясный ответ «SMART нет» не затирать отказом следующего типа подключения
+        if not _smart_confirmed_absent(last_json):
+            last_json = data
         if _has_useful_smart_payload(data):
             _DEVICE_TYPE_HINTS[device] = dev_type
             return _inject_probe_meta(data, used_type=dev_type, attempted=attempted_types)

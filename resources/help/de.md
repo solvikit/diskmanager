@@ -5,7 +5,7 @@
 - DiskManager startet mit dem System und sitzt im Infobereich (neben der Uhr).
 - Er überwacht die Laufwerke selbst: Er fragt sie alle 5 Minuten ab und meldet, wenn etwas nicht stimmt.
 - Klicken Sie auf das Symbol im Infobereich, um den Zustand zu sehen oder das Programmfenster zu öffnen.
-- Um ein Laufwerk sofort zu prüfen, klicken Sie auf seiner Karte auf **Jetzt prüfen**.
+- Um ein Laufwerk sofort zu prüfen, klicken Sie auf seiner Karte auf **Komplettprüfung**.
 
 ## Was die Farben bedeuten
 
@@ -37,7 +37,7 @@ So sieht die Laufwerksliste aus unter **Zustand**:
 
 ## Bereiche des Programms
 
-- **Übersicht** — eine Karte für jedes Laufwerk: ein Urteil in einfachen Worten, der Grund und eine Schaltfläche mit der passenden Aktion. **Details** öffnet SMART-Werte, Diagramme und Prognose.
+- **Übersicht** — eine Karte für jedes Laufwerk: ein Urteil in einfachen Worten, der Grund und eine Schaltfläche mit der passenden Aktion. **Details** öffnet SMART-Werte, Diagramme und Prognose. Dort stehen auch die eingehängten Partitionen: Name, Dateisystem, belegter und freier Platz.
 - **Prüfverlauf** — alle Prüfungen und Aktionen für alle Laufwerke, mit Filtern. Der Bericht jeder Prüfung lässt sich öffnen, kopieren oder speichern.
 - **Diagnose** — einzelne Prüfungen: Selbsttest, Oberfläche, Fehlerprotokoll, Kabel und Anschluss, Prüfung von USB-Sticks auf Fälschung.
 - **Wartung** — Freigeben von ungenutztem SSD-Speicher (TRIM), Energiesparen und Lautstärke, Sektorreparatur, Firmware, Neustart eines hängenden Laufwerks. **Laufwerk löschen…** füllt ein Laufwerk vor dem Verkauf mit Nullen: Die Daten lassen sich nicht zurückholen.
@@ -45,15 +45,16 @@ So sieht die Laufwerksliste aus unter **Zustand**:
 - **Geschwindigkeitstest** — Lese- und Schreibgeschwindigkeit im Vergleich zum üblichen Wert für diesen Laufwerkstyp. **Schnelles Geschwindigkeitsdiagramm…** zeigt in etwa einer Minute die Geschwindigkeit über das ganze Laufwerk und schreibt nichts.
 - **Einstellungen** — Sprache, Aussehen, Schriftgröße, Start, Prüfintervall, KI-Zugriff, Komponenten.
 
-## Vollständige Laufwerksprüfung
+## Komplettprüfung
 
-Die Schaltfläche **Jetzt prüfen** auf der Laufwerkskarte öffnet die vollständige Prüfung. Sie läuft in Schritten: SMART-Zustand, Fehlerprotokoll des Laufwerks, Systemprotokoll, Antwortzeit, kurzer Selbsttest und Prognose. Lange Schritte wählen Sie einzeln aus: Lesen der ganzen Oberfläche, langer Selbsttest, Geschwindigkeitstest, Prüfung des USB-Sticks.
+Die Schaltfläche **Komplettprüfung** auf der Laufwerkskarte öffnet die Komplettprüfung. Sie läuft in Schritten: SMART-Zustand, Fehlerprotokoll des Laufwerks, Systemprotokoll, Antwortzeit, kurzer Selbsttest und Prognose. Lange Schritte wählen Sie einzeln aus: Lesen der ganzen Oberfläche, langer Selbsttest, Geschwindigkeitstest, Prüfung des USB-Sticks.
 
 - Die Prüfung lässt sich anhalten, beenden und später fortsetzen, auch nach einem Neustart des Programms.
 - Einen einzelnen Schritt starten Sie mit **Nur diesen**.
 - Während der Prüfung geht der Computer nicht von selbst in den Ruhezustand.
 - Am Ende sehen Sie das Ergebnis: **Laufwerk in Ordnung**, **Es gibt Hinweise**, **Kopieren Sie Ihre wichtigen Daten** oder **Prüfung nicht abgeschlossen**.
 - **Bericht speichern** speichert das Ergebnis in einer Datei, der Eintrag bleibt unter **Prüfverlauf**.
+- Geschwindigkeit, Latenz und IOPS im Bericht stammen aus einem Test, dessen Name daneben steht. **SEQ1M** bedeutet große Blöcke der Reihe nach, **RND4K** kleine Blöcke an zufälligen Stellen, was immer viel langsamer ist.
 
 ## Wann das Programm warnt
 
@@ -131,6 +132,17 @@ Viele USB-Adapter **leiten** die Selbstdiagnosedaten des Laufwerks **nicht weite
 - In der Liste ist so ein Laufwerk meist grau.
 - Versuchen Sie einen anderen Adapter oder Anschluss. Für eine genaue Prüfung schließen Sie das Laufwerk im Computer an.
 - Das Kopieren von Dateien und die Oberflächenprüfung funktionieren über USB in der Regel.
+
+## USB-Sticks und Speicherkarten
+
+USB-Sticks melden ihren Zustand nicht. Das ist kein Defekt.
+
+- Statt einer Bewertung steht auf der Karte **Keine Selbstdiagnose**; außerdem Name, Bezeichnung, Dateisystem und Speicherplatz.
+- Unter **Details** gibt es keine Temperatur, Betriebsstunden, Prognose oder SMART-Werte: ein USB-Stick hat keine.
+- **Komplettprüfung** öffnet die Prüfung. Die **USB-Stick-Prüfung** zeigt, ob die echte Kapazität der angegebenen entspricht.
+- Das System meldet eventuell, dass auf dem USB-Stick der Platz knapp wird. Das ist normal: Die Testdateien werden nach der Prüfung gelöscht.
+- Der Geschwindigkeitstest funktioniert auch für USB-Sticks.
+- Eine Karte **Keine Daten** bedeutet: Das Laufwerk ist angeschlossen, ließ sich aber nicht lesen; Modell und Größe werden angezeigt.
 
 ## Geplante Sicherungen
 
@@ -237,7 +249,7 @@ Eine experimentelle Funktion: Ein Modell auf Ihrem Computer erklärt die Prognos
 4. Klicken Sie auf **Verbindung prüfen** und wählen Sie bei Bedarf ein Modell.
 
 - **Modi:** **Nur Erklärungen** oder **Erklärungen + Empfehlungen** (Ratschläge sind eigens gekennzeichnet).
-- **Wo es erscheint:** im Block **KI-Erklärung (experimentell)** der Prognose und als Zeile im Bericht der vollständigen Prüfung.
+- **Wo es erscheint:** im Block **KI-Erklärung (experimentell)** der Prognose und als Zeile im Bericht der Komplettprüfung.
 - Das Modell erhält nur technische Angaben: Laufwerkstyp, Temperatur, gefundene Probleme. Seriennummer und Dateipfade werden nicht übergeben.
 - Ist Ollama aus oder antwortet zu langsam, wird der Block einfach nicht angezeigt.
 - Kleine Modelle können sich irren und beherrschen manche Sprachen schlechter.

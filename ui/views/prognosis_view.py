@@ -338,6 +338,7 @@ class PrognosisView(QWidget):
             from core.llm_explain import explain
             from core.maintenance_manager import CallWorker
             from core.ollama_client import OllamaClient, OllamaError
+            from ui.widgets.surface_scan_panel import keep_alive
             client = OllamaClient(
                 endpoint=cfg.llm_endpoint,
                 model=cfg.llm_model,
@@ -349,8 +350,8 @@ class PrognosisView(QWidget):
             logger.exception("LLM explain setup failed")
             return
         mode = cfg.llm_mode
-        w = CallWorker(
-            lambda: (explain(snap, result, client, mode), gen), parent=self)
+        w = CallWorker(lambda: (explain(snap, result, client, mode), gen))
+        keep_alive(w)
         w.done.connect(self._on_llm_done)
         self._llm_worker = w
         w.start()

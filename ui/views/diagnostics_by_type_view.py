@@ -604,17 +604,17 @@ class DiagnosticsByTypeView(QWidget):
         self._btn_iface_check = card.set_primary(
             _("Проверить подключение"), self._on_iface_check)
 
-        # Действия, меняющие настройки — только в меню «Ещё действия»
-        # (_btn_* — QAction: isEnabled/isVisible/setVisible как раньше).
-        self._btn_iface_qd1 = card.add_more_action(
-            _("Снизить нагрузку на кабель (временно)"), self._on_iface_qd1)
-        self._btn_iface_qd1.setToolTip(
+        # Действия, меняющие настройки — видимые строки с пояснением,
+        # а не прятки в меню «Ещё действия»
+        self._btn_iface_qd1 = card.add_action_row(
+            _("Снизить нагрузку на кабель (временно)"),
             _("Диск будет принимать по одной команде за раз — меньше "
-              "ошибок на плохом кабеле. Обратимо, до перезагрузки."))
-        self._btn_iface_qd_restore = card.add_more_action(
-            _("Вернуть как было"), self._on_iface_qd_restore)
-        self._btn_iface_qd_restore.setToolTip(
-            _("Вернуть прежнюю глубину очереди команд"))
+              "ошибок на плохом кабеле. Обратимо, до перезагрузки."),
+            self._on_iface_qd1)
+        self._btn_iface_qd_restore = card.add_action_row(
+            _("Вернуть как было"),
+            _("Вернуть прежнюю глубину очереди команд"),
+            self._on_iface_qd_restore)
         # AAM — устаревшая функция, переехала в «Дополнительно» (D4,
         # решение владельца 7.1): см. _build_aam_box.
 
@@ -1885,7 +1885,10 @@ class DiagnosticsByTypeView(QWidget):
               "прочитать их обратно? Это может занять десятки минут.\n\n"
               "Внимание: если флешка поддельная, проверка может испортить "
               "записанные на ней файлы. Сначала скопируйте важные файлы "
-              "в другое место."),
+              "в другое место.")
+            + "\n\n"
+            + _("Система может предупредить, что на флешке кончается место. "
+                "Это нормально: после проверки тестовые файлы удаляются."),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
         )
         if reply != QMessageBox.StandardButton.Yes:
@@ -1923,7 +1926,10 @@ class DiagnosticsByTypeView(QWidget):
             return
         phase = p.get("phase")
         done, total = int(p.get("done") or 0), int(p.get("total") or 0)
-        if total > 0:
+        pct = p.get("percent")
+        if pct is not None:
+            self._fake_progress.setValue(min(100, int(pct)))
+        elif total > 0:
             self._fake_progress.setValue(min(100, int(done * 100 / total)))
         if phase == "write":
             text = _("Запись тестовых файлов — файл {n}").format(n=done)
@@ -1938,6 +1944,8 @@ class DiagnosticsByTypeView(QWidget):
         else:
             text = ""
         if text:
+            if pct is not None:
+                text += f" · {pct:.0f} %"
             self._fake_progress_text.setText(text)
 
     def _on_device_removed(self, path: str) -> None:

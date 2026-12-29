@@ -55,7 +55,7 @@ KINDS: dict[str, CheckKind] = {k.key: k for k in (
     _k("firmware_check", N_("Проверка прошивки"), "check",
        "applications-engineering", "maintenance"),
     _k("latency", N_("Замер отклика"), "check", "utilities-system-monitor", ""),
-    _k("full_check", N_("Полная проверка"), "check", "view-list-icons", "full_check"),
+    _k("full_check", N_("Комплексная проверка"), "check", "view-list-icons", "full_check"),
     # действия — меняют диск или подключение
     _k("disk_erase", N_("Стирание диска"), "action", "edit-delete", ""),
     _k("recovery", N_("Копирование данных"), "action", "edit-copy", "recovery"),

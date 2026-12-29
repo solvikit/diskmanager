@@ -431,7 +431,7 @@ def test_tray_exit_stops_full_check(monkeypatch):
         assert main._confirm_quit() is False and not runner.stopped
         answer["v"] = "quit"
         assert main._confirm_quit() is True and runner.stopped
-        assert "Полная проверка" in seen[0]
+        assert "Комплексная проверка" in seen[0]
     finally:
         win.deleteLater()
 

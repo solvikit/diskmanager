@@ -47,6 +47,32 @@ def _pill(text: str, role: str) -> QLabel:
     return lab
 
 
+class CardAction:
+    """Хэндл видимого действия карточки — тот же API, что у QAction
+    (setEnabled/isEnabled/setVisible/isVisible/setToolTip), но скрывает
+    и показывает всю строку «кнопка + пояснение»."""
+
+    def __init__(self, row: QWidget, button: QPushButton) -> None:
+        self._row = row
+        self._btn = button
+
+    def setEnabled(self, on: bool) -> None:
+        self._btn.setEnabled(on)
+
+    def isEnabled(self) -> bool:
+        return self._btn.isEnabled()
+
+    def setVisible(self, on: bool) -> None:
+        self._row.setVisible(on)
+
+    def isVisible(self) -> bool:
+        # логическая видимость как у QAction — без учёта предков
+        return not self._row.isHidden()
+
+    def setToolTip(self, text: str) -> None:
+        self._btn.setToolTip(text)
+
+
 class CheckCard(QFrame):
     def __init__(self, title: str, why: str, *, safe: bool = True,
                  safe_label: str = "", duration: str = "",
@@ -164,6 +190,27 @@ class CheckCard(QFrame):
         act = self._more_menu.addAction(text, on_click)
         self._more.setVisible(True)
         return act
+
+    def add_action_row(self, text: str, desc: str,
+                       on_click: Callable[[], None]) -> "CardAction":
+        """Доп. действие прямо в теле карточки: кнопка + пояснение рядом.
+        Видно сразу — пользователю не нужно открывать меню и гадать,
+        что там спрятано."""
+        row_w = QWidget(self)
+        row = QHBoxLayout(row_w)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(8)
+        btn = QPushButton(text, row_w)
+        btn.setAccessibleName(text)
+        btn.clicked.connect(on_click)
+        lab = QLabel(desc, row_w)
+        lab.setWordWrap(True)
+        lab.setStyleSheet(
+            f"color: {semantic('muted')}; font-size: 11px;")
+        row.addWidget(btn)
+        row.addWidget(lab, 1)
+        self.insert_body_widget(row_w, before_details=True)
+        return CardAction(row_w, btn)
 
     def insert_body_widget(self, widget: QWidget, *,
                            before_details: bool = False) -> None:

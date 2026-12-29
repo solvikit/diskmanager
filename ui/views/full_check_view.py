@@ -128,7 +128,10 @@ def _heavy_explain(key: str, est_text: str) -> str:
     if key == "flash_f3":
         return _("Только для флешек. Заполняет свободное место файлами, "
                  "сверяет их и удаляет. Показывает, не подделка ли флешка "
-                 "(меньше заявленного объёма).")
+                 "(меньше заявленного объёма).") + " " + _(
+                     "Система может предупредить, что на флешке кончается "
+                     "место. Это нормально: после проверки тестовые файлы "
+                     "удаляются.")
     return ""
 
 
@@ -418,11 +421,26 @@ class BenchmarkStep:
                 v = r.get(k)
                 if isinstance(v, (int, float)) and not isinstance(v, bool):
                     state.metrics[k] = v
+            state.metrics["test"] = str(r.get("label") or "")
             break
         mbps = float(state.metrics.get("read_mbps") or 0.0)
         if report.get("partial_failures"):
             state.status = StepStatus.WARN
-            state.summary = _("часть тестов завершилась ошибкой")
+            rows = report.get("results") or []
+            errors = [e for r in rows
+                      for e in (r.get("error"), r.get("write_error")) if e]
+            failed = [r for r in rows
+                      if r.get("error") or r.get("write_error")]
+            names = ", ".join(str(r.get("label") or "?") for r in failed)
+            if not failed:
+                state.summary = _("часть тестов завершилась ошибкой")
+            elif all(e == "fio timeout" for e in errors):
+                state.summary = _("не уложились во время замеры: {names} — "
+                                  "на медленном носителе так бывает").format(
+                                      names=names)
+            else:
+                state.summary = _("замеры завершились ошибкой: {names}").format(
+                    names=names)
             return
         snap = ctx.snap if ctx.snap is not None else self._get_snap()
         kind = str(getattr(snap, "device_type", "") or "")
@@ -694,7 +712,7 @@ class FullCheckView(QWidget):
         self.btn_back.setStyleSheet(secondary_button_qss())
         self.btn_back.clicked.connect(self.back_requested.emit)
         top.addWidget(self.btn_back, 0)
-        self._title = QLabel(_("Полная проверка"))
+        self._title = QLabel(_("Комплексная проверка"))
         self._title.setStyleSheet("font-size: 15px; font-weight: bold;")
         top.addWidget(self._title, 1)
         root.addLayout(top)
@@ -962,7 +980,7 @@ class FullCheckView(QWidget):
         self._serial = getattr(self._snap, "serial", "") or ""
         model = getattr(self._snap, "model", "") or Path(dev).name
         self._title.setText(
-            _("Полная проверка · {m} ({d})").format(
+            _("Комплексная проверка · {m} ({d})").format(
                 m=model, d=Path(dev).name))
         runner = self._ensure_runner()
         runner.ctx.snap = self._snap

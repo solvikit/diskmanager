@@ -41,6 +41,7 @@ class GatekeeperDecision:
 
 _HEALTH_TO_VERDICT: dict[str, GatekeeperVerdict] = {
     "Good":           GatekeeperVerdict.ALLOW,
+    "NoSmart":        GatekeeperVerdict.ALLOW,   # флешка: SMART не бывает
     "Caution":        GatekeeperVerdict.CONFIRM,
     "Bad":            GatekeeperVerdict.STRESS,
     "Failed":         GatekeeperVerdict.STRESS,
@@ -57,6 +58,7 @@ def health_label(status: str) -> str:
         "Bad": _("Диск может отказать"),
         "Failed": _("Диск может отказать"),
         "Unknown": _("Нет данных"),
+        "NoSmart": _("Без самодиагностики"),
         "ControllerFault": _("Проблема с контроллером или кабелем"),
     }.get(status, status or _("Нет данных"))
 

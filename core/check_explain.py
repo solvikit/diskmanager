@@ -122,7 +122,8 @@ def _num(v) -> Optional[float]:
 def _num_text(v) -> str:
     """Число без лишних нулей: 150.0 -> «150», 1.5 -> «1.5»."""
     try:
-        return f"{float(v):g}"
+        f = float(v)
+        return str(int(f)) if f.is_integer() else f"{f:g}"
     except (TypeError, ValueError):
         return str(v)
 
@@ -418,8 +419,11 @@ def _explain_benchmark(row: dict, metrics: dict) -> Explained:
             if n is None:
                 continue
             v, norm_text = judge(dkind, transport, n, mib=True)
+            # случайная запись на флешке — тысячные доли МБ/с, это не ноль
+            iops = _num(res.get(key.replace("mbps", "iops")))
+            shown = "< 0.01" if n == 0 and iops else _num_text(n)
             lines.append(MetricLine(
-                label=text, value=_("{v} МБ/с").format(v=_num_text(n)),
+                label=text, value=_("{v} МБ/с").format(v=shown),
                 norm=norm_text if v != "unknown" else "—",
                 state="warn" if v in ("slow", "suspicious") else "info",
                 key=f"{label}.{key}", worse_if="down"))
@@ -438,7 +442,7 @@ def _explain_benchmark(row: dict, metrics: dict) -> Explained:
         state = _worst(*(ln.state for ln in lines)) if lines else "info"
         sections.append(Section(title=str(label), state=state, lines=lines))
 
-    headline = (_("{n} тестов измерено").format(n=tests) if tests
+    headline = (_("Измерено тестов: {n}").format(n=tests) if tests
                 else _("Результаты тестов не записаны"))
     return _mk(row, "info", headline,
                _("Скорость диска измерена в разных режимах. Это не проверка "
@@ -562,9 +566,11 @@ def _explain_full_check(row: dict, metrics: dict) -> Explained:
                     and status in ("OK", "WARN", "FAIL")
                     and (_num(v) or k not in _ZERO_IS_EMPTY)):
                 label, fmt = _STEP_NUMBERS[k]
+                test = st.get("test")   # из какого замера скорости число
+                label = f"{_(label)} · {test}" if test else _(label)
                 # ключ в том же виде, что даёт _flat/diff_latest: "steps.x.y"
                 results.append(MetricLine(
-                    label=_(label), value=_(fmt).format(v=_num_text(v)),
+                    label=label, value=_(fmt).format(v=_num_text(v)),
                     state="info", key=f"steps.{sk}.{k}",
                     worse_if=_worse_if(k)))
     if skipped:
@@ -612,7 +618,7 @@ def _explain_full_check(row: dict, metrics: dict) -> Explained:
 
     texts = {
         "ok": (_("Все проверки пройдены"),
-               _("Диск прошёл полную проверку — серьёзных проблем не найдено."),
+               _("Диск прошёл комплексную проверку — серьёзных проблем не найдено."),
                _("Ничего делать не нужно. Проверяйте диск время от времени.")),
         "attention": (_("Есть замечания"),
                       _("Большинство проверок прошло, но по некоторым шагам "
@@ -620,15 +626,15 @@ def _explain_full_check(row: dict, metrics: dict) -> Explained:
                       _("Прочитайте замечания и повторите проверку позже; "
                         "если они повторяются — скопируйте важные данные.")),
         "problem": (_("Найдены проблемы"),
-                    _("При полной проверке нашлись серьёзные проблемы — "
+                    _("При комплексной проверке нашлись серьёзные проблемы — "
                       "детали по шагам ниже."),
                     _("Скопируйте важные файлы на другой диск как можно "
                       "скорее.")),
         "incomplete": (_("Проверка не дошла до конца"),
                        _("Проверку остановили раньше конца, поэтому часть "
                          "шагов не выполнена."),
-                       _("Запустите полную проверку ещё раз, когда будет время.")),
-        "info": (_("Полная проверка"),
+                       _("Запустите комплексную проверку ещё раз, когда будет время.")),
+        "info": (_("Комплексная проверка"),
                  _("Результаты проверки записаны без общего вердикта."),
                  ""),
     }

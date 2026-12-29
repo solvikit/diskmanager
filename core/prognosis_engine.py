@@ -396,7 +396,7 @@ def compute_prognosis(
             ))
 
     # --- No SMART data penalty ---
-    if not snap.smart_attributes and snap.health_status == "Unknown":
+    if not snap.smart_attributes and snap.health_status in ("Unknown", "NoSmart"):
         factors.append(_("SMART данные недоступны — оценка ненадёжна"))
         confidence = max(confidence, 10)
 
@@ -410,7 +410,7 @@ def compute_prognosis(
         risk = "High"
     elif risk_score >= 15:
         risk = "Moderate"
-    elif snap.health_status == "Unknown":
+    elif snap.health_status in ("Unknown", "NoSmart"):
         risk = "Unknown"
     else:
         risk = "Low"
@@ -431,6 +431,8 @@ def compute_prognosis(
     if not recommendations:
         if risk == "Low":
             recommendations.append(_("Продолжайте регулярный мониторинг"))
+        elif snap.health_status == "NoSmart":
+            recommendations.append(_("Сделайте копию важных данных"))
         elif risk == "Unknown":
             recommendations.append(_("Убедитесь, что SMART включён и helper настроен корректно"))
 
@@ -502,7 +504,7 @@ def extract_features(snap: "DeviceSnapshot") -> FeatureStore:
         "command_timeout":        _raw(188),
         "end_to_end_errors":      _raw(184),
         "reported_uncorrectable": _raw(187),
-        "smart_passed":           snap.health_status not in ("Failed", "Unknown"),
+        "smart_passed":           snap.health_status not in ("Failed", "Unknown", "NoSmart"),
         "controller_fault_score": controller_fault_score,
     }
 

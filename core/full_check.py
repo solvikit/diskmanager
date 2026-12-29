@@ -485,6 +485,10 @@ LIGHT_STEPS = frozenset({"smart", "error_log", "kernel_log", "latency", "prognos
 #: Тяжёлые шаги — читают/пишут весь диск или долго его гоняют.
 HEAVY_STEPS = frozenset({"surface", "selftest_long", "benchmark", "flash_f3"})
 
+#: Флешке без SMART эти шаги не показываются.
+_NO_SMART_HIDDEN = frozenset({"smart", "error_log", "selftest_short", "surface",
+                              "selftest_long", "prognosis"})
+
 #: Шаги встроенного самотеста диска.
 SELFTEST_STEPS = frozenset({"selftest_short", "selftest_long"})
 
@@ -638,11 +642,12 @@ def availability(snap: Any, step_key: str,
         return Availability(
             False, _("Нет данных о диске. Подождите обновления."))
 
-    # 2. Лёгкие шаги — всегда.
+    # 2. Лёгкие шаги — всегда (кроме недоступных флешке без SMART).
+    health = getattr(snap, "health_status", "") or ""
+    if health == "NoSmart" and step_key in _NO_SMART_HIDDEN:
+        return Availability(False, hidden=True)
     if step_key in LIGHT_STEPS:
         return Availability(True)
-
-    health = getattr(snap, "health_status", "") or ""
 
     # 3. Диск на грани отказа — тяжёлые и короткий самотест запрещены.
     if health in ("Bad", "Failed") \
@@ -809,7 +814,7 @@ def record_result(runner: FullCheckRunner, record=None) -> bool:
             key: {"status": st.status.value, "summary": st.summary,
                   **{k: v for k, v in st.metrics.items()
                      if isinstance(v, (int, float))
-                     or k == "llm_explanation"}}
+                     or k in ("llm_explanation", "test")}}
             for key, st in runner.states.items()
         },
         "duration_s": int(runner.active_seconds()),

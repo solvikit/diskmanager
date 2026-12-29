@@ -20,12 +20,44 @@ from typing import Dict, List, Optional
 
 from PyQt6.QtCore import QObject, pyqtSignal
 
+from core.smart_parser import _smart_confirmed_absent
+
 logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
 # Data structures
 # ---------------------------------------------------------------------------
+
+_SYS_BLOCK = Path("/sys/block")
+
+
+def _kernel_identity(name: str, *, with_serial: bool) -> tuple[str, str, int]:
+    """(модель, серийный номер, байты) диска из sysfs; чего нет — пусто."""
+    def read(path: Path) -> str:
+        try:
+            return path.read_text(errors="replace").strip()
+        except OSError:
+            return ""
+
+    base = _SYS_BLOCK / name
+    vendor, model = read(base / "device" / "vendor"), read(base / "device" / "model")
+    if vendor and vendor != "ATA" and not model.startswith(vendor):
+        model = f"{vendor} {model}".strip()
+    size = read(base / "size")
+    serial = ""
+    if with_serial:
+        for parent in (base / "device").resolve().parents:
+            if (parent / "idVendor").exists():
+                # Картридер: номер принадлежит ему, а не вставленной карте.
+                # shortcut: однослотовый узнаём по названию; безымянный пройдёт как флешка
+                names = f"{model} {read(parent / 'product')}".lower()
+                if (not any(w in names for w in ("reader", "card", "sd/mmc", "mmc"))
+                        and len(list(parent.glob("*:*/host*/target*/*/block/*"))) == 1):
+                    serial = read(parent / "serial")
+                break
+    return model, serial, int(size) * 512 if size.isdigit() else 0
+
 
 @dataclass
 class SmartAttributeSnapshot:
@@ -47,9 +79,9 @@ class DeviceSnapshot:
     serial: str = ""
     firmware: str = ""
     capacity_bytes: int = 0
-    device_type: str = ""                       # HDD | SSD | NVMe | Unknown
+    device_type: str = ""                       # HDD | SSD | NVMe | Flash | Optical | Unknown
     transport: str = ""                         # SATA | NVMe | USB | Unknown
-    health_status: str = "Unknown"              # Good | Caution | Bad | Unknown | Failed
+    health_status: str = "Unknown"              # Good | Caution | Bad | Unknown | Failed | NoSmart (флешка без SMART)
     health_reason: str = ""                     # SmartThresholds metric key driving the status
     from_cache: bool = False                  # restored from on-disk cache, not a live poll
     temperature_c: Optional[float] = None
@@ -62,6 +94,7 @@ class DeviceSnapshot:
     hardware_fault: Optional[dict] = None       # HardwareFaultReport dict
     error_log: Optional[dict] = None            # журнал ошибок диска (extract_ata_error_log)
     counter_growth: Optional[dict] = None       # счётчик растёт? {"realloc_growing": bool|None}
+    volumes: List[dict] = field(default_factory=list)  # core.mounts.disk_volumes
     selftest_log: Optional[list] = None         # журнал самотестов диска (extract_ata_selftest_log)
 
     def get_hardware_fault(self) -> Optional[dict]:
@@ -182,6 +215,15 @@ class DeviceStateStore(QObject):
     # ------------------------------------------------------------------
 
     @staticmethod
+    def unreadable_snapshot(path: str, *, ts: float = 0.0) -> DeviceSnapshot:
+        """Диск есть, но опрос завершился ошибкой: модель и размер из ядра."""
+        snap = DeviceStateStore.snapshot_from_smart_dict(path, {}, ts=ts)
+        snap.error_message = "smart_read_failed"
+        if snap.transport == "Unknown":
+            snap.transport = ""     # не показывать «Unknown» на карточке
+        return snap
+
+    @staticmethod
     def snapshot_from_smart_dict(
         path: str,
         smart: dict,
@@ -208,11 +250,11 @@ class DeviceStateStore(QObject):
         # Check sysfs for removable and device type (optical = 5)
         dev_name = Path(path).name
         try:
-            removable_path = Path(f"/sys/block/{dev_name}/removable")
+            removable_path = _SYS_BLOCK / dev_name / "removable"
             if removable_path.exists():
                 is_removable = removable_path.read_text().strip() == "1"
             
-            type_path = Path(f"/sys/block/{dev_name}/device/type")
+            type_path = _SYS_BLOCK / dev_name / "device" / "type"
             if type_path.exists():
                 # SCSI device type 5 is CD-ROM
                 is_optical = type_path.read_text().strip() == "5"
@@ -233,6 +275,10 @@ class DeviceStateStore(QObject):
             else:
                 transport = smart.get("device", {}).get("protocol", "Unknown")
             
+            # Флешки не сообщают обороты, а ядро по умолчанию считает их
+            # «вращающимися» — без этой ветки флешка выглядела как HDD.
+            # shortcut: USB-док для HDD с признаком «съёмный» и без SMART тоже
+            # станет Flash; уточнять по базе USB ID, если такой встретится.
             # Rotation rate -> HDD vs SSD (only for non-NVMe/non-Optical).
             # A missing field (partial SCSI/USB answers) is NOT a 0 — explicit
             # 0 means solid-state, absent data must stay Unknown so an HDD is
@@ -242,12 +288,15 @@ class DeviceStateStore(QObject):
             # сравнение с 0 бросает TypeError.
             if isinstance(rotation, (int, float)) and rotation > 0:
                 device_type = "HDD"
+            elif is_removable and transport == "USB" and (
+                    rotation != 0 or _smart_confirmed_absent(smart)):
+                device_type = "Flash"
             elif rotation == 0:
                 device_type = "SSD"
             else:
                 # smartctl не дал rotation_rate — спрашиваем ядро (1 = HDD, 0 = SSD)
                 try:
-                    rot = Path(f"/sys/block/{dev_name}/queue/rotational").read_text().strip()
+                    rot = (_SYS_BLOCK / dev_name / "queue" / "rotational").read_text().strip()
                     device_type = {"1": "HDD", "0": "SSD"}.get(rot, "Unknown")
                 except Exception:
                     device_type = "Unknown"
@@ -255,6 +304,13 @@ class DeviceStateStore(QObject):
         # Keep physical media type stable (HDD/SSD/NVMe/Optical/Unknown).
         # Removability is already reflected in transport (e.g. USB) and should
         # not override media type classification for UI/icon consistency.
+
+        # smartctl не назвал диск (обычно для флешек) — берём имя у ядра
+        kernel_model, kernel_serial, kernel_bytes = _kernel_identity(
+            dev_name, with_serial=device_type == "Flash")
+        model = model or kernel_model
+        serial = serial or kernel_serial
+        capacity = capacity or kernel_bytes
 
         # Health
         # Keep window status fully aligned with tray logic by reusing
@@ -286,6 +342,12 @@ class DeviceStateStore(QObject):
                 _c, health_reason = _dev.get_worst_metric()
             except Exception:
                 health_reason = ""
+
+        # Только прямой ответ «SMART нет»: отказ в доступе и ошибка чтения — это «нет данных»
+        no_smart = (device_type == "Flash" and health_status == "Unknown"
+                    and _smart_confirmed_absent(smart))
+        if no_smart:
+            health_status, health_reason = "NoSmart", "flash_no_smart"
 
         # Temperature — reuse the canonical normalizer (handles NVMe log,
         # Kelvin readings and nested {"current": ...} values).
@@ -388,6 +450,8 @@ class DeviceStateStore(QObject):
             temperature_c=temp_c,
             power_on_hours=poh,
             smart_attributes=attrs,
+            smart_enabled=not no_smart,
+            volumes=smart.get("_volumes") or [],
             last_updated_ts=ts,
             hardware_fault=smart.get("hardware_fault"),
             in_hardware_fallback=bool(smart.get("hardware_fault")),

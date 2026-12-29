@@ -29,6 +29,47 @@ def is_empty_slot(device: str) -> bool:
         return False
 
 
+def disk_volumes(device: str) -> list[dict]:
+    """Тома диска, большие первыми: {name, fstype, size, used, free}.
+
+    Подключённые тома, без /boot и swap; если таких нет — неподключённые
+    (их размер и место неизвестны, None).
+    """
+    try:
+        proc = subprocess.run(
+            ["lsblk", "-J", "-b", "-o",
+             "NAME,FSTYPE,LABEL,MOUNTPOINTS,FSSIZE,FSUSED,FSAVAIL", device],
+            capture_output=True, text=True, timeout=_LSBLK_TIMEOUT_S, check=True)
+        mounted: dict[str, dict] = {}
+        other: dict[str, dict] = {}
+
+        def num(value) -> Optional[int]:
+            return None if value in (None, "") else int(value)
+
+        def walk(node: dict) -> None:
+            children = node.get("children") or []
+            for child in children:
+                walk(child)
+            fstype = node.get("fstype")
+            points = [p for p in node.get("mountpoints") or [] if p]
+            mp = min((p for p in points if not p.startswith("/boot")), key=len, default="")
+            if children or not fstype or fstype == "swap" or (points and not mp):
+                return
+            name = node.get("label") or ""
+            if mp:      # как в списке дисков слева: имя папки, для системы — путь
+                name = Path(mp).name if mp.startswith(("/media/", "/run/media/", "/mnt/")) else mp
+            (mounted if mp else other)[node["name"]] = {
+                "name": name, "fstype": fstype, "size": num(node.get("fssize")),
+                "used": num(node.get("fsused")), "free": num(node.get("fsavail"))}
+
+        for node in json.loads(proc.stdout)["blockdevices"]:
+            walk(node)
+        return sorted((mounted or other).values(), key=lambda v: -(v["size"] or 0))
+    except Exception as exc:
+        logger.debug("disk_volumes(%s) failed: %s", device, exc)
+        return []
+
+
 def lsblk_mounts(device: str) -> Optional[list[dict[str, str]]]:
     """{device, mountpoint} rows for a disk and its partitions via lsblk."""
     try:

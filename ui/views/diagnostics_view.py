@@ -78,6 +78,8 @@ def _reason_text() -> dict:
         "nvme_spare": _("Резервная ёмкость накопителя почти исчерпана"),
         "nvme_media_errors": _("Накопитель зафиксировал ошибки целостности данных"),
         "ata_error_recent": _("Диск недавно записал ошибку в свой журнал"),
+        "flash_no_smart": _("Для флешек это нормально: они не сообщают о своём здоровье. "
+                            "Исправность покажет проверка."),
         "stable_damage": _("На диске много старых повреждений, новых сейчас не появляется"),
         "unverified_damage": _("Есть повреждённые сектора — программа ещё не наблюдала диск, перепроверьте позже"),
     }
@@ -197,7 +199,7 @@ class DiagnosticsView(QWidget):
         self._verdict_reason.setWordWrap(True)
         self._verdict_reason.setStyleSheet(themed("font-size: 11px; color: #7f8c8d;"))
         verdict_row.addWidget(self._verdict_reason, stretch=1)
-        self._btn_verdict_check = QPushButton(_("Проверить сейчас"))
+        self._btn_verdict_check = QPushButton(_("Комплексная проверка"))
         self._btn_verdict_check.setStyleSheet(secondary_button_qss(font_size=11))
         self._btn_verdict_check.clicked.connect(
             lambda: self.action_requested.emit(
@@ -531,7 +533,7 @@ class DiagnosticsView(QWidget):
             self._btn_verdict.setText(_("Что делать"))
         else:
             self._verdict_action = "check"
-            self._btn_verdict.setText(_("Проверить сейчас"))
+            self._btn_verdict.setText(_("Комплексная проверка"))
         backup = self._verdict_action == "backup"
         self._btn_verdict_check.setVisible(backup)
         # Как на карточке «Сводки»: «Проверить сейчас» — главная кнопка
@@ -609,7 +611,7 @@ class DiagnosticsView(QWidget):
             f"background: {bg}; color: {fg};"
         ))
         self._verdict_action = "check"
-        self._btn_verdict.setText(_("Проверить сейчас"))
+        self._btn_verdict.setText(_("Комплексная проверка"))
         self._btn_verdict_check.hide()
         self._verdict_reason.setText(_("Проверка ещё не выполнялась"))
         for lbl in self._overview_labels.values():

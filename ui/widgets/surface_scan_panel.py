@@ -80,6 +80,13 @@ def _hook_about_to_quit() -> None:
     _ABOUT_TO_QUIT_HOOKED = True
 
 
+def keep_alive(w) -> None:
+    """Поток без родителя живёт в реестре: окно можно удалить раньше ответа."""
+    _LIVE_PANEL_WORKERS.add(w)
+    _hook_about_to_quit()
+    w.finished.connect(lambda: _LIVE_PANEL_WORKERS.discard(w))
+
+
 def _drain_live_panel_workers() -> None:
     """Bounded wait + escalation for live panel workers on app quit."""
     workers = list(_LIVE_PANEL_WORKERS)

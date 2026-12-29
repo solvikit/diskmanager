@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: diskmanager\n"
-"PO-Revision-Date: 2026-12-28 14:17+0000\n"
+"PO-Revision-Date: 2026-12-29 17:21+0000\n"
 "Last-Translator: DiskManager contributors\n"
 "Language-Team: community\n"
 "Language: ar\n"
@@ -787,8 +787,8 @@ msgstr "⁨{v}⁩ µs"
 
 #: core/check_explain.py
 #, python-brace-format
-msgid "{n} тестов измерено"
-msgstr "الاختبارات المقاسة: ⁨{n}⁩"
+msgid "Измерено тестов: {n}"
+msgstr "عدد الاختبارات المقاسة: ⁨{n}⁩"
 
 #: core/check_explain.py
 msgid "Результаты тестов не записаны"
@@ -928,7 +928,7 @@ msgid "Все проверки пройдены"
 msgstr "نجحت كل الفحوص"
 
 #: core/check_explain.py
-msgid "Диск прошёл полную проверку — серьёзных проблем не найдено."
+msgid "Диск прошёл комплексную проверку — серьёзных проблем не найдено."
 msgstr "اجتاز القرص الفحص الشامل — لا توجد مشكلات خطيرة."
 
 #: core/check_explain.py
@@ -944,7 +944,7 @@ msgid "Найдены проблемы"
 msgstr "وُجدت مشكلات"
 
 #: core/check_explain.py
-msgid "При полной проверке нашлись серьёзные проблемы — детали по шагам ниже."
+msgid "При комплексной проверке нашлись серьёзные проблемы — детали по шагам ниже."
 msgstr "وجد الفحص الشامل مشكلات خطيرة — تفاصيل الخطوات أدناه."
 
 #: core/check_explain.py
@@ -956,11 +956,11 @@ msgid "Проверку остановили раньше конца, поэто
 msgstr "توقف الفحص مبكرًا ولم تُنفذ بعض الخطوات."
 
 #: core/check_explain.py
-msgid "Запустите полную проверку ещё раз, когда будет время."
+msgid "Запустите комплексную проверку ещё раз, когда будет время."
 msgstr "ابدأ الفحص الشامل من جديد عندما يتوفر لديك الوقت."
 
-#: core/check_explain.py core/check_kinds.py ui/views/diagnostics_by_type_view.py ui/views/full_check_view.py
-msgid "Полная проверка"
+#: core/check_explain.py core/check_kinds.py ui/views/diagnostics_view.py ui/views/disk_details_view.py ui/views/full_check_view.py ui/widgets/disk_card.py
+msgid "Комплексная проверка"
 msgstr "فحص شامل"
 
 #: core/check_explain.py
@@ -3043,8 +3043,8 @@ msgstr "ذاكرة USB مزيفة: البيانات تضيع"
 
 #: core/full_check_steps.py
 #, python-brace-format
-msgid "объём честный, проверено {ok}"
-msgstr "سعة حقيقية، تم التحقق من: ⁨{ok}⁩"
+msgid "объём честный; проверено только свободное место: {ok}"
+msgstr "السعة حقيقية؛ تم فحص المساحة الفارغة فقط: ⁨{ok}⁩"
 
 #: core/full_check_steps.py
 msgid "объём честный"
@@ -3246,9 +3246,13 @@ msgstr "يحتاج إلى انتباه"
 msgid "Диск может отказать"
 msgstr "قد يتعطل القرص"
 
-#: core/health_gatekeeper.py ui/views/diagnostics_by_type_view.py ui/views/disk_details_view.py ui/views/repair_view.py ui/widgets/disk_card.py
+#: core/health_gatekeeper.py ui/views/diagnostics_by_type_view.py ui/views/disk_details_view.py ui/views/repair_view.py
 msgid "Нет данных"
 msgstr "لا توجد بيانات"
+
+#: core/health_gatekeeper.py
+msgid "Без самодиагностики"
+msgstr "بلا تشخيص ذاتي"
 
 #: core/health_gatekeeper.py ui/widgets/disk_card.py
 msgid "Проблема с контроллером или кабелем"
@@ -3645,6 +3649,10 @@ msgstr "لا توجد بيانات SMART — التقييم غير موثوق"
 #: core/prognosis_engine.py
 msgid "Продолжайте регулярный мониторинг"
 msgstr "تابع المراقبة المنتظمة"
+
+#: core/prognosis_engine.py ui/views/diagnostics_by_type_view.py
+msgid "Сделайте копию важных данных"
+msgstr "انسخ بياناتك المهمة"
 
 #: core/prognosis_engine.py
 msgid "Убедитесь, что SMART включён и helper настроен корректно"
@@ -5474,7 +5482,7 @@ msgstr "تثبيت"
 msgid "Компоненты и обновления"
 msgstr "المكونات والتحديثات"
 
-#: ui/views/components_panel.py ui/views/diagnostics_view.py ui/views/disk_details_view.py ui/widgets/disk_card.py
+#: ui/views/components_panel.py
 msgid "Проверить сейчас"
 msgstr "تحقق الآن"
 
@@ -5763,10 +5771,6 @@ msgid "Итог по данным самого диска и истории пр
 msgstr "حكم مبني على بيانات القرص وسجل الفحوص."
 
 #: ui/views/diagnostics_by_type_view.py
-msgid "Сделайте копию важных данных"
-msgstr "انسخ بياناتك المهمة"
-
-#: ui/views/diagnostics_by_type_view.py
 msgid "Проверьте диск блоками ниже"
 msgstr "افحص القرص بالخيارات أدناه"
 
@@ -5819,6 +5823,10 @@ msgstr "بدء الاختبار الذاتي السريع"
 #: ui/views/diagnostics_by_type_view.py
 msgid "Несколько минут"
 msgstr "يستغرق بضع دقائق"
+
+#: ui/views/diagnostics_by_type_view.py
+msgid "Полная проверка"
+msgstr "فحص شامل"
 
 #: ui/views/diagnostics_by_type_view.py
 msgid "Запустить полную самопроверку"
@@ -6425,6 +6433,10 @@ msgstr ""
 "\n"
 "تنبيه: إذا كانت الذاكرة مزيفة فقد يتلف الفحص الملفات الموجودة عليها. انسخ ملفاتك المهمة إلى مكان آخر أولًا."
 
+#: ui/views/diagnostics_by_type_view.py ui/views/full_check_view.py
+msgid "Система может предупредить, что на флешке кончается место. Это нормально: после проверки тестовые файлы удаляются."
+msgstr "قد ينبهك النظام إلى أن المساحة على ذاكرة USB توشك على النفاد. هذا طبيعي: تُحذف ملفات الاختبار بعد الفحص."
+
 #: ui/views/diagnostics_by_type_view.py
 #, python-brace-format
 msgid "Запись тестовых файлов — файл {n}"
@@ -6560,6 +6572,10 @@ msgstr "وجد القرص أخطاء في سلامة البيانات"
 #: ui/views/diagnostics_view.py
 msgid "Диск недавно записал ошибку в свой журнал"
 msgstr "سجّل القرص أخطاء حديثة"
+
+#: ui/views/diagnostics_view.py
+msgid "Для флешек это нормально: они не сообщают о своём здоровье. Исправность покажет проверка."
+msgstr "هذا طبيعي لذواكر USB: فهي لا تُبلغ عن حالتها. سيُظهر الفحص ما إذا كانت تعمل جيدًا."
 
 #: ui/views/diagnostics_view.py ui/views/smart_diff_view.py
 msgid "ID"
@@ -6853,6 +6869,10 @@ msgstr "افحص القرص الآن"
 #: ui/views/disk_details_view.py
 msgid "Повреждённые участки"
 msgstr "المواضع السيئة"
+
+#: ui/views/disk_details_view.py
+msgid "Место на диске"
+msgstr "مساحة القرص"
 
 #: ui/views/disk_details_view.py
 msgid "Показатели SMART"
@@ -7517,6 +7537,16 @@ msgstr "انتهت بعض الاختبارات بخطأ"
 
 #: ui/views/full_check_view.py
 #, python-brace-format
+msgid "не уложились во время замеры: {names} — на медленном носителе так бывает"
+msgstr "اختبارات لم تنته في الوقت المحدد: ⁨{names}⁩ — يحدث هذا مع الوسائط البطيئة"
+
+#: ui/views/full_check_view.py
+#, python-brace-format
+msgid "замеры завершились ошибкой: {names}"
+msgstr "اختبارات انتهت بخطأ: ⁨{names}⁩"
+
+#: ui/views/full_check_view.py
+#, python-brace-format
 msgid "{mbps} МБ/с — {verdict}"
 msgstr "⁨{mbps} MB/s⁩ — ⁨{verdict}⁩"
 
@@ -7587,7 +7617,7 @@ msgstr "فحص مجددًا"
 
 #: ui/views/full_check_view.py
 #, python-brace-format
-msgid "Полная проверка · {m} ({d})"
+msgid "Комплексная проверка · {m} ({d})"
 msgstr "فحص شامل · ⁨{m}⁩ (⁨{d}⁩)"
 
 #: ui/views/full_check_view.py
@@ -10442,6 +10472,11 @@ msgstr "المراقبة لا تعمل"
 #: ui/widgets/disk_card.py
 msgid "Запустить наблюдение"
 msgstr "بدء المراقبة"
+
+#: ui/widgets/disk_card.py
+#, python-brace-format
+msgid "занято {used} из {total} GB, свободно {free}"
+msgstr "المستخدم {used} من {total} GB، المتاح {free}"
 
 #: ui/widgets/disk_card.py
 msgid "Действие для диска"

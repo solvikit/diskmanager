@@ -280,7 +280,9 @@ def test_prognosis_view_stale_llm_response_after_device_switch():
         snap = DeviceSnapshot(path="/dev/sda", model="D", serial="S",
                               device_type="HDD", health_status="Critical")
         view._current_path = "/dev/sda"
-        view._run_prognosis(snap)          # стартует LLM-запрос, gen=N
+        with patch.object(OllamaClient, "generate", return_value="x"):
+            view._run_prognosis(snap)      # стартует LLM-запрос, gen=N
+            view._llm_worker.wait(5_000)
         gen_at_start = view._llm_gen
         view.set_device("/dev/sdb")        # нет снимка → _show_unknown
         # имитируем запоздалый ответ прежнего запроса (несёт gen=N)
@@ -289,3 +291,44 @@ def test_prognosis_view_stale_llm_response_after_device_switch():
     finally:
         view.close()
         view.deleteLater()
+
+
+@pytest.mark.skipif(not HAS_QT, reason="PyQt6 not available")
+@pytest.mark.parametrize("name", ["prognosis", "details"])
+def test_view_deleted_before_llm_reply_keeps_thread_alive(name):
+    """Окно удалено, а ИИ ещё не ответил: поток не должен быть дочерним —
+    иначе Qt аварийно завершает программу."""
+    import threading
+    from types import SimpleNamespace as NS
+    from PyQt6.QtCore import QCoreApplication, QEvent
+    from core.device_state_store import DeviceStateStore, DeviceSnapshot
+    from ui.views.disk_details_view import DiskDetailsView
+    from ui.views.prognosis_view import PrognosisView
+    from ui.widgets import surface_scan_panel
+
+    cfg = NS(llm_enabled=True, llm_endpoint="http://127.0.0.1:11434",
+             llm_model="m:1", llm_timeout_s=5, llm_mode="explain_only",
+             prognosis_enabled=True, conservativeness="medium",
+             auto_recommend_safe_copy=True)
+    cls = PrognosisView if name == "prognosis" else DiskDetailsView
+    view = cls(DeviceStateStore(), app_cfg=cfg)
+    snap = DeviceSnapshot(path="/dev/sda", model="D", serial="S",
+                          device_type="HDD", health_status="Critical")
+    release = threading.Event()
+    with patch.object(OllamaClient, "generate",
+                      lambda *a, **k: release.wait(5) and ""):
+        view._current_path = "/dev/sda"
+        if name == "prognosis":
+            view._run_prognosis(snap)
+        else:
+            view._llm_explain_async(snap)
+        w = view._llm_worker
+        assert w.parent() is None      # понятный отказ вместо аварии ниже
+        view.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        assert w.isRunning()
+        assert w in surface_scan_panel._LIVE_PANEL_WORKERS
+        release.set()
+        assert w.wait(5_000)
+    _app.processEvents()
+    assert w not in surface_scan_panel._LIVE_PANEL_WORKERS
