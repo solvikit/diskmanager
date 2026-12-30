@@ -639,16 +639,15 @@ class TestRecoveryHelperClients:
         assert "--phase" in argv and "SCRAPING" in argv
         assert result["ok"] is True
 
-    def test_recovery_start_supports_opensuperclone_tool(self, tmp_path):
-        from core.privileged_helper import recovery_start_via_helper
-        payload = {"ok": True, "pid": 333, "phase": "FAST_COPY"}
-        with patch("shutil.which", return_value="/usr/bin/pkexec"), \
-             patch("subprocess.run", return_value=self._fake_run(payload)) as mock_run:
-            result = recovery_start_via_helper(
-                "/dev/sda", "/dev/sdb",
-                "/tmp/test.map", "/tmp/test.log", "FAST_COPY",
-                tool="opensuperclone",
-            )
-        argv = mock_run.call_args[0][0]
-        assert "--tool" in argv and "opensuperclone" in argv
-        assert result["ok"] is True
+    def test_helper_refuses_opensuperclone(self):
+        """У OpenSuperClone нет ключей ddrescue: помощник не должен его запускать."""
+        import subprocess
+        import sys
+        from pathlib import Path
+        helper = Path(__file__).resolve().parent.parent / "scripts" / "diskmanager-helper.py"
+        for command in ("recovery-start", "recovery-resume", "recovery-run"):
+            r = subprocess.run(
+                [sys.executable, str(helper), command, "--tool", "opensuperclone"],
+                capture_output=True, text=True, timeout=30)
+            assert r.returncode == 2
+            assert "invalid choice: 'opensuperclone'" in r.stderr

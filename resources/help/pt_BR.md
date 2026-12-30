@@ -143,6 +143,8 @@ Pen drives não informam o próprio estado de saúde. Isso não é defeito.
 - O sistema pode avisar que o pen drive está ficando sem espaço. Isso é normal: os arquivos de teste são apagados após a verificação.
 - O teste de velocidade funciona em pen drives.
 - Um cartão **Sem dados** significa que o disco está conectado, mas não pôde ser lido: aparecem o modelo e o tamanho.
+- **Apagar disco…** em Manutenção preenche um pen drive ou cartão com zeros. O cartão não tem número de série — em vez disso, o assistente pede para digitar o nome do disco (por exemplo, sdg) da lista à esquerda.
+- Se você removeu ou trocou o cartão, reabra o assistente: antes de escrever, o programa confere se a mesma mídia ainda está no lugar e recusa se ela mudou.
 
 ## Backup agendado
 

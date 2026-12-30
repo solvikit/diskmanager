@@ -143,6 +143,8 @@ Las memorias USB no informan de su estado de salud. No es una avería.
 - El sistema puede avisar de que a la memoria USB le queda poco espacio. Es normal: los archivos de prueba se eliminan al terminar.
 - La prueba de velocidad funciona con memorias USB.
 - Una tarjeta **Sin datos** significa que el disco está conectado pero no se pudo leer: se muestran el modelo y el tamaño.
+- **Borrar disco…** en Mantenimiento rellena una memoria USB o una tarjeta con ceros. La tarjeta no tiene número de serie — el asistente pide en su lugar escribir el nombre del disco (por ejemplo, sdg) de la lista de la izquierda.
+- Si quitó o cambió la tarjeta, vuelva a abrir el asistente: antes de escribir, el programa comprueba que sigue el mismo medio en su sitio y lo rechaza si cambió.
 
 ## Copias de seguridad programadas
 

@@ -8,7 +8,7 @@ Run via pkexec. This script must stay strict:
 
 Audit map (file layout, ~9.5k lines):
     ~240    timeouts policy (hours-long fsck are legitimate)
-    ~388    recovery commands (recovery-*: ddrescue / opensuperclone)
+    ~388    recovery commands (recovery-*: ddrescue)
     ~2344   SMART self-test commands (non-destructive)
     ~2581   filesystem repair (fsck-ext/xfs/btrfs/ntfs, testdisk, photorec)
     ~2885   timed read-only surface scan
@@ -114,7 +114,8 @@ def _setup_logging() -> logging.Logger:
         handler = logging.FileHandler(log_path)
     except Exception:
         handler = logging.StreamHandler(sys.stderr)
-    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    handler.setFormatter(logging.Formatter(
+        "%(asctime)s pid=%(process)d %(levelname)s %(message)s"))
     logger.addHandler(handler)
     return logger
 
@@ -475,7 +476,7 @@ _SAFE_PATH_PREFIXES = (
     "/root/",
 )
 
-_RECOVERY_TOOL_ALLOWLIST = {"ddrescue", "opensuperclone"}
+_RECOVERY_TOOL_ALLOWLIST = {"ddrescue"}
 
 # Track running recovery PID (single session per helper invocation)
 # Session state lives in a root-only runtime dir: /tmp is world-writable, so
@@ -820,10 +821,7 @@ def _cmd_recovery_precheck(
     # Tool availability
     import shutil as _shutil
     if not _shutil.which(tool):
-        install_hint = "sudo apt install gddrescue"
-        if tool == "opensuperclone":
-            install_hint = "install OpenSuperClone from alt repo or local .deb via Dependency Center"
-        blockers.append(f"Tool '{tool}' not found. Install: {install_hint}")
+        blockers.append(f"Tool '{tool}' not found. Install: sudo apt install gddrescue")
 
     # Source mount check
     src_mounts = _get_mounts_for_device(source)
@@ -993,7 +991,7 @@ def _invoker_uid_gid() -> tuple[int, int] | None:
 
 
 def _find_recovery_orphan(mapfile: str) -> int | None:
-    """pid живого ddrescue/opensuperclone с этим mapfile в argv —
+    """pid живого ddrescue с этим mapfile в argv —
     осиротевший ребёнок мёртвого supervisor'а (reparented to init)."""
     try:
         for entry in Path("/proc").iterdir():
@@ -1008,7 +1006,7 @@ def _find_recovery_orphan(mapfile: str) -> int | None:
                 continue
             exe = os.path.basename(
                 argv[0].decode("utf-8", "replace"))
-            if exe not in ("ddrescue", "opensuperclone"):
+            if exe != "ddrescue":
                 continue
             if any(a.decode("utf-8", "replace") == mapfile
                    for a in argv[1:]):
@@ -1082,11 +1080,6 @@ def _cmd_recovery_start(
         argv = _build_ddrescue_argv(
             profile, phase, source, destination, mapfile, max_retries=max_retries
         )
-        if tool == "opensuperclone":
-            # OpenSuperClone (ddrescue fork) accepts the ddrescue-compatible
-            # positional argv; it does NOT support --source/--destination/
-            # --mapfile long options (verified against v2.5.0 arg parser).
-            argv[0] = "opensuperclone"
     except ValueError as exc:
         return _emit({"ok": False, "error": str(exc)}, 2)
 
@@ -2259,8 +2252,6 @@ def _cmd_recovery_run(
     argv = _build_ddrescue_argv(
         profile, phase, source, destination, mapfile, max_retries=max_retries
     )
-    if tool == "opensuperclone":
-        argv[0] = "opensuperclone"
     if img_fd is not None:
         # Назначение — открытый и проверенный дескриптор: /proc/self/fd
         # резолвится в ребёнке (fd наследуется через pass_fds) — подмена
@@ -3159,6 +3150,152 @@ def _device_serial_smartctl(device: str) -> str | None:
     return str(serial) if serial is not None else None
 
 
+# ---------------------------------------------------------------------------
+# Номер съёмного носителя и вторая защита от подмены карты
+# ---------------------------------------------------------------------------
+
+def _sysfs_str(device: str, rel: str) -> str | None:
+    try:
+        return (_SYSFS_BLOCK_DIR / Path(device).name / rel) \
+            .read_text().strip()
+    except OSError:
+        return None
+
+
+_PROC_BOOT_ID = Path("/proc/sys/kernel/random/boot_id")
+
+
+def _boot_tag() -> str:
+    """Первые 8 hex /proc/sys/kernel/random/boot_id (зеркало core):
+    diskseq живёт в рамках загрузки — без метки чужая карта после
+    перезагрузки получила бы тот же номер."""
+    try:
+        return _PROC_BOOT_ID.read_text().strip().split("-")[0]
+    except OSError:
+        return ""
+
+
+def _media_identity(device: str, boot_id: str | None = None) -> str | None:
+    """media-<diskseq>-<size>-<boot> для съёмного носителя; None иначе.
+
+    Зеркало core/media_identity.media_identity — обе стороны обязаны дать
+    одну строку (tests/test_help_parity.py).
+    """
+    removable = _sysfs_str(device, "removable")
+    size = _sysfs_str(device, "size")
+    diskseq = _sysfs_str(device, "diskseq")
+    tag = boot_id if boot_id is not None else _boot_tag()
+    if (removable == "1" and size and size.isdigit() and int(size) > 0
+            and diskseq and diskseq.isdigit() and tag):
+        return f"media-{diskseq}-{size}-{tag}"
+    return None
+
+
+def _device_identity(device: str) -> str | None:
+    """Номер носителя для операций: съёмный — ТОЛЬКО _media_identity
+    (smartctl может назвать номер РИДЕРА — замена карты осталась бы
+    незамеченной), остальные — номер из smartctl."""
+    if _sysfs_str(device, "removable") == "1":
+        return _media_identity(device)
+    return _device_serial_smartctl(device)
+
+
+def _media_state(device: str) -> str | None:
+    """<diskseq>-<size> из sysfs (зеркало core/media_identity.media_state)."""
+    diskseq = _sysfs_str(device, "diskseq")
+    size = _sysfs_str(device, "size")
+    if diskseq and diskseq.isdigit() and size and size.isdigit():
+        return f"{diskseq}-{size}"
+    return None
+
+
+_MEDIA_MARK_KEYS = ("ID_PART_TABLE_UUID", "ID_FS_UUID")
+# У раздела — только ID_FS_UUID: blkid -p на разделе ID_PART_TABLE_UUID
+# не отдаёт, а udev его наследует от диска. Паритет с core — учитывать
+# табличный UUID один раз, на самом диске.
+_MEDIA_MARK_PART_KEYS = ("ID_FS_UUID",)
+
+
+def _blkid_props(node: str) -> dict:
+    """Свежие ID_*-ключи через `blkid -p` (в -o udev имена ключей те же,
+    что выдаёт udev)."""
+    try:
+        proc = subprocess.run(
+            ["blkid", "-p", "-o", "udev", node],
+            capture_output=True, text=True, timeout=10, check=False,
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+        return {}
+    if proc.returncode != 0:
+        return {}
+    props = {}
+    for line in proc.stdout.splitlines():
+        key, _, val = line.partition("=")
+        if key:
+            props[key] = val
+    return props
+
+
+def _media_partitions(device: str) -> list[str]:
+    """Разделы диска по sysfs в порядке номеров (sdz1, mmcblk0p1, …)."""
+    name = Path(device).name
+    base = _SYSFS_BLOCK_DIR / name
+    try:
+        entries = list(base.iterdir())
+    except OSError:
+        return []
+    parts = []
+    for e in entries:
+        if not e.name.startswith(name):
+            continue
+        try:
+            num = int((e / "partition").read_text().strip())
+        except (OSError, ValueError):
+            continue
+        parts.append((num, e.name))
+    return [f"/dev/{n}" for _num, n in sorted(parts)]
+
+
+def _media_mark(device: str) -> str | None:
+    """Метка носителя из `blkid -p` (зеркало core/media_identity.media_mark)."""
+    vals = []
+    props = _blkid_props(device)
+    vals += [props[k] for k in _MEDIA_MARK_KEYS if props.get(k)]
+    for node in _media_partitions(device):
+        props = _blkid_props(node)
+        vals += [props[k] for k in _MEDIA_MARK_PART_KEYS if props.get(k)]
+    return ",".join(vals)
+
+
+def _media_guard(device: str, media_state: str | None,
+                 media_mark: str | None,
+                 logger: logging.Logger | None = None) -> str | None:
+    """Вторая защита пишущих команд: носитель под именем мог смениться
+    (ридер, называющий себя несъёмным, под правило media-идентичности
+    не попадает). None — сверять нечего или всё совпало."""
+    if media_state:
+        cur = _media_state(device)
+        if cur is None or cur != media_state:
+            if logger is not None:
+                logger.warning(
+                    "media guard refused device=%s reason=media_changed "
+                    "expected_state=%r actual_state=%r",
+                    device, media_state, cur)
+            return "media_changed"
+    if media_mark is not None:
+        # Пустая метка — тоже значение: мастер открыли на карте без
+        # разметки, а под именем уже карта с данными — сверять обязаны.
+        cur = _media_mark(device)
+        if cur is None or cur != media_mark:
+            if logger is not None:
+                logger.warning(
+                    "media guard refused device=%s reason=media_changed "
+                    "expected_mark=%r actual_mark=%r",
+                    device, media_mark, cur)
+            return "media_changed"
+    return None
+
+
 def _surface_scan_loop(device: str, out, block_sectors: int = 2048,
                        start_lba: int = 0) -> None:
     """Только чтение. Блок по block_sectors логических секторов; при ошибке — каждый сектор блока."""
@@ -3349,6 +3486,8 @@ def _validate_resume(
 def _cmd_surface_scan_start(
     device: str, serial: str, logger: logging.Logger,
     start_lba: Optional[int] = None,
+    media_state: str | None = None,
+    media_mark: str | None = None,
 ) -> int:
     """Start detached read-only timed surface scan (internal surface-scan-run)."""
     if not _validate_device(device) or _validate_partition(device):
@@ -3364,7 +3503,7 @@ def _cmd_surface_scan_start(
             },
             2,
         )
-    actual = _device_serial_smartctl(device)
+    actual = _device_identity(device)
     if actual is None:
         return _emit({"ok": False, "error": "serial_unknown", "device": device}, 2)
     if actual.strip() != str(serial).strip():
@@ -3372,6 +3511,10 @@ def _cmd_surface_scan_start(
             {"ok": False, "error": "serial_mismatch", "device": device, "details": actual},
             2,
         )
+    media_err = _media_guard(device, media_state, media_mark, logger)
+    if media_err is not None:
+        return _emit(
+            {"ok": False, "error": media_err, "device": device}, 2)
 
     # Serialize check+spawn under an exclusive lock: two parallel starts must
     # not both pass the session check and overwrite each other's session.
@@ -3412,6 +3555,10 @@ def _cmd_surface_scan_start(
         ]
         if aligned_start is not None:
             runner_argv += ["--start-lba", str(aligned_start)]
+        if media_state is not None:
+            runner_argv += ["--media-state", str(media_state)]
+        if media_mark is not None:
+            runner_argv += ["--media-mark", str(media_mark)]
         logger.warning(
             "surface-scan-start device=%s serial=%s out=%s uid=%s",
             device, serial, out_path, os.getuid(),
@@ -3451,6 +3598,8 @@ def _cmd_surface_scan_start(
 def _cmd_surface_scan_run(
     device: str, serial: str, logger: logging.Logger,
     start_lba: Optional[int] = None,
+    media_state: str | None = None,
+    media_mark: str | None = None,
 ) -> int:
     """Internal worker: run the read scan and write the NDJSON result file.
 
@@ -3485,7 +3634,8 @@ def _cmd_surface_scan_run(
     prev_term = signal.signal(signal.SIGTERM, _on_term)
     prev_int = signal.signal(signal.SIGINT, _on_term)
     try:
-        return _surface_scan_run_impl(device, serial, logger, start_lba)
+        return _surface_scan_run_impl(device, serial, logger, start_lba,
+                                      media_state, media_mark)
     finally:
         signal.signal(signal.SIGTERM, prev_term or signal.SIG_DFL)
         signal.signal(signal.SIGINT, prev_int or signal.SIG_DFL)
@@ -3494,6 +3644,8 @@ def _cmd_surface_scan_run(
 def _surface_scan_run_impl(
     device: str, serial: str, logger: logging.Logger,
     start_lba: Optional[int] = None,
+    media_state: str | None = None,
+    media_mark: str | None = None,
 ) -> int:
     """Тело worker'а после валидации имени устройства и установки
     обработчиков сигналов."""
@@ -3506,7 +3658,7 @@ def _surface_scan_run_impl(
         _write_surface_status(device, serial, state="refused",
                               error="system_mount_blocked")
         return 2
-    actual = _device_serial_smartctl(device)
+    actual = _device_identity(device)
     if actual is None:
         logger.error("surface-scan-run: serial unknown for %s", device)
         _write_surface_status(device, serial, state="refused",
@@ -3516,6 +3668,12 @@ def _surface_scan_run_impl(
         logger.error("surface-scan-run: serial mismatch for %s", device)
         _write_surface_status(device, serial, state="refused",
                               error="serial_mismatch")
+        return 2
+    media_err = _media_guard(device, media_state, media_mark, logger)
+    if media_err is not None:
+        logger.error("surface-scan-run: media guard refused for %s", device)
+        _write_surface_status(device, serial, state="refused",
+                              error=media_err)
         return 2
 
     # run — отдельный процесс: resume-параметры start'у не доверяем,
@@ -4156,7 +4314,8 @@ def _cmd_sector_remap(device: str, serial: str, lba: int, no_backup_ack: bool,
                       logger: logging.Logger) -> int:
     """Remap the physical-sector group around lba via hdparm --write-sector.
 
-    Guards: whole-device only, serial must match smartctl, no USB bridge,
+    Guards: whole-device only, serial must match _device_identity (для
+    съёмного — номер носителя media-…, не серийник ридера), no USB bridge,
     no mounts (system disk doubly blocked, re-checked before EVERY write —
     a partition mounted between validation and write aborts the op), lba
     must come from our own surface-scan result file. Only LBA confirmed by
@@ -4177,7 +4336,7 @@ def _cmd_sector_remap(device: str, serial: str, lba: int, no_backup_ack: bool,
             fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
             return _emit({"ok": False, "error": "device_busy", "device": device}, 2)
-        actual = _device_serial_smartctl(device)
+        actual = _device_identity(device)
         if actual is None:
             return _emit({"ok": False, "error": "serial_unknown", "device": device}, 2)
         if actual.strip() != str(serial).strip():
@@ -4236,7 +4395,7 @@ def _cmd_sector_remap(device: str, serial: str, lba: int, no_backup_ack: bool,
             # Подмена между проверкой S/N и эксклюзивным open: fd и путь
             # указывают на замену вместе — перепроверяем серийник ПОСЛЕ
             # захвата, он читается с реально открытого устройства.
-            actual_now = _device_serial_smartctl(device)
+            actual_now = _device_identity(device)
             if actual_now is None or actual_now.strip() != str(serial).strip():
                 return _emit(
                     {"ok": False, "error": "serial_mismatch",
@@ -4781,7 +4940,11 @@ def _erase_stop_requested() -> bool:
     return bool(ready)
 
 
-def _erase_open(device: str, serial: str, size: int) -> tuple[int, str | None]:
+def _erase_open(device: str, serial: str, size: int, *,
+                media_state: str | None = None,
+                media_mark: str | None = None,
+                logger: logging.Logger | None = None
+                ) -> tuple[int, str | None]:
     """Открыть диск для стирания: (fd, None) или (-1, код отказа).
 
     O_EXCL — последний рубеж: ядро не отдаст диск, если хоть один раздел
@@ -4797,7 +4960,8 @@ def _erase_open(device: str, serial: str, size: int) -> tuple[int, str | None]:
     except OSError as exc:
         return -1, "device_busy" if exc.errno == errno.EBUSY else "open_failed"
     # Личность диска сверяем ПОСЛЕ захвата: до него имя могло перейти другому.
-    actual = _device_serial_smartctl(device)
+    # Для съёмного носителя это media-<diskseq>-<size>-<boot>, не номер ридера.
+    actual = _device_identity(device)
     if not actual or actual.strip() != serial.strip():
         err = "serial_mismatch" if actual else "serial_unknown"
     elif os.lseek(fd, 0, os.SEEK_END) != size:
@@ -4805,7 +4969,11 @@ def _erase_open(device: str, serial: str, size: int) -> tuple[int, str | None]:
     elif not _device_path_same(fd, device):
         err = "device_changed"
     else:
-        return fd, None
+        # Ридер, называющий себя несъёмным, и smartctl-номер ридера пройдут
+        # проверки выше — поэтому состояние и метки сверяем отдельно.
+        err = _media_guard(device, media_state, media_mark, logger)
+        if err is None:
+            return fd, None
     os.close(fd)
     return -1, err
 
@@ -4863,7 +5031,9 @@ def _erase_verify(fd: int, size: int) -> int | None:
 
 
 def _cmd_disk_erase(device: str, serial: str, size: int,
-                    logger: logging.Logger) -> int:
+                    logger: logging.Logger,
+                    media_state: str | None = None,
+                    media_mark: str | None = None) -> int:
     """БЕЗВОЗВРАТНО записать нули на весь диск.
 
     Работает на переднем плане: прогресс строками JSON в stdout, остановка —
@@ -4877,7 +5047,8 @@ def _cmd_disk_erase(device: str, serial: str, size: int,
     if lock_fd is None:
         return _emit({"ok": False, "error": lock_err or "lock_failed"}, 2)
     try:
-        fd, err = _erase_open(device, serial, size)
+        fd, err = _erase_open(device, serial, size, media_state=media_state,
+                              media_mark=media_mark, logger=logger)
         if err:
             logger.warning("disk-erase refused device=%s: %s", device, err)
             return _emit({"ok": False, "error": err}, 2)
@@ -4924,11 +5095,13 @@ def _cmd_disk_erase(device: str, serial: str, size: int,
         _release_device_op_lock(lock_fd)
 
 
-def _cmd_badblocks_start(device: str, serial: str, logger: logging.Logger) -> int:
+def _cmd_badblocks_start(device: str, serial: str, logger: logging.Logger,
+                         media_state: str | None = None,
+                         media_mark: str | None = None) -> int:
     """Start detached non-destructive read-write test (internal badblocks-run)."""
     if not _validate_device(device) or _validate_partition(device):
         return _emit({"ok": False, "error": "invalid_device", "details": device}, 2)
-    actual = _device_serial_smartctl(device)
+    actual = _device_identity(device)
     if actual is None:
         return _emit({"ok": False, "error": "serial_unknown", "device": device}, 2)
     if actual.strip() != str(serial).strip():
@@ -4946,6 +5119,10 @@ def _cmd_badblocks_start(device: str, serial: str, logger: logging.Logger) -> in
             {"ok": False, "error": err, "device": device, "mount_points": mounts},
             2,
         )
+    media_err = _media_guard(device, media_state, media_mark, logger)
+    if media_err is not None:
+        return _emit(
+            {"ok": False, "error": media_err, "device": device}, 2)
 
     # Fast path outside the lock: the worker holds _BADBLOCKS_LOCK_FILE for
     # the WHOLE run, so a blocking flock here would hang for hours — check
@@ -5026,6 +5203,10 @@ def _cmd_badblocks_start(device: str, serial: str, logger: logging.Logger) -> in
             "--device", device,
             "--serial", str(serial),
         ]
+        if media_state is not None:
+            runner_argv += ["--media-state", str(media_state)]
+        if media_mark is not None:
+            runner_argv += ["--media-mark", str(media_mark)]
         logger.warning(
             "badblocks-start device=%s serial=%s out=%s uid=%s",
             device, serial, out_path, os.getuid(),
@@ -5062,7 +5243,9 @@ def _cmd_badblocks_start(device: str, serial: str, logger: logging.Logger) -> in
         os.close(lock_fd)
 
 
-def _cmd_badblocks_run(device: str, serial: str, logger: logging.Logger) -> int:
+def _cmd_badblocks_run(device: str, serial: str, logger: logging.Logger,
+                       media_state: str | None = None,
+                       media_mark: str | None = None) -> int:
     """Internal supervisor: run badblocks and record progress/exit code.
 
     Reachable via pkexec — re-validates every parameter itself, then holds
@@ -5073,7 +5256,7 @@ def _cmd_badblocks_run(device: str, serial: str, logger: logging.Logger) -> int:
     if not _validate_device(device) or _validate_partition(device):
         logger.error("badblocks-run: invalid device %r", device)
         return 2
-    actual = _device_serial_smartctl(device)
+    actual = _device_identity(device)
     if actual is None or actual.strip() != str(serial).strip():
         logger.error("badblocks-run: serial mismatch for %s", device)
         return 2
@@ -5155,13 +5338,20 @@ def _cmd_badblocks_run(device: str, serial: str, logger: logging.Logger) -> int:
         # этом окне дала бы fd и путь на замену одновременно, и
         # _device_path_same не спасает. Перепроверяем серийник ПОСЛЕ
         # захвата — он читается с устройства, открытого сейчас.
-        actual_now = _device_serial_smartctl(device)
+        actual_now = _device_identity(device)
         if actual_now is None or actual_now.strip() != str(serial).strip():
             logger.error(
                 "badblocks-run: serial changed between checks: %r != %r",
                 actual_now, serial)
             _write_badblocks_status(
                 state="done", exit_code=2, error="serial_mismatch",
+                no_results=True)
+            return 2
+        media_err = _media_guard(device, media_state, media_mark, logger)
+        if media_err is not None:
+            logger.error("badblocks-run: media guard refused for %s", device)
+            _write_badblocks_status(
+                state="done", exit_code=2, error=media_err,
                 no_results=True)
             return 2
 
@@ -6034,9 +6224,9 @@ def _is_allowed_repo_url(url: str) -> bool:
 
 _VERIFIED_DEB_ALLOWLIST: dict[str, dict[str, str]] = {
     "opensuperclone": {
-        "url": "https://github.com/ISpillMyDrink/OpenSuperClone/releases/download/v2.5.0/opensuperclone_2.5.0-1_amd64.deb",
-        "sha256": "4328945587230f103556315758800e04044999d8e49625bfac1918472746922a",
-        "dest": "/var/cache/diskmanager/opensuperclone_2.5.0-1_amd64.deb",
+        "url": "https://github.com/ISpillMyDrink/OpenSuperClone/releases/download/v2.6.0/opensuperclone_2.6-1_amd64.deb",
+        "sha256": "4f1a568a302d511e092929ba8e553f339d4f29ff3a9ebdbd4d687bf2e3f050be",
+        "dest": "/var/cache/diskmanager/opensuperclone_2.6-1_amd64.deb",
     },
 }
 
@@ -6195,10 +6385,12 @@ def _cmd_install_local_deb(deb_path: str, logger: logging.Logger) -> int:
         - the digest does not match,
         - the sidecar itself is outside the allowlisted path prefix.
 
-    No shell=True is used.  dpkg is called directly.
+    No shell=True is used.  apt-get (not dpkg) installs the file, so missing
+    dependencies of the package are pulled in as well.
     """
     import hashlib as _hashlib
     import shutil as _shutil
+    import tempfile as _tempfile
     import time as _time
 
     if not _is_allowed_deb_path(deb_path):
@@ -6239,25 +6431,28 @@ def _cmd_install_local_deb(deb_path: str, logger: logging.Logger) -> int:
         return _emit({"ok": False, "error": "sidecar_invalid", "sidecar": sidecar}, 2)
     expected_hex = sidecar_parts[0].lower()
 
-    # Open once with O_NOFOLLOW: hashing and dpkg must see the SAME file.
-    # Passing /proc/self/fd/<fd> to dpkg closes the check→use race where
-    # an attacker could swap the path contents after the SHA-256 check.
+    # Hashing and apt-get must see the SAME bytes: the file is copied into a
+    # root-only directory while it is hashed, and only that copy is installed.
+    # apt-get needs a real *.deb path, so /proc/self/fd/<fd> would not do.
     try:
         deb_fd = os.open(deb_path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
     except OSError as e:
         logger.error("install-local-deb: cannot open %r (no-symlink): %s", deb_path, e)
         return _emit({"ok": False, "error": "deb_open_error", "details": str(e)}, 2)
 
+    tmp_dir = None
     try:
         if not stat.S_ISREG(os.fstat(deb_fd).st_mode):
             return _emit({"ok": False, "error": "deb_not_regular_file", "deb_path": deb_path}, 2)
 
-        # Compute actual SHA-256 on the open fd (same inode dpkg gets)
         sha = _hashlib.sha256()
         try:
-            with os.fdopen(os.dup(deb_fd), "rb") as fh:
+            tmp_dir = _tempfile.mkdtemp(prefix="diskmanager-deb-")
+            deb_copy = os.path.join(tmp_dir, os.path.basename(deb_path))
+            with os.fdopen(os.dup(deb_fd), "rb") as fh, open(deb_copy, "wb") as out:
                 for chunk in iter(lambda: fh.read(65536), b""):
                     sha.update(chunk)
+                    out.write(chunk)
         except OSError as e:
             logger.error("install-local-deb: cannot read deb file: %s", e)
             return _emit({"ok": False, "error": "deb_read_error", "details": str(e)}, 2)
@@ -6281,15 +6476,15 @@ def _cmd_install_local_deb(deb_path: str, logger: logging.Logger) -> int:
             actual_hex[:16] + "…", deb_path, os.getuid(),
         )
 
-        if not _shutil.which("dpkg"):
-            return _emit({"ok": False, "error": "dpkg_not_found"}, 2)
+        if not _shutil.which("apt-get"):
+            return _emit({"ok": False, "error": "apt_not_found"}, 2)
 
         t0 = _time.monotonic()
         try:
             proc = subprocess.run(
-                ["dpkg", "--install", f"/proc/self/fd/{deb_fd}"],
-                capture_output=True, text=True, timeout=120,
-                pass_fds=(deb_fd,),
+                ["apt-get", "install", "-y", "--no-remove", deb_copy],
+                capture_output=True, text=True, timeout=300,
+                env={**os.environ, "DEBIAN_FRONTEND": "noninteractive"},
             )
             elapsed = round(_time.monotonic() - t0, 1)
             if proc.returncode == 0:
@@ -6299,18 +6494,20 @@ def _cmd_install_local_deb(deb_path: str, logger: logging.Logger) -> int:
                     "sha256": actual_hex,
                     "stdout": proc.stdout.strip()[:2048],
                 }, 0)
-            logger.warning("install-local-deb: dpkg failed rc=%d stderr=%s",
+            logger.warning("install-local-deb: apt-get failed rc=%d stderr=%s",
                            proc.returncode, proc.stderr[:256])
-            return _emit({"ok": False, "error": "dpkg_failed", "returncode": proc.returncode,
+            return _emit({"ok": False, "error": "deb_install_failed", "returncode": proc.returncode,
                           "stderr": proc.stderr.strip()[:2048]}, 1)
         except subprocess.TimeoutExpired:
-            logger.error("install-local-deb: timeout after 120s")
+            logger.error("install-local-deb: timeout after 300s")
             return _emit({"ok": False, "error": "timeout"}, 1)
         except Exception as exc:
             logger.exception("install-local-deb: unexpected error: %s", exc)
             return _emit({"ok": False, "error": "exception", "details": str(exc)}, 1)
     finally:
         os.close(deb_fd)
+        if tmp_dir:
+            _shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
 def _cmd_download_verified_deb(package: str, logger: logging.Logger) -> int:
@@ -9096,15 +9293,17 @@ class _McpBroker:
         if op in _MCP_RESETS:
             return self.plan_reset(op, device)
 
-        # Дальше команды, которым нужен серийный номер именно из smartctl.
-        smart_serial = _device_serial_smartctl(device)
-        if not smart_serial:
+        # Дальше команды, которым нужен номер носителя (_device_identity):
+        # для съёмного это media-… — именно его ждут проверки серийника
+        # в start/run и именем так назван файл результатов скана.
+        media_serial = _device_identity(device)
+        if not media_serial:
             return {"ok": False, "error": "serial_unknown"}
-        full = [*dev, "--serial", smart_serial]
+        full = [*dev, "--serial", media_serial]
         if op == "surface-scan":
             return {"ok": True, "cmd": ["surface-scan-start", *full],
                     "poll": ["surface-scan-status", *full],
-                    "serial": smart_serial, "device": device}
+                    "serial": media_serial, "device": device}
         mounts = _get_mounts_for_device(device)
         usb = _device_via_usb(device)
         if usb is None:
@@ -9124,7 +9323,7 @@ class _McpBroker:
         logical = _sysfs_int(device, "queue/logical_block_size", 512)
         ratio = max(1, _sysfs_int(device, "queue/physical_block_size", logical)
                     // max(1, logical))
-        bad = _scan_bad_sectors(device, smart_serial)
+        bad = _scan_bad_sectors(device, media_serial)
         ok, why = _validate_remap(lba=lba, allowed=bad, mounts=mounts,
                                   via_usb=usb, physical_ratio=ratio)
         if not ok:
@@ -9631,7 +9830,7 @@ def main() -> int:
     rpc.add_argument("--destination", required=True)
     rpc.add_argument("--tool", default="ddrescue")
 
-    rst = sub.add_parser("recovery-start", help="Start recovery process (ddrescue/opensuperclone)")
+    rst = sub.add_parser("recovery-start", help="Start recovery process (ddrescue)")
     rst.add_argument("--source", required=True)
     rst.add_argument("--destination", required=True)
     rst.add_argument("--mapfile", required=True)
@@ -9757,12 +9956,18 @@ def main() -> int:
     scs.add_argument("--serial", required=True)
     scs.add_argument("--start-lba", type=int, default=None,
                      help="Resume scan from this LBA (aligned down to block)")
+    scs.add_argument("--media-state", default=None,
+                     help="Expected <diskseq>-<size> captured when the dialog opened")
+    scs.add_argument("--media-mark", default=None,
+                     help="Expected ID_* mark of the media captured when the dialog opened")
 
     scr = sub.add_parser("surface-scan-run", help="Internal worker for surface-scan-start")
     scr.add_argument("--device", required=True)
     scr.add_argument("--serial", required=True)
     scr.add_argument("--start-lba", type=int, default=None,
                      help="Resume scan from this LBA (aligned down to block)")
+    scr.add_argument("--media-state", default=None)
+    scr.add_argument("--media-mark", default=None)
 
     sst = sub.add_parser("surface-scan-status", help="Check if surface scan is running")
     sst.add_argument("--device", required=False, default=None,
@@ -9784,14 +9989,24 @@ def main() -> int:
     ers.add_argument("--device", required=True)
     ers.add_argument("--serial", required=True)
     ers.add_argument("--size", type=int, required=True, help="Expected capacity in bytes")
+    ers.add_argument("--media-state", default=None,
+                     help="Expected <diskseq>-<size> captured when the dialog opened")
+    ers.add_argument("--media-mark", default=None,
+                     help="Expected ID_* mark of the media captured when the dialog opened")
 
     bbs = sub.add_parser("badblocks-start", help="Start non-destructive badblocks run (background)")
     bbs.add_argument("--device", required=True)
     bbs.add_argument("--serial", required=True)
+    bbs.add_argument("--media-state", default=None,
+                     help="Expected <diskseq>-<size> captured when the dialog opened")
+    bbs.add_argument("--media-mark", default=None,
+                     help="Expected ID_* mark of the media captured when the dialog opened")
 
     bbr = sub.add_parser("badblocks-run", help="Internal worker for badblocks-start")
     bbr.add_argument("--device", required=True)
     bbr.add_argument("--serial", required=True)
+    bbr.add_argument("--media-state", default=None)
+    bbr.add_argument("--media-mark", default=None)
 
     sub.add_parser("badblocks-status", help="Check if badblocks run is active")
     bbstp = sub.add_parser("badblocks-stop", help="Stop running badblocks test (SIGTERM)")
@@ -9956,11 +10171,13 @@ def main() -> int:
         return _cmd_surface_validate(args.device, args.mapfile, logger)
     if args.command == "surface-scan-start":
         return _cmd_surface_scan_start(
-            args.device, args.serial, logger, start_lba=args.start_lba
+            args.device, args.serial, logger, start_lba=args.start_lba,
+            media_state=args.media_state, media_mark=args.media_mark,
         )
     if args.command == "surface-scan-run":
         return _cmd_surface_scan_run(
-            args.device, args.serial, logger, start_lba=args.start_lba
+            args.device, args.serial, logger, start_lba=args.start_lba,
+            media_state=args.media_state, media_mark=args.media_mark,
         )
     if args.command == "surface-scan-status":
         return _cmd_surface_scan_status(
@@ -9974,11 +10191,17 @@ def main() -> int:
             args.device, args.serial, args.lba, args.no_backup_ack, logger
         )
     if args.command == "disk-erase":
-        return _cmd_disk_erase(args.device, args.serial, args.size, logger)
+        return _cmd_disk_erase(
+            args.device, args.serial, args.size, logger,
+            media_state=args.media_state, media_mark=args.media_mark)
     if args.command == "badblocks-start":
-        return _cmd_badblocks_start(args.device, args.serial, logger)
+        return _cmd_badblocks_start(
+            args.device, args.serial, logger,
+            media_state=args.media_state, media_mark=args.media_mark)
     if args.command == "badblocks-run":
-        return _cmd_badblocks_run(args.device, args.serial, logger)
+        return _cmd_badblocks_run(
+            args.device, args.serial, logger,
+            media_state=args.media_state, media_mark=args.media_mark)
     if args.command == "badblocks-status":
         return _cmd_badblocks_status(logger)
     if args.command == "badblocks-stop":

@@ -26,7 +26,7 @@ A desktop app for Linux that watches the health of your disks and warns you befo
 - **Surface scan** — a map of slow and unreadable areas; the next report shows what changed
 - **Maintenance** — TRIM scheduling, filesystem checks, refreshing slow blocks, erasing a disk before sale
 - **E-mail alerts** — a message when a disk starts to fail (while the app is running)
-- **Data recovery** — guided ddrescue/OpenSuperClone flows, fake-flash detection (F3)
+- **Data recovery** — guided ddrescue flows, fake-flash detection (F3)
 - **Speed test** — fio-based benchmarking and a quick read-speed graph across the whole disk
 - **AI access (MCP)** — an external AI client can request time-limited, human-approved permits for disk operations. Formatting, wiping and cloning are never available to AI. See [SECURITY.md](SECURITY.md)
 - **15 languages** — interface and built-in help (community proofreading welcome)

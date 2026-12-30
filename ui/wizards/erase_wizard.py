@@ -47,6 +47,8 @@ def _error_text(code: str) -> str:
         "serial_mismatch": _("Под этим именем теперь другой диск. Ничего не стёрто."),
         "size_mismatch": _("Под этим именем теперь другой диск. Ничего не стёрто."),
         "device_changed": _("Под этим именем теперь другой диск. Ничего не стёрто."),
+        "media_changed": _("Носитель на этом месте сменился. Ничего не стёрто. "
+                           "Если вы меняли карту — откройте мастер заново."),
         "serial_unknown": _("Диск не назвал серийный номер, поэтому стирание "
                             "запрещено: можно перепутать диски."),
         "op_mode_blocked": _("Стирание работает только в ручном режиме."),
@@ -141,10 +143,13 @@ class _ConfirmStep(WizardStep):
     next_text = _("Стереть безвозвратно")
 
     def __init__(self, device: str, serial: str, size: int, name: str,
-                 providers: dict, parent: Optional[QWidget] = None) -> None:
+                 providers: dict, identity: str = "",
+                 parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self._p = providers
+        self._device = device
         self._serial = serial.strip()
+        self._identity = identity
         self._size = size
         self._ok = False
         self._mounts: list = []
@@ -161,13 +166,23 @@ class _ConfirmStep(WizardStep):
         self.consent = QCheckBox(_("Нужные данные скопированы, остальное можно уничтожить"))
         self.consent.toggled.connect(lambda _v: self.changed.emit())
         lay.addWidget(self.consent)
-        label = QLabel(_("Введите последние {n} знака серийного номера — сверьте "
-                         "их с наклейкой на диске:").format(n=_TAIL))
+        if len(self._serial) >= _TAIL:
+            label = QLabel(_("Введите последние {n} знака серийного номера — "
+                             "сверьте их с наклейкой на диске:").format(n=_TAIL))
+        else:
+            # Серийного у носителя нет (карта памяти): подтверждение —
+            # имя устройства из списка дисков слева.
+            label = QLabel(_("У этого носителя нет серийного номера. Введите "
+                             "имя диска «{dev}» — оно показано выше и в "
+                             "списке дисков:").format(
+                dev=Path(device).name))
         label.setWordWrap(True)
         lay.addWidget(label)
         self.edit = QLineEdit()
         self.edit.setMaxLength(32)
-        self.edit.setAccessibleName(_("Последние знаки серийного номера"))
+        self.edit.setAccessibleName(
+            _("Последние знаки серийного номера")
+            if len(self._serial) >= _TAIL else _("Имя диска"))
         self.edit.textChanged.connect(lambda _t: self.changed.emit())
         lay.addWidget(self.edit)
         lay.addStretch(1)
@@ -182,7 +197,8 @@ class _ConfirmStep(WizardStep):
         manual = bool(self._p["manual_ok"]())
         # Нет ответа о разделах — считаем, что стирать нельзя.
         system = mounts is None or bool(self._p["is_system_disk"](mounts))
-        known = len(self._serial) >= _TAIL and self._size > 0
+        known = self._size > 0 and (
+            len(self._serial) >= _TAIL or bool(self._identity))
         self._mounts = mounts or []
         self._ok = manual and not system and known and not self._mounts
 
@@ -218,9 +234,12 @@ class _ConfirmStep(WizardStep):
         self.refresh()
 
     def can_continue(self) -> bool:
-        return (self._ok and self.consent.isChecked()
-                and self.edit.text().strip().upper()
-                == self._serial[-_TAIL:].upper())
+        if not (self._ok and self.consent.isChecked()):
+            return False
+        text = self.edit.text().strip()
+        if len(self._serial) >= _TAIL:
+            return text.upper() == self._serial[-_TAIL:].upper()
+        return text.lower() == Path(self._device).name.lower()
 
 
 class _RunStep(WizardStep):
@@ -286,6 +305,8 @@ class _ResultStep(WizardStep):
 
 class EraseWizard(GuidedWizard):
     def __init__(self, device: str, serial: str, size: int, *, model: str = "",
+                 identity: str = "", media_state: str = "",
+                 media_mark: str = "",
                  op_mode_mgr=None, manual_required: bool = True,
                  helper_path: Optional[str] = None,
                  providers: Optional[dict] = None,
@@ -294,6 +315,9 @@ class EraseWizard(GuidedWizard):
         self._device, self._size = device, size
         self._worker: Optional[EraseWorker] = None
         self._inhibit = SleepInhibitor()
+        # Номер носителя идёт в --serial: для карты это media-<diskseq>-<size>-<boot>,
+        # а не серийный её ридера.
+        op_serial = identity or serial
         self._p = {
             "manual_ok": lambda: not manual_required or bool(
                 op_mode_mgr is not None and op_mode_mgr.is_manual()),
@@ -302,14 +326,16 @@ class EraseWizard(GuidedWizard):
                 m["mountpoint"] in _SYSTEM_MPS for m in mounts),
             "unmount": lambda part: mount_guard.udisksctl("unmount", part),
             "start": lambda: privileged_helper.disk_erase_popen(
-                device, serial, size, helper_path=helper_path),
+                device, op_serial, size, media_state=media_state or None,
+                # Пустая метка — тоже значение: помощник сверяет её как есть.
+                media_mark=media_mark, helper_path=helper_path),
             **(providers or {}),
         }
         self._run_step = _RunStep(size)
         self._result_step = _ResultStep()
         super().__init__(_("Стереть диск"), [
             _RiskStep(name),
-            _ConfirmStep(device, serial, size, name, self._p),
+            _ConfirmStep(device, serial, size, name, self._p, identity),
             self._run_step, self._result_step], parent)
         self._run_step.stop_button.clicked.connect(self._ask_stop)
         self.next_button.setDefault(False)      # Enter не должен запускать стирание

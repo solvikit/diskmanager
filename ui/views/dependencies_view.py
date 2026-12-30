@@ -613,7 +613,7 @@ class DependenciesView(QWidget):
         return _(
             "OpenSuperClone: пакет отсутствует в текущих APT-репозиториях. "
             "Используйте источник Local .deb (рекомендовано: GitHub release "
-            "opensuperclone_2.5.0-1_amd64.deb) или Alt repo.{dns_note}"
+            "opensuperclone_2.6-1_amd64.deb) или Alt repo.{dns_note}"
         ).format(dns_note=dns_note)
 
     def _toggle_legend(self, legend_box: QGroupBox, toggle_btn: QPushButton) -> None:

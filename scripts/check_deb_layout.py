@@ -30,6 +30,7 @@ ALLOWED_PREFIXES = (
     "/usr/share/doc/diskmanager/",
     "/usr/lib/systemd/system/diskmanager-drivedb-update.service",
     "/usr/lib/systemd/system/diskmanager-drivedb-update.timer",
+    "/etc/logrotate.d/diskmanager",
     "/DEBIAN/",
 )
 

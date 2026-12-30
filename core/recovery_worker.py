@@ -2,7 +2,7 @@
 
 Architecture (corrected):
   GUI -> RecoveryManager -> RecoveryWorker (QThread)
-                         -> pkexec helper -> ddrescue/opensuperclone
+                         -> pkexec helper -> ddrescue
 
 All privileged operations go through pkexec helper (recovery-start/pause/resume/stop/status).
 The worker polls the logfile written by the helper to parse ddrescue progress output.
@@ -212,15 +212,11 @@ class RecoveryWorker(QThread):
 
     def run(self) -> None:
         req = self._req
-        if req.tool.value == "opensuperclone":
-            # Minimal OSC v1: single pass state machine.
-            phases = [RecoveryState.FAST_COPY]
-        else:
-            phases = [
-                RecoveryState.FAST_COPY,
-                RecoveryState.REVERSE_COPY,
-                RecoveryState.SCRAPING,
-            ]
+        phases = [
+            RecoveryState.FAST_COPY,
+            RecoveryState.REVERSE_COPY,
+            RecoveryState.SCRAPING,
+        ]
 
         rescued_bytes = 0
         bad_sector_bytes = 0

@@ -14,6 +14,7 @@ from __future__ import annotations
 import os
 import sys
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -562,6 +563,7 @@ def test_verify_button_opens_badblocks_wizard(monkeypatch):
     try:
         assert view._btn_verify.isEnabled()
         view._btn_verify.click()
+        _wait_workers(view)   # метки носителя снимаются в CallWorker
         assert len(made) == 1
         wiz = made[0]
         assert wiz.args[0] == "/dev/sda"
@@ -612,3 +614,110 @@ def test_surface_wizards_enabled_after_recovery_flag_down(monkeypatch, tmp_path)
         assert view._btn_remap.isEnabled()
     finally:
         _cleanup(view)
+
+
+def test_scan_summary_found_by_media_identity(monkeypatch, tmp_path):
+    """Файл скана карты назван по media-<diskseq>-<size>-<boot>, не по серийнику
+    ридера — «Обслуживание» ищет по той же строке, что и мастер."""
+    monkeypatch.setattr(mv_mod, "_SURFACE_DIR", tmp_path)
+    monkeypatch.setattr(mv_mod, "media_identity",
+                        lambda *a, **k: "media-12-100")
+    (tmp_path / "sdz.media-12-100.ndjson").write_text(
+        '{"kind": "meta", "serial": "media-12-100", "total_blocks": 10}\n'
+        '{"kind": "done"}\n', encoding="utf-8")
+    view = _make_view(monkeypatch, _caps("hdd"), device_type="Flash",
+                      path="/dev/sdz", serial="READER-SN")
+    try:
+        assert view._scan_summary is not None
+        assert view._scan_summary.serial == "media-12-100"
+        assert view._scan_summary.finished
+    finally:
+        _cleanup(view)
+
+
+def _flash_view_with_snap(monkeypatch, *, path="/dev/sdz",
+                          media_state="11-100", serial="READER-SN"):
+    monkeypatch.setattr(device_capabilities, "detect",
+                        lambda *a, **k: _caps("hdd"))
+    store = DeviceStateStore()
+    store._devices[path] = DeviceSnapshot(
+        path=path, model="READER", device_type="Flash",
+        transport="USB", health_status="NoSmart", serial=serial,
+        capacity_bytes=100, media_state=media_state)
+    view = MaintenanceView(store)
+    view.set_device(path)
+    return view
+
+
+def test_wizards_refuse_stale_snapshot(monkeypatch):
+    """Карту заменили, а стор ещё старый: media_state снапшота ≠ sysfs —
+    мастера записи не открываются со «старыми» данными носителя."""
+    view = _flash_view_with_snap(monkeypatch)
+    try:
+        monkeypatch.setattr(mv_mod, "QMessageBox",
+                            MagicMock(warning=MagicMock()))
+        monkeypatch.setattr(mv_mod, "media_capture",
+                            lambda *a, **k: ("media-9-100-B0", "12-100", "M"))
+        view._on_erase_clicked()
+        _wait_workers(view)
+        assert view._erase_wizard is None
+        view._on_verify_clicked()
+        _wait_workers(view)
+        assert view._verify_wizard is None
+        # Стор догнал: снапшот и sysfs совпали — мастер открывается.
+        monkeypatch.setattr(mv_mod, "media_capture",
+                            lambda *a, **k: ("media-9-100-B0", "11-100", "M"))
+        view._on_erase_clicked()
+        _wait_workers(view)
+        assert view._erase_wizard is not None
+    finally:
+        _cleanup(view)
+
+
+def test_wizards_refuse_when_capture_failed(monkeypatch):
+    """Носитель сменили прямо во время сбора меток (media_capture → None):
+    мастер не открывается, pending-флаг освобождается."""
+    view = _flash_view_with_snap(monkeypatch)
+    try:
+        monkeypatch.setattr(mv_mod, "media_capture", lambda *a, **k: None)
+        monkeypatch.setattr(mv_mod, "QMessageBox",
+                            MagicMock(warning=MagicMock()))
+        view._on_erase_clicked()
+        _wait_workers(view)
+        assert view._erase_wizard is None
+        assert not view._media_pending
+    finally:
+        _cleanup(view)
+
+
+def test_wizard_refusal_warns_user(monkeypatch):
+    """Отказ открыть мастер виден пользователю, а не только в логе:
+    кнопка без видимого ответа выглядит сломанной."""
+    view = _flash_view_with_snap(monkeypatch)
+    try:
+        monkeypatch.setattr(mv_mod, "media_capture", lambda *a, **k: None)
+        warn = MagicMock()
+        monkeypatch.setattr(mv_mod, "QMessageBox",
+                            MagicMock(warning=warn))
+        view._on_erase_clicked()
+        _wait_workers(view)
+        assert warn.called
+        warn.reset_mock()
+        view._on_verify_clicked()
+        _wait_workers(view)
+        assert warn.called
+    finally:
+        _cleanup(view)
+
+
+def test_snapshot_carries_media_state(tmp_path, monkeypatch):
+    """Снимок диска помнит diskseq+size на момент опроса — для сверки
+    с живым sysfs при открытии мастеров записи."""
+    from core import device_state_store as dss
+    monkeypatch.setattr(dss, "_SYS_BLOCK", tmp_path)
+    d = tmp_path / "sdz"
+    d.mkdir()
+    (d / "diskseq").write_text("12")
+    (d / "size").write_text("15728640")
+    snap = DeviceStateStore.snapshot_from_smart_dict("/dev/sdz", {})
+    assert snap.media_state == "12-15728640"

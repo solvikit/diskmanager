@@ -25,7 +25,7 @@ Ein Desktop-Programm für Linux, das den Zustand Ihrer Laufwerke überwacht und 
 - **Diagnose** — SMART-Selbsttests, Fehlerprotokoll, Kabel und Anschluss, SSD-Verschleiß, Temperatur
 - **Oberflächenprüfung** — eine Karte langsamer und unlesbarer Bereiche; der nächste Bericht zeigt, was sich geändert hat
 - **Wartung** — TRIM, Dateisystemprüfung, Auffrischen langsamer Blöcke, Löschen des Laufwerks vor dem Verkauf
-- **Datenrettung** — geführtes Kopieren defekter Laufwerke mit ddrescue und OpenSuperClone, Erkennen gefälschter USB-Sticks (F3)
+- **Datenrettung** — geführtes Kopieren defekter Laufwerke mit ddrescue, Erkennen gefälschter USB-Sticks (F3)
 - **Geschwindigkeitstest** — Messungen mit fio und ein schnelles Lesediagramm über das ganze Laufwerk
 - **E-Mail-Warnungen** — eine Nachricht, wenn ein Laufwerk auszufallen beginnt (solange das Programm läuft)
 - **KI-Zugriff (MCP)** — nur mit Ihrer Erlaubnis und zeitlich begrenzt. Formatieren, Löschen und Klonen sind für KI nie verfügbar. Siehe [SECURITY.md](../SECURITY.md) (englisch)

@@ -168,7 +168,7 @@ class SafeCopyView(QWidget):
 
         self._build_ui()
         if self._expert_gate is not None:
-            self._expert_gate.changed.connect(lambda *_: self._on_tool_changed())
+            self._expert_gate.changed.connect(lambda *_: self._refresh_tool_note())
         store.device_added.connect(self._refresh_device_combos)
         store.device_removed.connect(self._refresh_device_combos)
         store.device_updated.connect(self._on_device_updated)
@@ -247,16 +247,6 @@ class SafeCopyView(QWidget):
         self._dst_info.setStyleSheet(themed("color: #555; font-size: 11px; margin-left: 16px;"))
         layout.addWidget(self._dst_info)
 
-        tool_row = QHBoxLayout()
-        tool_row.addWidget(QLabel(f"<b>{_('Инструмент:')}</b>"))
-        self._tool_combo = QComboBox()
-        self._tool_combo.addItem("ddrescue", RecoveryTool.DDRESCUE.value)
-        self._tool_combo.addItem(_("OpenSuperClone (экспериментально)"), RecoveryTool.OPENSUPERCLONE.value)
-        self._tool_combo.currentIndexChanged.connect(self._on_tool_changed)
-        tool_row.addWidget(self._tool_combo)
-        tool_row.addStretch()
-        layout.addLayout(tool_row)
-
         self._tool_note = QLabel("")
         self._tool_note.setWordWrap(True)
         self._tool_note.setStyleSheet(themed(
@@ -300,7 +290,7 @@ class SafeCopyView(QWidget):
         retr_row.addStretch()
         layout.addLayout(retr_row)
 
-        self._on_tool_changed()
+        self._refresh_tool_note()
         self._on_profile_changed()  # populate tradeoff label
         return box
 
@@ -466,29 +456,14 @@ class SafeCopyView(QWidget):
     def _is_expert(self) -> bool:
         return self._expert_gate.enabled if self._expert_gate is not None else True
 
-    def _on_tool_changed(self, _unused=None) -> None:
-        val = self._tool_combo.currentData() if hasattr(self, "_tool_combo") else RecoveryTool.DDRESCUE.value
-        expert = self._is_expert()
-        if val == RecoveryTool.OPENSUPERCLONE.value:
-            self._profile_combo.setEnabled(False)
-            self._retries_spin.setEnabled(False)
-            note = (
-                _("OpenSuperClone: минимальная интеграция v1. Используется однопроходный режим; "
-                  "ddrescue-профили (safe/balanced/deep) не применяются.")
-                if expert else
-                _("Альтернативный инструмент копирования: работает в простом однопроходном режиме.")
-            )
-        else:
-            self._profile_combo.setEnabled(True)
-            self._retries_spin.setEnabled(True)
-            note = (
-                _("ddrescue: используется профиль восстановления (safe/balanced/deep) "
-                  "с mapfile и пошаговыми фазами.")
-                if expert else
-                _("Стандартный инструмент: копирует данные, пропуская повреждённые участки, "
-                  "и может продолжать с места остановки.")
-            )
-        self._tool_note.setText(note)
+    def _refresh_tool_note(self) -> None:
+        self._tool_note.setText(
+            _("ddrescue: используется профиль восстановления (safe/balanced/deep) "
+              "с mapfile и пошаговыми фазами.")
+            if self._is_expert() else
+            _("Стандартный инструмент: копирует данные, пропуская повреждённые участки, "
+              "и может продолжать с места остановки.")
+        )
 
     def _on_profile_changed(self, _unused=None) -> None:
         val = self._profile_combo.currentData()
@@ -821,14 +796,9 @@ class SafeCopyView(QWidget):
 
         # Confirmation widgets: only editable when idle
         for w in (self._chk_risk, self._recover_input, self._serial_input,
-                  self._src_combo, self._dst_combo, self._tool_combo):
+                  self._src_combo, self._dst_combo,
+                  self._profile_combo):
             w.setEnabled(is_idle and is_manual)
-        # Profile selector is disabled for OpenSuperClone and while session is active.
-        self._profile_combo.setEnabled(
-            is_idle
-            and is_manual
-            and self._tool_combo.currentData() != RecoveryTool.OPENSUPERCLONE.value
-        )
 
     # ------------------------------------------------------------------
     # Control handlers
@@ -863,7 +833,6 @@ class SafeCopyView(QWidget):
         logfile = report_dir / f"{src_name}_{ts}.log"
 
         selected_profile = self._profile_combo.currentData() or "balanced"
-        selected_tool = self._tool_combo.currentData() or RecoveryTool.DDRESCUE.value
         src_snap = self._store.device(src)
         dst_snap = self._store.device(dst) if dst.startswith("/dev/") else None
         self._session_serials = {
@@ -873,7 +842,7 @@ class SafeCopyView(QWidget):
         req = RecoveryRequest(
             source_device=src,
             destination_target=dst,
-            tool=RecoveryTool(selected_tool),
+            tool=RecoveryTool.DDRESCUE,
             mapfile_path=mapfile,
             log_path=logfile,
             profile=selected_profile,
@@ -893,7 +862,7 @@ class SafeCopyView(QWidget):
         self._btn_start.setEnabled(False)
 
         self._precheck_worker = _PrecheckWorker(
-            src, dst, tool=selected_tool, helper_path=self._helper_path
+            src, dst, tool=RecoveryTool.DDRESCUE.value, helper_path=self._helper_path
         )
         self._precheck_worker.finished.connect(self._on_precheck_done)
         self._precheck_worker.start()

@@ -959,7 +959,7 @@ class RecoveryHubView(QWidget):
         self.refresh_unfinished()  # rebuild → resume buttons disabled
         worker = _ResumePrecheckWorker(
             self._precheck_fn, session["source"], session["destination"],
-            session.get("tool") or "ddrescue", self
+            RecoveryTool.DDRESCUE.value, self
         )
         # IMPORTANT: connect DIRECTLY to this bound slot — not through a
         # lambda/partial or a relay object.  _on_precheck_done's stale-guard
@@ -1250,14 +1250,6 @@ class RecoveryHubView(QWidget):
         session record in recovery_sessions.jsonl is updated on finish.
         """
         mapfile = session["mapfile"]
-        try:
-            # Инструмент исходной сессии: OpenSuperClone-прогон, поднятый
-            # как ddrescue, продолжил бы mapfile другой стратегией (и не
-            # стартовал бы вовсе на хосте без ddrescue). В старых записях
-            # поля нет → ddrescue — единственный инструмент тогда.
-            tool = RecoveryTool(session.get("tool") or "ddrescue")
-        except ValueError:
-            tool = RecoveryTool.DDRESCUE
         # Идентичность образа из записи или метки — helper сверит её
         # при открытии на запись; без неё marker-only сессия приняла бы
         # подменённый файл той же длины.
@@ -1265,7 +1257,8 @@ class RecoveryHubView(QWidget):
         req = RecoveryRequest(
             source_device=session["source"],
             destination_target=session["destination"],
-            tool=tool,
+            # В старых записях бывает opensuperclone: он никогда не запускался.
+            tool=RecoveryTool.DDRESCUE,
             mapfile_path=Path(mapfile),
             log_path=Path(mapfile).with_suffix(".log"),
             profile=session.get("profile") or "balanced",
@@ -1351,10 +1344,7 @@ class RecoveryHubView(QWidget):
                 "profile": getattr(summary, "profile", "unknown"),
                 "max_retries": (self._resuming_session or {}).get(
                     "max_retries", -1),
-                # Инструмент — из исходной записи (resume продолжает её
-                # стратегией), иначе из summary (прямые старты).
-                "tool": (self._resuming_session or {}).get("tool")
-                        or getattr(summary, "tool", "") or "ddrescue",
+                "tool": RecoveryTool.DDRESCUE.value,
                 "result": summary.result,
                 "rescued_bytes": summary.rescued_bytes,
                 "mapfile": summary.mapfile_path,

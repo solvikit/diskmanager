@@ -24,6 +24,7 @@ from PyQt6.QtWidgets import (
     QLabel,
     QListWidget,
     QListWidgetItem,
+    QMessageBox,
     QProgressBar,
     QPushButton,
     QScrollArea,
@@ -37,6 +38,8 @@ import core.device_capabilities as device_capabilities
 from core.device_capabilities import Capability
 from core.device_state_store import DeviceStateStore, DeviceSnapshot
 from core.i18n import _
+from core.media_identity import (
+    media_capture, media_identity, media_state)
 from core.surface_scan import ScanSummary, summarize
 from core.privileged_helper import (
     fstrim_timer_disable_via_helper,
@@ -115,6 +118,10 @@ class MaintenanceView(QWidget):
         self._scan_summary: Optional[ScanSummary] = None
         self._worker: Optional[TrimWorker] = None
         self._aux_workers: list = []
+        self._remap_wizard = None
+        self._verify_wizard = None
+        self._erase_wizard = None
+        self._media_pending = False
         self._build_ui()
         store.device_updated.connect(self._on_device_updated)
 
@@ -511,13 +518,15 @@ class MaintenanceView(QWidget):
         """Прочитать сводку последнего скана поверхности для устройства.
 
         Имена /dev/sdX переиспользуются: файл принимается только при точном
-        совпадении серийника диска — и в имени файла, и в meta-записи.
-        Без серийника привязать скан к физическому диску нельзя.
+        совпадении номера носителя — и в имени файла, и в meta-записи.
+        У карты номер — media-<diskseq>-<size>-<boot> (серийник ридера не её),
+        как и в SurfaceScanPanel._op_serial.
         """
         self._scan_summary = None
         if not self._current_path:
             return
-        serial = ((snap.serial or "") if snap else "").strip()
+        serial = (media_identity(self._current_path)
+                  or ((snap.serial or "") if snap else "")).strip()
         if not serial:
             return
         name = _safe_name(Path(self._current_path).name)
@@ -605,6 +614,48 @@ class MaintenanceView(QWidget):
                     "«Диагностика»."))
             self._btn_verify.setToolTip("")
 
+    def _open_after_media_capture(self, snap, what: str, open_fn) -> None:
+        """Снять метки носителя в фоне и открыть мастер через
+        ``open_fn(identity, state, mark)``.
+
+        Сбор меток — несколько вызовов udev/blkid (блокирующие, секунды):
+        идёт в CallWorker, чтобы не вешать UI. Внутри media_capture state
+        сверяется до и после сбора; здесь — ещё и с ``snap.media_state``:
+        снимок описывал бы другой носитель, если карту сменили, а стор
+        ещё не обновился — тогда мастер со «старыми» данными не открываем.
+        """
+        if self._media_pending or not self._current_path:
+            return
+        path = self._current_path
+        snap_state = (snap.media_state or "") if snap is not None else ""
+        self._media_pending = True
+
+        def done(marks):
+            self._media_pending = False
+            if self._current_path != path:
+                # Пользователь уже выбрал другой диск — молча выходим.
+                return
+            if marks is None or isinstance(marks, Exception):
+                logger.info("%s refused: media marks unavailable at %s",
+                            what, path)
+                QMessageBox.warning(
+                    self, _("Внимание"),
+                    _("Носитель на этом месте сменился. Ничего не стёрто. "
+                      "Если вы меняли карту — откройте мастер заново."))
+                return
+            ident, state, mark = marks
+            if snap_state and state != snap_state:
+                logger.info("%s refused: media at %s changed since snapshot",
+                            what, path)
+                QMessageBox.warning(
+                    self, _("Внимание"),
+                    _("Носитель на этом месте сменился. Ничего не стёрто. "
+                      "Если вы меняли карту — откройте мастер заново."))
+                return
+            open_fn(ident, state, mark)
+
+        self._run_async(lambda: media_capture(path), done)
+
     def _on_remap_clicked(self) -> None:
         """Открыть мастер ремапа найденных сканом секторов (W3.x)."""
         sectors = list(self._scan_summary.bad_sectors) if self._scan_summary else []
@@ -612,9 +663,23 @@ class MaintenanceView(QWidget):
             return
         from ui.wizards.remap_wizard import RemapWizard
         snap = self._store.device(self._current_path)
+        if snap is not None and snap.media_state \
+                and media_state(self._current_path) != snap.media_state:
+            # media_state — два чтения sysfs, без подпроцессов: можно
+            # синхронно. Снимок описывает другой носитель — не открываем.
+            logger.info("remap wizard refused: media at %s changed "
+                        "since snapshot", self._current_path)
+            QMessageBox.warning(
+                self, _("Внимание"),
+                _("Носитель на этом месте сменился. Ничего не стёрто. "
+                  "Если вы меняли карту — откройте мастер заново."))
+            return
         wiz = RemapWizard(
             self._current_path,
-            (snap.serial or "") if snap else "",
+            # Файлы скана называются номером носителя: для съёмного это
+            # media-…, не серийник ридера.
+            media_identity(self._current_path)
+            or ((snap.serial or "") if snap else ""),
             sectors,
             model=(snap.model or "") if snap else "",
             op_mode_mgr=self._op_mode_mgr,
@@ -632,36 +697,49 @@ class MaintenanceView(QWidget):
         """Открыть мастер проверки записью без потери данных (badblocks -n)."""
         if not self._current_path:
             return
-        from ui.wizards.badblocks_wizard import BadblocksWizard
         snap = self._store.device(self._current_path)
-        wiz = BadblocksWizard(
-            self._current_path,
-            (snap.serial or "") if snap else "",
-            model=(snap.model or "") if snap else "",
-            size_bytes=(snap.capacity_bytes or 0) if snap else 0,
-            op_mode_mgr=self._op_mode_mgr,
-            manual_required=bool(
-                getattr(self._app_cfg, "manual_mode_only", True)),
-            parent=self,
-        )
-        wiz.open_copy_wizard.connect(
-            lambda: self.copy_data_requested.emit(self._current_path))
-        self._verify_wizard = wiz
-        wiz.open()
+
+        def open_wizard(ident, state, mark):
+            from ui.wizards.badblocks_wizard import BadblocksWizard
+            wiz = BadblocksWizard(
+                self._current_path,
+                ident or ((snap.serial or "") if snap else ""),
+                model=(snap.model or "") if snap else "",
+                size_bytes=(snap.capacity_bytes or 0) if snap else 0,
+                op_mode_mgr=self._op_mode_mgr,
+                manual_required=bool(
+                    getattr(self._app_cfg, "manual_mode_only", True)),
+                media_state=state,
+                media_mark=mark,
+                parent=self,
+            )
+            wiz.open_copy_wizard.connect(
+                lambda: self.copy_data_requested.emit(self._current_path))
+            self._verify_wizard = wiz
+            wiz.open()
+
+        self._open_after_media_capture(snap, "verify wizard", open_wizard)
 
     def _on_erase_clicked(self) -> None:
         """Открыть мастер безвозвратного стирания диска."""
         snap = self._store.device(self._current_path) if self._current_path else None
         if snap is None:
             return
-        from ui.wizards.erase_wizard import EraseWizard
-        self._erase_wizard = EraseWizard(
-            snap.path, snap.serial or "", snap.capacity_bytes or 0,
-            model=snap.model or "", op_mode_mgr=self._op_mode_mgr,
-            manual_required=bool(
-                getattr(self._app_cfg, "manual_mode_only", True)),
-            helper_path=self._helper_path, parent=self)
-        self._erase_wizard.open()
+
+        def open_wizard(ident, state, mark):
+            from ui.wizards.erase_wizard import EraseWizard
+            self._erase_wizard = EraseWizard(
+                snap.path, snap.serial or "", snap.capacity_bytes or 0,
+                model=snap.model or "", op_mode_mgr=self._op_mode_mgr,
+                identity=ident,
+                media_state=state,
+                media_mark=mark,
+                manual_required=bool(
+                    getattr(self._app_cfg, "manual_mode_only", True)),
+                helper_path=self._helper_path, parent=self)
+            self._erase_wizard.open()
+
+        self._open_after_media_capture(snap, "erase wizard", open_wizard)
 
     # ------------------------------------------------------------------
     # State management

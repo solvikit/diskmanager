@@ -39,6 +39,7 @@ mkdir -p "$OPT/bin" \
          "$STAGE/usr/share/polkit-1/actions" \
          "$STAGE/usr/share/icons/hicolor/scalable/apps" \
          "$STAGE/usr/lib/systemd/system" \
+         "$STAGE/etc/logrotate.d" \
          "$STAGE/DEBIAN"
 
 echo "[build] staging application tree -> $OPT"
@@ -94,6 +95,10 @@ install -m 0644 "$ROOT/packaging/diskmanager-drivedb-update.service" \
     "$STAGE/usr/lib/systemd/system/"
 install -m 0644 "$ROOT/packaging/diskmanager-drivedb-update.timer" \
     "$STAGE/usr/lib/systemd/system/"
+# Ротация /var/log/diskmanager-helper.log (helper держит файл открытым —
+# поэтому copytruncate).
+install -m 0644 "$ROOT/packaging/diskmanager.logrotate" \
+    "$STAGE/etc/logrotate.d/diskmanager"
 
 echo "[build] verifying staged helper is byte-identical to the audited source"
 cmp -s "$ROOT/scripts/diskmanager-helper.py" \
@@ -116,6 +121,8 @@ Description: Disk health monitor and safe repair assistant (PyQt6)
  GUI stays unprivileged; privileged operations run via the pkexec
  helper allowlist installed in /usr/libexec/.
 CTRL
+# conffile: правки администратора в logrotate-конфиге переживают обновление.
+printf '/etc/logrotate.d/diskmanager\n' > "$STAGE/DEBIAN/conffiles"
 install -m 0755 "$ROOT/scripts/postinst.sh" "$STAGE/DEBIAN/postinst"
 install -m 0755 "$ROOT/scripts/postrm.sh" "$STAGE/DEBIAN/postrm"
 install -m 0755 "$ROOT/scripts/prerm.sh" "$STAGE/DEBIAN/prerm"

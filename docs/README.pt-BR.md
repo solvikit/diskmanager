@@ -25,7 +25,7 @@ Um aplicativo de desktop para Linux que acompanha a saúde dos seus discos e avi
 - **Diagnóstico** — autotestes SMART, registro de erros, cabo e porta, desgaste do SSD, temperatura
 - **Verificação da superfície** — um mapa das áreas lentas e ilegíveis; o próximo relatório mostra o que mudou
 - **Manutenção** — TRIM, verificação de sistemas de arquivos, renovação de blocos lentos, apagamento do disco antes da venda
-- **Recuperação de dados** — cópia guiada de discos com defeito com ddrescue e OpenSuperClone, detecção de pendrives falsificados (F3)
+- **Recuperação de dados** — cópia guiada de discos com defeito com ddrescue, detecção de pendrives falsificados (F3)
 - **Teste de velocidade** — medições com fio e um gráfico rápido de leitura do disco inteiro
 - **Alertas por e-mail** — uma mensagem quando um disco começa a falhar (enquanto o aplicativo está aberto)
 - **Acesso para IA (MCP)** — somente com a sua permissão e por tempo limitado. A IA nunca pode formatar, apagar ou clonar discos. Veja [SECURITY.md](../SECURITY.md) (em inglês)

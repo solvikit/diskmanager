@@ -1429,6 +1429,8 @@ def surface_scan_start_via_helper(
     serial: str,
     *,
     start_lba: Optional[int] = None,
+    media_state: Optional[str] = None,
+    media_mark: Optional[str] = None,
     helper_path: Optional[str] = None,
     logger_in: Optional[logging.Logger] = None,
 ) -> Dict[str, Any]:
@@ -1436,6 +1438,9 @@ def surface_scan_start_via_helper(
 
     start_lba — продолжить прерванный прогон с указанного LBA (helper
     выровняет вниз до границы блока и проверит meta файла результата).
+
+    media_state/media_mark — метки носителя, снятые при открытии: helper
+    отказывает с media_changed, если под именем уже другая карта.
 
     Returns {ok, pid, file} or {error}.
     """
@@ -1456,6 +1461,10 @@ def surface_scan_start_via_helper(
     ]
     if start_lba is not None:
         cmd += ["--start-lba", str(int(start_lba))]
+    if media_state is not None:
+        cmd += ["--media-state", str(media_state)]
+    if media_mark is not None:
+        cmd += ["--media-mark", str(media_mark)]
     return _run_helper_cmd(cmd, timeout=PKEXEC_AUTH_TIMEOUT_SECONDS, log=log)
 
 
@@ -1542,6 +1551,8 @@ def sector_remap_via_helper(
 
 
 def disk_erase_popen(device: str, serial: str, size: int, *,
+                     media_state: Optional[str] = None,
+                     media_mark: Optional[str] = None,
                      helper_path: Optional[str] = None):
     """Запустить стирание диска: Popen или {"error"}.
 
@@ -1555,6 +1566,10 @@ def disk_erase_popen(device: str, serial: str, size: int, *,
         return {"error": "helper_not_found"}
     cmd = ["pkexec", str(helper), "disk-erase", "--device", device,
            "--serial", serial, "--size", str(size)]
+    if media_state is not None:
+        cmd += ["--media-state", str(media_state)]
+    if media_mark is not None:
+        cmd += ["--media-mark", str(media_mark)]
     if not _op_mode_allows(cmd, "disk-erase"):
         return _op_mode_blocked("disk-erase", device, {})
     _audit.event("helper_cmd", device=device, result="started",
@@ -1571,10 +1586,15 @@ def badblocks_start_via_helper(
     device: str,
     serial: str,
     *,
+    media_state: Optional[str] = None,
+    media_mark: Optional[str] = None,
     helper_path: Optional[str] = None,
     logger_in: Optional[logging.Logger] = None,
 ) -> Dict[str, Any]:
     """Start detached non-destructive badblocks run via helper.
+
+    media_state/media_mark — метки носителя, снятые при открытии: helper
+    отказывает с media_changed, если под именем уже другая карта.
 
     Returns {ok, pid, out_file} or {error}.
     """
@@ -1593,6 +1613,10 @@ def badblocks_start_via_helper(
         "--serial",
         serial,
     ]
+    if media_state is not None:
+        cmd += ["--media-state", str(media_state)]
+    if media_mark is not None:
+        cmd += ["--media-mark", str(media_mark)]
     return _run_helper_cmd(cmd, timeout=PKEXEC_AUTH_TIMEOUT_SECONDS, log=log)
 
 

@@ -208,6 +208,8 @@ class DepInstaller(QThread):
             return _("apt-get завершился с ошибкой (rc={rc}).").format(rc=rc)
         if error == "dpkg_failed":
             return _("dpkg завершился с ошибкой (rc={rc}).").format(rc=rc)
+        if error == "deb_install_failed":
+            return _("apt-get завершился с ошибкой (rc={rc}).").format(rc=rc)
         if error == "timeout":
             return _("Установка завершилась по таймауту.")
         if error == "pkexec_not_found":

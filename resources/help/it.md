@@ -143,6 +143,8 @@ Le chiavette non comunicano il proprio stato di salute. Non è un guasto.
 - Il sistema può avvisare che lo spazio sulla chiavetta sta finendo. È normale: i file di prova vengono eliminati dopo il controllo.
 - Il test di velocità funziona con le chiavette.
 - Una scheda **Nessun dato** significa che il disco è collegato ma non è stato possibile leggerlo: si vedono modello e dimensione.
+- **Cancella disco…** in Manutenzione riempie una chiavetta o una scheda di zeri. Una scheda non ha numero di serie — la procedura guidata chiede invece di digitare il nome del disco (ad es. sdg) dall'elenco a sinistra.
+- Se hai rimosso o cambiato la scheda, riapri la procedura guidata: prima di scrivere, il programma verifica che lo stesso supporto sia ancora al suo posto e rifiuta in caso di sostituzione.
 
 ## Copie di sicurezza pianificate
 

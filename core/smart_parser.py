@@ -156,6 +156,9 @@ def _parse_temperature(data: Dict[str, Any], device_type: str) -> Optional[float
         # nvme часто в Кельвинах, нормализуем, если похоже на К
         if val and val > 200:
             val = val - 273
+        # 0 и меньше — заглушка «датчика нет» (картридеры, SAT-мосты), а не замер.
+        if val <= 0:
+            return None
         return float(val)
     except Exception:
         return None

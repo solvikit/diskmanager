@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: diskmanager\n"
-"PO-Revision-Date: 2026-12-29 17:21+0000\n"
+"PO-Revision-Date: 2026-12-30 19:21+0000\n"
 "Last-Translator: DiskManager contributors\n"
 "Language-Team: community\n"
 "Language: ko\n"
@@ -2010,8 +2010,8 @@ msgid "Копирование при отказе диска"
 msgstr "디스크 고장 시 복사"
 
 #: core/components.py
-msgid "Дополнительный способ спасти данные с сильно повреждённого диска"
-msgstr "심하게 손상된 디스크의 데이터를 구하는 다른 방법"
+msgid "Отдельная программа для сильно повреждённых дисков. Запускается отдельно, не из DiskManager"
+msgstr "심하게 손상된 디스크를 위한 별도의 프로그램입니다. DiskManager가 아니라 직접 실행합니다"
 
 #: core/components.py
 msgid "Измеряет скорость чтения и записи"
@@ -2319,8 +2319,8 @@ msgid "Официальный сайт OpenSuperClone — проверьте п�
 msgstr "OpenSuperClone 공식 사이트 — 패키지 서명을 확인하세요"
 
 #: core/dependency_checker.py
-msgid "Проверенный fallback: .deb из GitHub Releases (v2.5.0). Требуется sidecar .sha256."
-msgstr "검증된 fallback: GitHub Releases의 .deb(v2.5.0). 같은 위치에 .sha256 파일이 필요합니다."
+msgid "Проверенный fallback: .deb из GitHub Releases (v2.6.0). Требуется sidecar .sha256."
+msgstr "검증된 fallback: GitHub Releases의 .deb(v2.6.0). 같은 위치에 .sha256 파일이 필요합니다."
 
 #: core/dependency_checker.py
 msgid "One-click: GitHub Releases (verified .deb)"
@@ -2342,14 +2342,14 @@ msgstr "GitHub Releases의 .deb 직접 준비"
 msgid ""
 "Проверенный сценарий:\n"
 "1) mkdir -p /var/cache/diskmanager\n"
-"2) curl -L -o /var/cache/diskmanager/opensuperclone_2.5.0-1_amd64.deb https://github.com/ISpillMyDrink/OpenSuperClone/releases/download/v2.5.0/opensuperclone_2.5.0-1_amd64.deb\n"
-"3) sha256sum /var/cache/diskmanager/opensuperclone_2.5.0-1_amd64.deb > /var/cache/diskmanager/opensuperclone_2.5.0-1_amd64.deb.sha256\n"
+"2) curl -L -o /var/cache/diskmanager/opensuperclone_2.6-1_amd64.deb https://github.com/ISpillMyDrink/OpenSuperClone/releases/download/v2.6.0/opensuperclone_2.6-1_amd64.deb\n"
+"3) sha256sum /var/cache/diskmanager/opensuperclone_2.6-1_amd64.deb > /var/cache/diskmanager/opensuperclone_2.6-1_amd64.deb.sha256\n"
 "4) В Dependency Center выберите Local .deb и установите пакет."
 msgstr ""
 "검증된 방법:\n"
 "1) mkdir -p /var/cache/diskmanager\n"
-"2) curl -L -o /var/cache/diskmanager/opensuperclone_2.5.0-1_amd64.deb https://github.com/ISpillMyDrink/OpenSuperClone/releases/download/v2.5.0/opensuperclone_2.5.0-1_amd64.deb\n"
-"3) sha256sum /var/cache/diskmanager/opensuperclone_2.5.0-1_amd64.deb > /var/cache/diskmanager/opensuperclone_2.5.0-1_amd64.deb.sha256\n"
+"2) curl -L -o /var/cache/diskmanager/opensuperclone_2.6-1_amd64.deb https://github.com/ISpillMyDrink/OpenSuperClone/releases/download/v2.6.0/opensuperclone_2.6-1_amd64.deb\n"
+"3) sha256sum /var/cache/diskmanager/opensuperclone_2.6-1_amd64.deb > /var/cache/diskmanager/opensuperclone_2.6-1_amd64.deb.sha256\n"
 "4) Dependency Center에서 Local .deb를 선택하고 패키지를 설치하세요."
 
 #: core/dependency_checker.py
@@ -5715,8 +5715,8 @@ msgstr " 또한 DNS가 www.opensuperclone.com을 찾지 못합니다."
 
 #: ui/views/dependencies_view.py
 #, python-brace-format
-msgid "OpenSuperClone: пакет отсутствует в текущих APT-репозиториях. Используйте источник Local .deb (рекомендовано: GitHub release opensuperclone_2.5.0-1_amd64.deb) или Alt repo.{dns_note}"
-msgstr "OpenSuperClone: APT 저장소에 패키지가 없습니다. Local .deb 출처(GitHub release opensuperclone_2.5.0-1_amd64.deb 권장)나 Alt repo를 쓰세요.{dns_note}"
+msgid "OpenSuperClone: пакет отсутствует в текущих APT-репозиториях. Используйте источник Local .deb (рекомендовано: GitHub release opensuperclone_2.6-1_amd64.deb) или Alt repo.{dns_note}"
+msgstr "OpenSuperClone: APT 저장소에 패키지가 없습니다. Local .deb 출처(GitHub release opensuperclone_2.6-1_amd64.deb 권장)나 Alt repo를 쓰세요.{dns_note}"
 
 #: ui/views/dependencies_view.py
 msgid "📋 Показать справку"
@@ -7625,6 +7625,14 @@ msgstr "종합 검사 · {m}({d})"
 msgid "Проверка от {d} не закончена."
 msgstr "{d} 검사가 완료되지 않았습니다."
 
+#: ui/views/full_check_view.py ui/views/maintenance_view.py ui/views/repair_view.py ui/wizards/badblocks_wizard.py
+msgid "Внимание"
+msgstr "주의"
+
+#: ui/views/full_check_view.py ui/views/maintenance_view.py ui/wizards/erase_wizard.py
+msgid "Носитель на этом месте сменился. Ничего не стёрто. Если вы меняли карту — откройте мастер заново."
+msgstr "이 슬롯의 미디어가 교체되었습니다. 아무것도 지워지지 않았습니다. 카드를 바꿨다면 마법사를 다시 여세요."
+
 #: ui/views/full_check_view.py
 msgid "доделываю шаг…"
 msgstr "단계를 마치는 중…"
@@ -9243,10 +9251,6 @@ msgstr "🔒  자동 모드 — 작업 차단됨."
 msgid "Хорошо"
 msgstr "좋음"
 
-#: ui/views/repair_view.py ui/wizards/badblocks_wizard.py
-msgid "Внимание"
-msgstr "주의"
-
 #: ui/views/repair_view.py
 msgid "Плохо"
 msgstr "나쁨"
@@ -9593,14 +9597,6 @@ msgid "Назначение (другой диск или файл образа)
 msgstr "대상(다른 디스크 또는 이미지 파일):"
 
 #: ui/views/safe_copy_view.py
-msgid "Инструмент:"
-msgstr "도구:"
-
-#: ui/views/safe_copy_view.py
-msgid "OpenSuperClone (экспериментально)"
-msgstr "OpenSuperClone(실험적)"
-
-#: ui/views/safe_copy_view.py
 msgid "Профиль:"
 msgstr "프로필:"
 
@@ -9679,14 +9675,6 @@ msgstr "최종 보고서"
 #: ui/views/safe_copy_view.py
 msgid "Отчёт появится после завершения операции."
 msgstr "작업이 끝나면 보고서가 나타납니다."
-
-#: ui/views/safe_copy_view.py
-msgid "OpenSuperClone: минимальная интеграция v1. Используется однопроходный режим; ddrescue-профили (safe/balanced/deep) не применяются."
-msgstr "OpenSuperClone: v1에서는 최소 연동입니다. 한 번만 진행하며 ddrescue 프로필(safe/balanced/deep)은 적용되지 않습니다."
-
-#: ui/views/safe_copy_view.py
-msgid "Альтернативный инструмент копирования: работает в простом однопроходном режиме."
-msgstr "예비 복사 도구: 간단히 한 번만 진행합니다."
 
 #: ui/views/safe_copy_view.py
 msgid "ddrescue: используется профиль восстановления (safe/balanced/deep) с mapfile и пошаговыми фазами."
@@ -10963,6 +10951,10 @@ msgid "Обновите служебный модуль программы"
 msgstr "프로그램의 보조 모듈을 업데이트하세요"
 
 #: ui/widgets/surface_scan_panel.py
+msgid "Носитель на этом месте сменился — запустите проверку заново."
+msgstr "이 위치의 미디어가 바뀌었습니다 — 검사를 다시 시작하세요."
+
+#: ui/widgets/surface_scan_panel.py
 msgid "Останавливаю проверку…"
 msgstr "검사 중지 중…"
 
@@ -11028,6 +11020,10 @@ msgstr "약 {h}시간"
 #, python-brace-format
 msgid "приблизительно {h} ч {m} мин"
 msgstr "약 {h}시간 {m}분"
+
+#: ui/wizards/badblocks_wizard.py
+msgid "носитель на этом месте сменился — если вы меняли карту, откройте мастер заново"
+msgstr "이 슬롯의 미디어가 교체되었습니다 — 카드를 바꿨다면 마법사를 다시 여세요"
 
 #: ui/wizards/badblocks_wizard.py ui/wizards/remap_wizard.py
 msgid "Что это и чем рискуете"
@@ -11408,8 +11404,17 @@ msgid "Введите последние {n} знака серийного но�
 msgstr "일련번호의 마지막 {n}자를 입력하세요. 디스크의 스티커와 비교하세요:"
 
 #: ui/wizards/erase_wizard.py
+#, python-brace-format
+msgid "У этого носителя нет серийного номера. Введите имя диска «{dev}» — оно показано выше и в списке дисков:"
+msgstr "이 미디어에는 일련 번호가 없습니다. 디스크 이름 «{dev}»을(를) 입력하세요 — 위와 디스크 목록에 표시됩니다:"
+
+#: ui/wizards/erase_wizard.py
 msgid "Последние знаки серийного номера"
 msgstr "일련번호의 마지막 문자"
+
+#: ui/wizards/erase_wizard.py
+msgid "Имя диска"
+msgstr "디스크 이름"
 
 #: ui/wizards/erase_wizard.py
 msgid "Стирание"

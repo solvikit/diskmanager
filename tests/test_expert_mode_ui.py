@@ -125,7 +125,6 @@ def test_safe_copy_tool_note_plain_in_simple():
     from ui.views.safe_copy_view import SafeCopyView
 
     v = SafeCopyView(DeviceStateStore(), expert_gate=_gate(False))
-    v._tool_combo.setCurrentIndex(0)
     QApplication.processEvents()
     note = v._tool_note.text()
     assert "mapfile" not in note
@@ -138,7 +137,6 @@ def test_safe_copy_tool_note_technical_in_expert():
     from ui.views.safe_copy_view import SafeCopyView
 
     v = SafeCopyView(DeviceStateStore(), expert_gate=_gate(True))
-    v._tool_combo.setCurrentIndex(0)
     QApplication.processEvents()
     assert "mapfile" in v._tool_note.text()
     v.deleteLater()

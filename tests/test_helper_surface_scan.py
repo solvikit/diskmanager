@@ -45,7 +45,7 @@ def test_surface_scan_start_allows_non_system_mount():
     """Read-only скан пропускает несистемный маунт — доходит до serial-проверки."""
     mounts = [{"device": "/dev/sdb1", "mountpoint": "/media/user/DATA1"}]
     # serial mismatch — ранний выход до Popen: ничего не порождаем в тесте.
-    with patch.object(_HELPER, "_get_mounts_for_device", return_value=mounts),          patch.object(_HELPER, "_device_serial_smartctl", return_value="OTHER"):
+    with patch.object(_HELPER, "_get_mounts_for_device", return_value=mounts),          patch.object(_HELPER, "_device_identity", return_value="OTHER"):
         rc, payload = _capture_emit(
             _HELPER._cmd_surface_scan_start, "/dev/sdb", "S1", _log()
         )
@@ -65,10 +65,8 @@ def test_surface_scan_start_blocks_system_mount():
 
 
 def test_surface_scan_start_rejects_serial_mismatch():
-    smart_json = json.dumps({"serial_number": "REAL-SERIAL"})
     with patch.object(_HELPER, "_get_mounts_for_device", return_value=[]), \
-         patch.object(_HELPER.subprocess, "run") as mock_run:
-        mock_run.return_value = MagicMock(returncode=0, stdout=smart_json, stderr="")
+         patch.object(_HELPER, "_device_identity", return_value="REAL-SERIAL"):
         rc, payload = _capture_emit(
             _HELPER._cmd_surface_scan_start, "/dev/sda", "WRONG-SERIAL", _log()
         )
@@ -150,7 +148,7 @@ def test_surface_scan_start_serializes_concurrent_starts(tmp_path, monkeypatch):
     monkeypatch.setattr(
         _HELPER, "_system_mount_block", lambda d: (False, [])
     )
-    monkeypatch.setattr(_HELPER, "_device_serial_smartctl", lambda d: "S1")
+    monkeypatch.setattr(_HELPER, "_device_identity", lambda d: "S1")
     monkeypatch.setattr(_HELPER, "_verify_surface_session", lambda s: True)
 
     emitted, spawned = [], []
@@ -193,7 +191,7 @@ def test_surface_scan_run_fails_on_unknown_size(tmp_path, monkeypatch):
     monkeypatch.setattr(
         _HELPER, "_check_fs_repair_mount_guard", lambda d: (True, None, [])
     )
-    monkeypatch.setattr(_HELPER, "_device_serial_smartctl", lambda d: "S1")
+    monkeypatch.setattr(_HELPER, "_device_identity", lambda d: "S1")
     monkeypatch.setattr(
         _HELPER,
         "_sysfs_int",
@@ -263,7 +261,7 @@ def _patch_scan_start_env(monkeypatch, tmp_path, *, size=1_000_000):
     )
     monkeypatch.setattr(_HELPER, "_ensure_recovery_dir", lambda: None)
     monkeypatch.setattr(_HELPER, "_system_mount_block", lambda d: (False, []))
-    monkeypatch.setattr(_HELPER, "_device_serial_smartctl", lambda d: "S1")
+    monkeypatch.setattr(_HELPER, "_device_identity", lambda d: "S1")
     sysfs = {"queue/logical_block_size": 512, "size": size}
     monkeypatch.setattr(
         _HELPER, "_sysfs_int", lambda dev, rel, default: sysfs.get(rel, default)
@@ -278,7 +276,7 @@ def _patch_scan_run_env(monkeypatch, tmp_path, *, size=1_000_000):
     monkeypatch.setattr(_HELPER, "_validate_partition", lambda d: False)
     monkeypatch.setattr(_HELPER, "_ensure_recovery_dir", lambda: None)
     monkeypatch.setattr(_HELPER, "_system_mount_block", lambda d: (False, []))
-    monkeypatch.setattr(_HELPER, "_device_serial_smartctl", lambda d: "S1")
+    monkeypatch.setattr(_HELPER, "_device_identity", lambda d: "S1")
     sysfs = {
         "queue/logical_block_size": 512,
         "queue/physical_block_size": 512,

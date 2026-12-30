@@ -112,3 +112,11 @@ def test_normalize_sets_crc_growing_from_serial():
                     {"id": 199, "name": "UDMA_CRC_Error_Count", "raw": {"value": crc, "string": str(crc)}}]}}
     assert normalize_smart(raw(166))["normalized"]["udma_crc_growing"] is None
     assert normalize_smart(raw(167))["normalized"]["udma_crc_growing"] is True
+
+
+def test_normalize_temperature_zero_is_absent():
+    # Картридер отдаёт temperature.current=0 — это «датчика нет», а не 0 °C.
+    raw = {"device": {"type": "sat"}, "temperature": {"current": 0}}
+    assert normalize_smart(raw)["normalized"]["temperature_c"] is None
+    raw_neg = {"device": {"type": "sat"}, "temperature": {"current": -273}}
+    assert normalize_smart(raw_neg)["normalized"]["temperature_c"] is None

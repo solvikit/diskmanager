@@ -143,6 +143,8 @@ USB-Sticks melden ihren Zustand nicht. Das ist kein Defekt.
 - Das System meldet eventuell, dass auf dem USB-Stick der Platz knapp wird. Das ist normal: Die Testdateien werden nach der Prüfung gelöscht.
 - Der Geschwindigkeitstest funktioniert auch für USB-Sticks.
 - Eine Karte **Keine Daten** bedeutet: Das Laufwerk ist angeschlossen, ließ sich aber nicht lesen; Modell und Größe werden angezeigt.
+- **Laufwerk löschen…** unter Wartung überschreibt einen USB-Stick oder eine Speicherkarte mit Nullen. Eine Karte hat keine Seriennummer — stattdessen fordert der Assistent auf, den Datenträgernamen (z. B. sdg) aus der Liste links einzugeben.
+- Wenn Sie die Karte entnommen oder getauscht haben, öffnen Sie den Assistenten erneut: Vor dem Schreiben prüft das Programm, ob noch dasselbe Medium an dem Platz liegt, und verweigert den Vorgang bei einem Wechsel.
 
 ## Geplante Sicherungen
 

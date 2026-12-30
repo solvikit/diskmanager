@@ -247,6 +247,63 @@ class TestSurfaceScanStartResume(unittest.TestCase):
         self.assertIn("--serial", cmd)
 
 
+class TestMediaMarkForwarding(unittest.TestCase):
+    """--media-mark пробрасывается даже когда он пуст: пустая строка —
+    тоже метка (карта без разметки); None — «метку не передавали»."""
+
+    def _helper(self, mock_resolve):
+        helper = MagicMock()
+        helper.exists.return_value = True
+        helper.__str__ = lambda self: "/helper"
+        mock_resolve.return_value = helper
+
+    @patch("core.privileged_helper.shutil.which", return_value="/usr/bin/pkexec")
+    @patch("core.privileged_helper._run_helper_cmd")
+    @patch("core.privileged_helper._resolve_helper_path")
+    def test_empty_mark_sent_to_surface_scan(self, mock_resolve, mock_run, mock_which):
+        from core.privileged_helper import surface_scan_start_via_helper
+        self._helper(mock_resolve)
+        mock_run.return_value = {"ok": True}
+        surface_scan_start_via_helper("/dev/sda", "S1", media_mark="")
+        cmd = mock_run.call_args[0][0]
+        self.assertIn("--media-mark", cmd)
+        self.assertEqual(cmd[cmd.index("--media-mark") + 1], "")
+
+    @patch("core.privileged_helper.shutil.which", return_value="/usr/bin/pkexec")
+    @patch("core.privileged_helper._run_helper_cmd")
+    @patch("core.privileged_helper._resolve_helper_path")
+    def test_empty_mark_sent_to_badblocks(self, mock_resolve, mock_run, mock_which):
+        from core.privileged_helper import badblocks_start_via_helper
+        self._helper(mock_resolve)
+        mock_run.return_value = {"ok": True}
+        badblocks_start_via_helper("/dev/sda", "S1", media_mark="")
+        cmd = mock_run.call_args[0][0]
+        self.assertIn("--media-mark", cmd)
+        self.assertEqual(cmd[cmd.index("--media-mark") + 1], "")
+
+    @patch("core.privileged_helper.shutil.which", return_value="/usr/bin/pkexec")
+    @patch("core.privileged_helper.subprocess.Popen")
+    @patch("core.privileged_helper._resolve_helper_path")
+    def test_empty_mark_sent_to_disk_erase(self, mock_resolve, mock_popen, mock_which):
+        from core.privileged_helper import disk_erase_popen
+        self._helper(mock_resolve)
+        disk_erase_popen("/dev/sda", "S1", 1024, media_mark="")
+        cmd = mock_popen.call_args[0][0]
+        self.assertIn("--media-mark", cmd)
+        self.assertEqual(cmd[cmd.index("--media-mark") + 1], "")
+
+    @patch("core.privileged_helper.shutil.which", return_value="/usr/bin/pkexec")
+    @patch("core.privileged_helper._run_helper_cmd")
+    @patch("core.privileged_helper._resolve_helper_path")
+    def test_no_mark_flag_when_none(self, mock_resolve, mock_run, mock_which):
+        from core.privileged_helper import surface_scan_start_via_helper
+        self._helper(mock_resolve)
+        mock_run.return_value = {"ok": True}
+        surface_scan_start_via_helper("/dev/sda", "S1")
+        cmd = mock_run.call_args[0][0]
+        self.assertNotIn("--media-mark", cmd)
+
+
 class TestOpModeHelperGate(unittest.TestCase):
     """Последний рубеж op_mode: деструктивные helper-actions в Авто-режиме
     режутся на уровне pkexec-вызова — pkexec не должен даже запуститься."""

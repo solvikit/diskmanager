@@ -93,7 +93,16 @@ def _udisksctl_unmount(part_device: str) -> bool:
         return False
 
 
+def _err_text(code: str) -> str:
+    """Человекочитаемый код отказа helper'а; незнакомый — как есть."""
+    return {
+        "media_changed": _("носитель на этом месте сменился — если вы меняли "
+                           "карту, откройте мастер заново"),
+    }.get(code, code)
+
+
 def _default_providers(device: str, serial: str,
+                       media_state: str = "", media_mark: str = "",
                        op_mode_mgr=None, manual_required: bool = True) -> dict:
     return {
         # badblocks -n пишет паттерном на весь диск: только ручной режим
@@ -109,7 +118,11 @@ def _default_providers(device: str, serial: str,
         ),
         "disk_responds": lambda: (Path("/sys/block") / Path(device).name).exists(),
         "has_backup": lambda: False,
-        "start_scan": lambda: privileged_helper.badblocks_start_via_helper(device, serial),
+        "start_scan": lambda: privileged_helper.badblocks_start_via_helper(
+            device, serial,
+            media_state=media_state or None,
+            # Пустая метка — тоже значение: помощник сверяет её как есть.
+            media_mark=media_mark),
         "status_scan": lambda: privileged_helper.badblocks_status_via_helper(),
         "stop_scan": lambda expect_pid=None: (
             privileged_helper.badblocks_stop_via_helper(expect_pid=expect_pid)
@@ -558,7 +571,7 @@ class _RunStep(WizardStep):
             self.result = res if isinstance(res, dict) else {"ok": False}
             self._append(
                 _("Не удалось запустить проверку: {e}").format(
-                    e=self.result.get("error", "unknown")
+                    e=_err_text(str(self.result.get("error", "unknown")))
                 )
             )
             self._finish()
@@ -799,7 +812,8 @@ class _ResultStep(WizardStep):
                 )
             else:
                 self.body.setText(
-                    _("Причина: {e}").format(e=result.get("error", "unknown"))
+                    _("Причина: {e}").format(
+                        e=_err_text(str(result.get("error", "unknown"))))
                 )
             return
         note = result.get("note")
@@ -946,10 +960,12 @@ class BadblocksWizard(GuidedWizard):
         stop_timeout: float = 90.0,
         op_mode_mgr=None,
         manual_required: bool = True,
+        media_state: str = "",
+        media_mark: str = "",
         parent: Optional[QWidget] = None,
     ) -> None:
         merged = _default_providers(
-            device, serial,
+            device, serial, media_state=media_state, media_mark=media_mark,
             op_mode_mgr=op_mode_mgr, manual_required=manual_required)
         merged.update(providers or {})
 

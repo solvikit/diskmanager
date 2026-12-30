@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import logging
 import shutil
+import subprocess
 from dataclasses import dataclass, field
 from enum import Enum
 from core.i18n import _
@@ -61,6 +62,16 @@ class InstallSource:
     risk_note: str = "" # displayed risk/origin note
 
 
+def _half_configured(package: str) -> bool:
+    try:
+        proc = subprocess.run(
+            ["dpkg-query", "-W", "-f", "${db:Status-Status}", package],
+            capture_output=True, text=True, timeout=5, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return proc.stdout.strip() in ("half-configured", "half-installed", "unpacked")
+
+
 @dataclass
 class DependencyItem:
     """Structured description and live status of a single system dependency."""
@@ -77,7 +88,9 @@ class DependencyItem:
     def refresh(self) -> None:
         """Update status by probing the binary via shutil.which."""
         found = shutil.which(self.binary)
-        if found:
+        # Файл на месте, но пакет не донастроен (не собрался модуль ядра):
+        # показываем как отсутствующий, чтобы была кнопка «Установить».
+        if found and not (self.binary == "opensuperclone" and _half_configured(self.binary)):
             self.status = DepStatus.INSTALLED
             self.path = found
         else:
@@ -256,8 +269,8 @@ _DEPENDENCY_REGISTRY: list[DependencyItem] = [
             _alt("opensuperclone",
                  _("Официальный сайт OpenSuperClone — проверьте подпись пакета"),
                  "https://www.opensuperclone.com/dists"),
-            _deb("/var/cache/diskmanager/opensuperclone_2.5.0-1_amd64.deb",
-                 _("Проверенный fallback: .deb из GitHub Releases (v2.5.0). Требуется sidecar .sha256.")),
+            _deb("/var/cache/diskmanager/opensuperclone_2.6-1_amd64.deb",
+                 _("Проверенный fallback: .deb из GitHub Releases (v2.6.0). Требуется sidecar .sha256.")),
             InstallSource(
                 label=_("One-click: GitHub Releases (verified .deb)"),
                 source_type="verified_deb",
@@ -273,10 +286,10 @@ _DEPENDENCY_REGISTRY: list[DependencyItem] = [
                 risk_note=_(
                     "Проверенный сценарий:\n"
                     "1) mkdir -p /var/cache/diskmanager\n"
-                    "2) curl -L -o /var/cache/diskmanager/opensuperclone_2.5.0-1_amd64.deb "
-                    "https://github.com/ISpillMyDrink/OpenSuperClone/releases/download/v2.5.0/opensuperclone_2.5.0-1_amd64.deb\n"
-                    "3) sha256sum /var/cache/diskmanager/opensuperclone_2.5.0-1_amd64.deb > "
-                    "/var/cache/diskmanager/opensuperclone_2.5.0-1_amd64.deb.sha256\n"
+                    "2) curl -L -o /var/cache/diskmanager/opensuperclone_2.6-1_amd64.deb "
+                    "https://github.com/ISpillMyDrink/OpenSuperClone/releases/download/v2.6.0/opensuperclone_2.6-1_amd64.deb\n"
+                    "3) sha256sum /var/cache/diskmanager/opensuperclone_2.6-1_amd64.deb > "
+                    "/var/cache/diskmanager/opensuperclone_2.6-1_amd64.deb.sha256\n"
                     "4) В Dependency Center выберите Local .deb и установите пакет."
                 ),
             ),

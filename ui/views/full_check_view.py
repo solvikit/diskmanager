@@ -26,6 +26,7 @@ from PyQt6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QMessageBox,
     QProgressBar,
     QPushButton,
     QScrollArea,
@@ -68,6 +69,7 @@ from core.full_check_steps import (
 )
 from core.health_gatekeeper import evaluate as gk_evaluate
 from core.i18n import _
+from core.media_identity import media_capture
 from core.maintenance_manager import CallWorker
 from ui import report_actions
 from ui.theme_helpers import semantic, secondary_button_qss
@@ -1206,21 +1208,52 @@ class FullCheckView(QWidget):
         """Мастер проверки записью без потери данных (badblocks -n)."""
         if not self._device:
             return
-        from ui.wizards.badblocks_wizard import BadblocksWizard
+        device = self._device
         snap = self._snap
-        wiz = BadblocksWizard(
-            self._device, self._serial,
-            model=getattr(snap, "model", "") or "",
-            size_bytes=getattr(snap, "capacity_bytes", 0) or 0,
-            op_mode_mgr=self._op_mode_mgr,
-            manual_required=bool(
-                getattr(self._app_cfg, "manual_mode_only", True)),
-            parent=self,
-        )
-        wiz.open_copy_wizard.connect(
-            lambda: self.safe_copy_requested.emit(self._device))
-        self._verify_wizard = wiz
-        wiz.open()
+        snap_state = getattr(snap, "media_state", "") or ""
+
+        def done(marks):
+            # Снимок описывает другой носитель (карту сменили, стор ещё
+            # не обновился) или носитель сменили прямо во время сбора
+            # меток — мастер со «старыми» данными не открываем, но
+            # отказ показываем: без ответа кнопка выглядит сломанной.
+            if self._device != device:
+                return
+            if marks is None:
+                logger.info("verify wizard refused: media marks "
+                            "unavailable at %s", device)
+                QMessageBox.warning(
+                    self, _("Внимание"),
+                    _("Носитель на этом месте сменился. Ничего не стёрто. "
+                      "Если вы меняли карту — откройте мастер заново."))
+                return
+            ident, state, mark = marks
+            if snap_state and state != snap_state:
+                logger.info("verify wizard refused: media at %s changed "
+                            "since snapshot", device)
+                QMessageBox.warning(
+                    self, _("Внимание"),
+                    _("Носитель на этом месте сменился. Ничего не стёрто. "
+                      "Если вы меняли карту — откройте мастер заново."))
+                return
+            from ui.wizards.badblocks_wizard import BadblocksWizard
+            wiz = BadblocksWizard(
+                device, ident or self._serial,
+                model=getattr(snap, "model", "") or "",
+                size_bytes=getattr(snap, "capacity_bytes", 0) or 0,
+                op_mode_mgr=self._op_mode_mgr,
+                manual_required=bool(
+                    getattr(self._app_cfg, "manual_mode_only", True)),
+                media_state=state,
+                media_mark=mark,
+                parent=self,
+            )
+            wiz.open_copy_wizard.connect(
+                lambda: self.safe_copy_requested.emit(device))
+            self._verify_wizard = wiz
+            wiz.open()
+
+        self._run_async(lambda: media_capture(device), done)
 
     def _update_safe_copy(self) -> None:
         health = getattr(self._snap, "health_status", "") or ""

@@ -96,6 +96,7 @@ class DeviceSnapshot:
     counter_growth: Optional[dict] = None       # счётчик растёт? {"realloc_growing": bool|None}
     volumes: List[dict] = field(default_factory=list)  # core.mounts.disk_volumes
     selftest_log: Optional[list] = None         # журнал самотестов диска (extract_ata_selftest_log)
+    media_state: str = ""                       # <diskseq>-<size> sysfs на момент снимка
 
     def get_hardware_fault(self) -> Optional[dict]:
         return self.hardware_fault
@@ -312,6 +313,17 @@ class DeviceStateStore(QObject):
         serial = serial or kernel_serial
         capacity = capacity or kernel_bytes
 
+        # Состояние носителя на момент снимка: мастера записи сверяют его
+        # с живым sysfs — замена карты до обновления стора видна сразу.
+        mstate = ""
+        try:
+            _ds = (_SYS_BLOCK / dev_name / "diskseq").read_text().strip()
+            _sz = (_SYS_BLOCK / dev_name / "size").read_text().strip()
+            if _ds.isdigit() and _sz.isdigit():
+                mstate = f"{_ds}-{_sz}"
+        except OSError:
+            pass
+
         # Health
         # Keep window status fully aligned with tray logic by reusing
         # DiskDevice -> SmartThresholds evaluation path.
@@ -360,9 +372,14 @@ class DeviceStateStore(QObject):
             temp_info = smart.get("temperature", {})
             if isinstance(temp_info, dict) and "current" in temp_info:
                 try:
-                    temp_c = float(temp_info["current"])
+                    raw_temp = float(temp_info["current"])
+                    if raw_temp > 0:
+                        temp_c = raw_temp
                 except (TypeError, ValueError):
                     pass
+        # У флешки в картридере «температура» — ответ USB-моста, а не датчика носителя.
+        if device_type == "Flash":
+            temp_c = None
 
         # Power-on hours
         poh: Optional[int] = None
@@ -458,4 +475,5 @@ class DeviceStateStore(QObject):
             error_log=extract_ata_error_log(smart),
             counter_growth=_dev.counter_growth() if _dev is not None else None,
             selftest_log=extract_ata_selftest_log(smart) or None,
+            media_state=mstate,
         )

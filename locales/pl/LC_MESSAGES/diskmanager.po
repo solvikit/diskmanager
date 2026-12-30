@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: diskmanager\n"
-"PO-Revision-Date: 2026-12-29 17:21+0000\n"
+"PO-Revision-Date: 2026-12-30 19:21+0000\n"
 "Last-Translator: DiskManager contributors\n"
 "Language-Team: community\n"
 "Language: pl\n"
@@ -2010,8 +2010,8 @@ msgid "Копирование при отказе диска"
 msgstr "Kopiowanie przy awarii dysku"
 
 #: core/components.py
-msgid "Дополнительный способ спасти данные с сильно повреждённого диска"
-msgstr "Inny sposób ratowania danych z mocno uszkodzonych dysków"
+msgid "Отдельная программа для сильно повреждённых дисков. Запускается отдельно, не из DiskManager"
+msgstr "Osobny program do mocno uszkodzonych dysków. Uruchamia się go oddzielnie, nie z DiskManagera"
 
 #: core/components.py
 msgid "Измеряет скорость чтения и записи"
@@ -2319,8 +2319,8 @@ msgid "Официальный сайт OpenSuperClone — проверьте п�
 msgstr "Oficjalna strona OpenSuperClone — sprawdź podpis pakietu"
 
 #: core/dependency_checker.py
-msgid "Проверенный fallback: .deb из GitHub Releases (v2.5.0). Требуется sidecar .sha256."
-msgstr "Sprawdzony fallback: .deb z GitHub Releases (v2.5.0). Obok wymagany jest plik .sha256."
+msgid "Проверенный fallback: .deb из GitHub Releases (v2.6.0). Требуется sidecar .sha256."
+msgstr "Sprawdzony fallback: .deb z GitHub Releases (v2.6.0). Obok wymagany jest plik .sha256."
 
 #: core/dependency_checker.py
 msgid "One-click: GitHub Releases (verified .deb)"
@@ -2342,14 +2342,14 @@ msgstr "Ręcznie przygotuj .deb z GitHub Releases"
 msgid ""
 "Проверенный сценарий:\n"
 "1) mkdir -p /var/cache/diskmanager\n"
-"2) curl -L -o /var/cache/diskmanager/opensuperclone_2.5.0-1_amd64.deb https://github.com/ISpillMyDrink/OpenSuperClone/releases/download/v2.5.0/opensuperclone_2.5.0-1_amd64.deb\n"
-"3) sha256sum /var/cache/diskmanager/opensuperclone_2.5.0-1_amd64.deb > /var/cache/diskmanager/opensuperclone_2.5.0-1_amd64.deb.sha256\n"
+"2) curl -L -o /var/cache/diskmanager/opensuperclone_2.6-1_amd64.deb https://github.com/ISpillMyDrink/OpenSuperClone/releases/download/v2.6.0/opensuperclone_2.6-1_amd64.deb\n"
+"3) sha256sum /var/cache/diskmanager/opensuperclone_2.6-1_amd64.deb > /var/cache/diskmanager/opensuperclone_2.6-1_amd64.deb.sha256\n"
 "4) В Dependency Center выберите Local .deb и установите пакет."
 msgstr ""
 "Sprawdzony sposób:\n"
 "1) mkdir -p /var/cache/diskmanager\n"
-"2) curl -L -o /var/cache/diskmanager/opensuperclone_2.5.0-1_amd64.deb https://github.com/ISpillMyDrink/OpenSuperClone/releases/download/v2.5.0/opensuperclone_2.5.0-1_amd64.deb\n"
-"3) sha256sum /var/cache/diskmanager/opensuperclone_2.5.0-1_amd64.deb > /var/cache/diskmanager/opensuperclone_2.5.0-1_amd64.deb.sha256\n"
+"2) curl -L -o /var/cache/diskmanager/opensuperclone_2.6-1_amd64.deb https://github.com/ISpillMyDrink/OpenSuperClone/releases/download/v2.6.0/opensuperclone_2.6-1_amd64.deb\n"
+"3) sha256sum /var/cache/diskmanager/opensuperclone_2.6-1_amd64.deb > /var/cache/diskmanager/opensuperclone_2.6-1_amd64.deb.sha256\n"
 "4) W Dependency Center wybierz Local .deb i zainstaluj pakiet."
 
 #: core/dependency_checker.py
@@ -5715,8 +5715,8 @@ msgstr " Ponadto nazwa DNS www.opensuperclone.com nie jest rozpoznawana."
 
 #: ui/views/dependencies_view.py
 #, python-brace-format
-msgid "OpenSuperClone: пакет отсутствует в текущих APT-репозиториях. Используйте источник Local .deb (рекомендовано: GitHub release opensuperclone_2.5.0-1_amd64.deb) или Alt repo.{dns_note}"
-msgstr "OpenSuperClone: pakietu nie ma w Twoich repozytoriach APT. Użyj źródła Local .deb (zalecane: GitHub release opensuperclone_2.5.0-1_amd64.deb) lub Alt repo.{dns_note}"
+msgid "OpenSuperClone: пакет отсутствует в текущих APT-репозиториях. Используйте источник Local .deb (рекомендовано: GitHub release opensuperclone_2.6-1_amd64.deb) или Alt repo.{dns_note}"
+msgstr "OpenSuperClone: pakietu nie ma w Twoich repozytoriach APT. Użyj źródła Local .deb (zalecane: GitHub release opensuperclone_2.6-1_amd64.deb) lub Alt repo.{dns_note}"
 
 #: ui/views/dependencies_view.py
 msgid "📋 Показать справку"
@@ -7625,6 +7625,14 @@ msgstr "Pełne sprawdzenie · {m} ({d})"
 msgid "Проверка от {d} не закончена."
 msgstr "Sprawdzanie z {d} nie zostało ukończone."
 
+#: ui/views/full_check_view.py ui/views/maintenance_view.py ui/views/repair_view.py ui/wizards/badblocks_wizard.py
+msgid "Внимание"
+msgstr "Uwaga"
+
+#: ui/views/full_check_view.py ui/views/maintenance_view.py ui/wizards/erase_wizard.py
+msgid "Носитель на этом месте сменился. Ничего не стёрто. Если вы меняли карту — откройте мастер заново."
+msgstr "Nośnik w tym gnieździe został podmieniony. Nic nie zostało wymazane. Jeśli wymieniłeś kartę, otwórz kreator ponownie."
+
 #: ui/views/full_check_view.py
 msgid "доделываю шаг…"
 msgstr "Kończenie kroku…"
@@ -9243,10 +9251,6 @@ msgstr "🔒  Tryb Auto — operacje zablokowane."
 msgid "Хорошо"
 msgstr "Dobry"
 
-#: ui/views/repair_view.py ui/wizards/badblocks_wizard.py
-msgid "Внимание"
-msgstr "Uwaga"
-
 #: ui/views/repair_view.py
 msgid "Плохо"
 msgstr "Zły"
@@ -9593,14 +9597,6 @@ msgid "Назначение (другой диск или файл образа)
 msgstr "Cel (inny dysk lub plik obrazu):"
 
 #: ui/views/safe_copy_view.py
-msgid "Инструмент:"
-msgstr "Narzędzie:"
-
-#: ui/views/safe_copy_view.py
-msgid "OpenSuperClone (экспериментально)"
-msgstr "OpenSuperClone (eksperymentalne)"
-
-#: ui/views/safe_copy_view.py
 msgid "Профиль:"
 msgstr "Profil:"
 
@@ -9679,14 +9675,6 @@ msgstr "Raport końcowy"
 #: ui/views/safe_copy_view.py
 msgid "Отчёт появится после завершения операции."
 msgstr "Raport pojawi się po zakończeniu operacji."
-
-#: ui/views/safe_copy_view.py
-msgid "OpenSuperClone: минимальная интеграция v1. Используется однопроходный режим; ddrescue-профили (safe/balanced/deep) не применяются."
-msgstr "OpenSuperClone: minimalna integracja v1. Jeden przebieg; profile ddrescue (safe/balanced/deep) nie obowiązują."
-
-#: ui/views/safe_copy_view.py
-msgid "Альтернативный инструмент копирования: работает в простом однопроходном режиме."
-msgstr "Inne narzędzie kopiowania: działa prosto, jednym przebiegiem."
 
 #: ui/views/safe_copy_view.py
 msgid "ddrescue: используется профиль восстановления (safe/balanced/deep) с mapfile и пошаговыми фазами."
@@ -10963,6 +10951,10 @@ msgid "Обновите служебный модуль программы"
 msgstr "Zaktualizuj moduł usługowy programu"
 
 #: ui/widgets/surface_scan_panel.py
+msgid "Носитель на этом месте сменился — запустите проверку заново."
+msgstr "Nośnik w tym miejscu zmienił się — uruchom sprawdzanie ponownie."
+
+#: ui/widgets/surface_scan_panel.py
 msgid "Останавливаю проверку…"
 msgstr "Zatrzymywanie sprawdzania…"
 
@@ -11028,6 +11020,10 @@ msgstr "około {h} godz."
 #, python-brace-format
 msgid "приблизительно {h} ч {m} мин"
 msgstr "około {h} godz. {m} min"
+
+#: ui/wizards/badblocks_wizard.py
+msgid "носитель на этом месте сменился — если вы меняли карту, откройте мастер заново"
+msgstr "nośnik w tym gnieździe został podmieniony — jeśli wymieniłeś kartę, otwórz kreator ponownie"
 
 #: ui/wizards/badblocks_wizard.py ui/wizards/remap_wizard.py
 msgid "Что это и чем рискуете"
@@ -11408,8 +11404,17 @@ msgid "Введите последние {n} знака серийного но�
 msgstr "Wpisz ostatnie znaki numeru seryjnego ({n}) — porównaj je z naklejką na dysku:"
 
 #: ui/wizards/erase_wizard.py
+#, python-brace-format
+msgid "У этого носителя нет серийного номера. Введите имя диска «{dev}» — оно показано выше и в списке дисков:"
+msgstr "Ten nośnik nie ma numeru seryjnego. Wpisz nazwę dysku «{dev}» — jest pokazana powyżej i na liście dysków:"
+
+#: ui/wizards/erase_wizard.py
 msgid "Последние знаки серийного номера"
 msgstr "Ostatnie znaki numeru seryjnego"
+
+#: ui/wizards/erase_wizard.py
+msgid "Имя диска"
+msgstr "Nazwa dysku"
 
 #: ui/wizards/erase_wizard.py
 msgid "Стирание"

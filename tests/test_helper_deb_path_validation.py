@@ -113,22 +113,31 @@ class TestInstallLocalDebGate:
         assert rc == 2
         assert payload["error"] == "path_not_allowlisted"
 
-    def test_dpkg_called_via_proc_fd(self, tmp_path):
-        """dpkg must receive /proc/self/fd/N (TOCTOU-safe), not the raw path."""
+    def test_apt_installs_verified_private_copy(self, tmp_path):
+        """apt-get получает проверенную копию (не исходный путь) и не удаляет пакеты."""
         deb = tmp_path / "pkg.deb"
         deb.write_bytes(b"fake-deb")
         import hashlib as _h
         (tmp_path / "pkg.deb.sha256").write_text(_h.sha256(b"fake-deb").hexdigest())
         with patch.object(_helper, "_DEB_CACHE_BASE", str(tmp_path)), \
              patch.object(_helper, "subprocess") as mock_sp:
-            mock_sp.run.return_value = MagicMock(returncode=0, stdout="ok", stderr="")
+            seen = []
+
+            def fake_run(argv, **_kw):
+                seen.append((argv, Path(argv[-1]).read_bytes(),
+                             Path(argv[-1]).parent.stat().st_mode & 0o777))
+                return MagicMock(returncode=0, stdout="ok", stderr="")
+
+            mock_sp.run.side_effect = fake_run
             rc, payload = _capture(
                 _helper._cmd_install_local_deb, str(deb), _make_logger())
         assert rc == 0, payload
-        argv = mock_sp.run.call_args[0][0]
-        assert argv[:2] == ["dpkg", "--install"]
-        assert argv[2].startswith("/proc/self/fd/")
-        assert str(deb) not in argv
+        argv, content, dir_mode = seen[0]
+        assert argv[:-1] == ["apt-get", "install", "-y", "--no-remove"]
+        assert argv[-1].endswith("/pkg.deb") and argv[-1] != str(deb)
+        assert content == b"fake-deb"
+        assert dir_mode == 0o700
+        assert not Path(argv[-1]).parent.exists()  # копия убрана
 
 
 # ---------------------------------------------------------------------------

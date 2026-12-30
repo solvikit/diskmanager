@@ -143,6 +143,8 @@ USB bellekler kendi sağlık durumunu bildirmez. Bu bir arıza değildir.
 - Sistem, USB bellekte yer kalmadığı konusunda uyarabilir. Bu normaldir: deneme dosyaları denetimden sonra silinir.
 - Hız testi USB belleklerde çalışır.
 - **Veri yok** kartı, diskin bağlı olduğu ama okunamadığı anlamına gelir: model ve boyut gösterilir.
+- Bakım bölümündeki **Diski sil…**, USB belleği veya hafıza kartını sıfırlarla doldurur. Kartın seri numarası yoktur — sihirbaz bunun yerine soldaki listeden disk adını (ör. sdg) yazmanızı ister.
+- Kartı çıkardıysanız veya değiştirdiyseniz sihirbazı yeniden açın: yazmadan önce program aynı ortamın hâlâ yerinde olduğunu denetler ve değişmişse reddeder.
 
 ## Zamanlanmış yedekleme
 

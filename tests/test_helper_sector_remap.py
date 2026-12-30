@@ -73,7 +73,7 @@ def test_scan_bad_sectors_reads_ndjson(tmp_path, monkeypatch):
 
 def test_sector_remap_cmd_rejects_serial_mismatch(tmp_path, monkeypatch):
     monkeypatch.setattr(_HELPER, "_RECOVERY_DIR", tmp_path)
-    with patch.object(_HELPER, "_device_serial_smartctl", return_value="REAL"), \
+    with patch.object(_HELPER, "_device_identity", return_value="REAL"), \
          patch.object(_HELPER, "_get_mounts_for_device", return_value=[]):
         rc, payload = _capture_emit(
             _HELPER._cmd_sector_remap, "/dev/sdb", "WRONG", 19, False, _log()
@@ -83,12 +83,42 @@ def test_sector_remap_cmd_rejects_serial_mismatch(tmp_path, monkeypatch):
     assert payload["error"] == "serial_mismatch"
 
 
+def test_sector_remap_cmd_accepts_media_identity(tmp_path, monkeypatch):
+    """Съёмный диск: UI шлёт media-… — серийник сверяется с
+    _device_identity, а scan-файл ищется под тем же номером (scan пишет
+    по media-identity, не по серийнику ридера)."""
+    monkeypatch.setattr(_HELPER, "_RECOVERY_DIR", tmp_path)
+    monkeypatch.setattr(_HELPER, "_SURFACE_DIR", tmp_path)
+    (tmp_path / "sdz.media-9-100-b1.ndjson").write_text(
+        '{"kind": "sector", "lba": 19, "error": "x"}\n'
+    )
+    monkeypatch.setattr(
+        _HELPER, "_sysfs_int", lambda dev, rel, default: 512)
+    monkeypatch.setattr(_HELPER, "_device_via_usb", lambda d: False)
+    fake_dev = tmp_path / "fake-dev"
+    fake_dev.write_bytes(b"\x00" * 8192)
+    monkeypatch.setattr(
+        _HELPER, "_open_device_excl", lambda d: os.open(str(fake_dev), os.O_RDWR))
+    monkeypatch.setattr(_HELPER, "_device_path_same", lambda fd, d: True)
+    monkeypatch.setattr(_HELPER, "_pread_probe_sector", lambda fd, lba: "eio")
+    with patch.object(_HELPER, "_device_identity", return_value="media-9-100-b1"), \
+         patch.object(_HELPER, "_device_serial_smartctl", return_value="READER-SN"), \
+         patch.object(_HELPER, "_get_mounts_for_device", return_value=[]), \
+         patch.object(_HELPER.subprocess, "run",
+                      return_value=MagicMock(returncode=0, stdout="", stderr="")):
+        rc, payload = _capture_emit(
+            _HELPER._cmd_sector_remap, "/dev/sdz", "media-9-100-b1", 19, True, _log()
+        )
+    assert rc == 0 and payload["ok"] is True
+    assert payload["results"] == [{"lba": 19, "action": "skipped_readable"}]
+
+
 def test_sector_remap_cmd_rejects_mounted(tmp_path, monkeypatch):
     monkeypatch.setattr(_HELPER, "_RECOVERY_DIR", tmp_path)
     monkeypatch.setattr(_HELPER, "_SURFACE_DIR", tmp_path)
     monkeypatch.setattr(_HELPER, "_device_via_usb", lambda d: False)
     mounts = [{"device": "/dev/sdb1", "mountpoint": "/mnt/data"}]
-    with patch.object(_HELPER, "_device_serial_smartctl", return_value="SN1"), \
+    with patch.object(_HELPER, "_device_identity", return_value="SN1"), \
          patch.object(_HELPER, "_get_mounts_for_device", return_value=mounts):
         rc, payload = _capture_emit(
             _HELPER._cmd_sector_remap, "/dev/sdb", "SN1", 19, False, _log()
@@ -139,7 +169,7 @@ def test_sector_remap_cmd_remaps_group(tmp_path, monkeypatch):
             return MagicMock(returncode=0, stdout="data", stderr="")
         return MagicMock(returncode=0, stdout="", stderr="")
 
-    with patch.object(_HELPER, "_device_serial_smartctl", return_value="SN1"), \
+    with patch.object(_HELPER, "_device_identity", return_value="SN1"), \
          patch.object(_HELPER, "_get_mounts_for_device", return_value=[]), \
          patch.object(_HELPER.subprocess, "run", side_effect=fake_run):
         rc, payload = _capture_emit(
@@ -203,7 +233,7 @@ def test_remap_writes_only_confirmed_lbas(tmp_path, monkeypatch):
             return MagicMock(returncode=1, stdout="", stderr="err")
         return MagicMock(returncode=0, stdout="ok", stderr="")
 
-    with patch.object(_HELPER, "_device_serial_smartctl", return_value="SN1"), \
+    with patch.object(_HELPER, "_device_identity", return_value="SN1"), \
          patch.object(_HELPER, "_get_mounts_for_device", return_value=[]), \
          patch.object(_HELPER.subprocess, "run", side_effect=fake_run):
         rc, payload = _capture_emit(
@@ -239,7 +269,7 @@ def test_remap_rechecks_mounts_before_write(tmp_path, monkeypatch):
         calls.append(argv)
         return MagicMock(returncode=0, stdout="", stderr="")
 
-    with patch.object(_HELPER, "_device_serial_smartctl", return_value="SN1"), \
+    with patch.object(_HELPER, "_device_identity", return_value="SN1"), \
          patch.object(_HELPER, "_get_mounts_for_device", side_effect=mounts), \
          patch.object(_HELPER.subprocess, "run", side_effect=fake_run):
         rc, payload = _capture_emit(
@@ -262,7 +292,7 @@ def test_remap_device_busy_when_lock_held(tmp_path, monkeypatch):
     fd = lock_path.open("w")
     fcntl.flock(fd, fcntl.LOCK_EX)
     try:
-        with patch.object(_HELPER, "_device_serial_smartctl", return_value="SN1"), \
+        with patch.object(_HELPER, "_device_identity", return_value="SN1"), \
              patch.object(_HELPER, "_get_mounts_for_device", return_value=[]):
             rc, payload = _capture_emit(
                 _HELPER._cmd_sector_remap, "/dev/sdb", "SN1", 19, False, _log()
@@ -350,7 +380,7 @@ def test_remap_rechecks_mounts_after_failed_read(tmp_path, monkeypatch):
             return MagicMock(returncode=1, stdout="", stderr="i/o error")
         return MagicMock(returncode=0, stdout="", stderr="")
 
-    with patch.object(_HELPER, "_device_serial_smartctl", return_value="SN1"), \
+    with patch.object(_HELPER, "_device_identity", return_value="SN1"), \
          patch.object(_HELPER, "_get_mounts_for_device", side_effect=mounts), \
          patch.object(_HELPER.subprocess, "run", side_effect=fake_run):
         rc, payload = _capture_emit(
@@ -377,7 +407,7 @@ def test_scan_run_refused_while_op_lock_held(tmp_path, monkeypatch):
     monkeypatch.setattr(
         _HELPER, "_system_mount_block", lambda d: (False, [])
     )
-    monkeypatch.setattr(_HELPER, "_device_serial_smartctl", lambda d: "S1")
+    monkeypatch.setattr(_HELPER, "_device_identity", lambda d: "S1")
     # безопасность: никогда не доходить до реального чтения /dev/sda —
     # scan loop заглушен, size>0 чтобы дойти до точки захвата lock'а.
     sysfs = {"queue/logical_block_size": 512, "queue/physical_block_size": 512,
@@ -519,7 +549,7 @@ def test_scan_run_refusal_writes_status(tmp_path, monkeypatch):
     monkeypatch.setattr(
         _HELPER, "_system_mount_block", lambda d: (False, [])
     )
-    monkeypatch.setattr(_HELPER, "_device_serial_smartctl", lambda d: "S1")
+    monkeypatch.setattr(_HELPER, "_device_identity", lambda d: "S1")
     sysfs = {"queue/logical_block_size": 512, "queue/physical_block_size": 512,
              "size": 100}
     monkeypatch.setattr(
@@ -563,7 +593,7 @@ def _scan_env(tmp_path, monkeypatch, sysfs=None, serial="S1"):
     monkeypatch.setattr(_HELPER, "_validate_partition", lambda d: False)
     monkeypatch.setattr(
         _HELPER, "_system_mount_block", lambda d: (False, []))
-    monkeypatch.setattr(_HELPER, "_device_serial_smartctl", lambda d: serial)
+    monkeypatch.setattr(_HELPER, "_device_identity", lambda d: serial)
     sysfs = sysfs or {"queue/logical_block_size": 512,
                       "queue/physical_block_size": 512, "size": 100}
     monkeypatch.setattr(
@@ -1000,7 +1030,7 @@ def test_remap_rejects_non512_logical(tmp_path, monkeypatch):
             "queue/logical_block_size": 4096,
             "queue/physical_block_size": 4096,
         }.get(rel, default))
-    with patch.object(_HELPER, "_device_serial_smartctl", return_value="SN1"), \
+    with patch.object(_HELPER, "_device_identity", return_value="SN1"), \
          patch.object(_HELPER, "_get_mounts_for_device", return_value=[]):
         rc, payload = _capture_emit(
             _HELPER._cmd_sector_remap, "/dev/sdb", "SN1", 19, False, _log())
@@ -1019,7 +1049,7 @@ def test_remap_aborts_when_device_repointed(tmp_path, monkeypatch):
         calls.append(argv)
         return MagicMock(returncode=1, stdout="", stderr="i/o error")
 
-    with patch.object(_HELPER, "_device_serial_smartctl", return_value="SN1"), \
+    with patch.object(_HELPER, "_device_identity", return_value="SN1"), \
          patch.object(_HELPER, "_get_mounts_for_device", return_value=[]), \
          patch.object(_HELPER.subprocess, "run", side_effect=fake_run):
         rc, payload = _capture_emit(
@@ -1043,7 +1073,7 @@ def test_remap_rechecks_serial_after_excl_open(tmp_path, monkeypatch):
         calls.append(argv)
         return MagicMock(returncode=0, stdout="", stderr="")
 
-    with patch.object(_HELPER, "_device_serial_smartctl",
+    with patch.object(_HELPER, "_device_identity",
                       side_effect=lambda d: next(serials)), \
          patch.object(_HELPER, "_get_mounts_for_device", return_value=[]), \
          patch.object(_HELPER.subprocess, "run", side_effect=fake_run):
@@ -1084,7 +1114,7 @@ def test_remap_uses_pinned_fd_for_hdparm(tmp_path, monkeypatch):
         calls.append((argv, kw))
         return MagicMock(returncode=0, stdout="data", stderr="")
 
-    with patch.object(_HELPER, "_device_serial_smartctl", return_value="SN1"), \
+    with patch.object(_HELPER, "_device_identity", return_value="SN1"), \
          patch.object(_HELPER, "_get_mounts_for_device", return_value=[]), \
          patch.object(_HELPER.subprocess, "run", side_effect=fake_run):
         rc, payload = _capture_emit(
@@ -1124,7 +1154,7 @@ def test_remap_refuses_write_on_read_timeout(tmp_path, monkeypatch):
             raise _HELPER.subprocess.TimeoutExpired(cmd=argv, timeout=30)
         return MagicMock(returncode=0, stdout="", stderr="")
 
-    with patch.object(_HELPER, "_device_serial_smartctl", return_value="SN1"), \
+    with patch.object(_HELPER, "_device_identity", return_value="SN1"), \
          patch.object(_HELPER, "_get_mounts_for_device", return_value=[]), \
          patch.object(_HELPER.subprocess, "run", side_effect=fake_run):
         rc, payload = _capture_emit(
@@ -1168,7 +1198,7 @@ def test_remap_proceeds_on_media_error(tmp_path, monkeypatch):
             return MagicMock(returncode=0, stdout="data", stderr="")
         return MagicMock(returncode=0, stdout="", stderr="")
 
-    with patch.object(_HELPER, "_device_serial_smartctl", return_value="SN1"), \
+    with patch.object(_HELPER, "_device_identity", return_value="SN1"), \
          patch.object(_HELPER, "_get_mounts_for_device", return_value=[]), \
          patch.object(_HELPER.subprocess, "run", side_effect=fake_run):
         rc, payload = _capture_emit(
@@ -1215,7 +1245,7 @@ def test_remap_refuses_write_on_non_media_failures(
             return MagicMock(returncode=rc, stdout="", stderr=stderr)
         return MagicMock(returncode=0, stdout="", stderr="")
 
-    with patch.object(_HELPER, "_device_serial_smartctl", return_value="SN1"), \
+    with patch.object(_HELPER, "_device_identity", return_value="SN1"), \
          patch.object(_HELPER, "_get_mounts_for_device", return_value=[]), \
          patch.object(_HELPER.subprocess, "run", side_effect=fake_run):
         _capture_emit(

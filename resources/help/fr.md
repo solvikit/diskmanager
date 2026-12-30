@@ -143,6 +143,8 @@ Les clés USB ne communiquent pas leur état de santé. Ce n'est pas une panne.
 - Le système peut signaler que la clé USB manque de place. C'est normal : les fichiers de test sont supprimés après le contrôle.
 - Le test de vitesse fonctionne pour les clés USB.
 - Une carte **Aucune donnée** signifie que le disque est branché mais n'a pas pu être lu : le modèle et la taille sont affichés.
+- **Effacer le disque…** dans Maintenance remplit une clé USB ou une carte mémoire de zéros. Une carte n'a pas de numéro de série — l'assistant demande à la place de saisir le nom du disque (par ex. sdg) dans la liste à gauche.
+- Si vous avez retiré ou changé la carte, rouvrez l'assistant : avant d'écrire, le programme vérifie que le même support est toujours en place et refuse en cas de changement.
 
 ## Sauvegardes planifiées
 

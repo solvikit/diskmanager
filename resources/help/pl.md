@@ -143,6 +143,8 @@ Pendrive’y nie zgłaszają swojego stanu zdrowia. To nie jest usterka.
 - System może ostrzec, że na pendrive’ie kończy się miejsce. To normalne: po sprawdzeniu pliki testowe są usuwane.
 - Test prędkości działa dla pendrive’ów.
 - Karta **Brak danych** oznacza, że dysk jest podłączony, ale nie udało się go odczytać: widać model i rozmiar.
+- **Wymaż dysk…** w sekcji Konserwacja wypełnia pendrive lub kartę zerami. Karta nie ma numeru seryjnego — kreator prosi zamiast tego o wpisanie nazwy dysku (np. sdg) z listy po lewej.
+- Jeśli kartę wyjęto lub podmieniono, otwórz kreator ponownie: przed zapisem program sprawdza, czy w gnieździe jest wciąż ten sam nośnik, i odmawia przy podmianie.
 
 ## Kopie zapasowe według harmonogramu
 

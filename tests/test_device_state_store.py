@@ -424,3 +424,36 @@ class TestWorstMetricIsolation:
         # status still computed from thresholds — pending/realloc → not "Good" fallback path
         assert snap.health_status in ("Good", "Caution", "Failed")
         assert snap.health_reason == ""
+
+
+def test_snapshot_zero_temperature_is_absent():
+    """Картридер сообщает temperature.current=0 — заглушка, а не замер."""
+    smart = {
+        "model_name": "Card Reader",
+        "device": {"type": "sat"},
+        "temperature": {"current": 0},
+    }
+    snap = DeviceStateStore.snapshot_from_smart_dict("/dev/sdc", smart)
+    assert snap.temperature_c is None
+
+
+def test_snapshot_flash_usb_temperature_ignored(tmp_path, monkeypatch):
+    """У флешки/карты в USB-ридере «температура» — показания моста, не носителя."""
+    import core.device_state_store as dss
+    blk = tmp_path / "sys_block" / "sdc"
+    (blk / "queue").mkdir(parents=True)
+    (blk / "device").mkdir()
+    (blk / "removable").write_text("1")
+    (blk / "queue" / "rotational").write_text("0")
+    (blk / "device" / "type").write_text("0")
+    monkeypatch.setattr(dss, "_SYS_BLOCK", tmp_path / "sys_block")
+    smart = {
+        "model_name": "CFast Card",
+        "device": {"type": "scsi", "protocol": "USB"},
+        "user_capacity": {"bytes": 16_000_000_000},
+        "temperature": {"current": 45},
+    }
+    snap = DeviceStateStore.snapshot_from_smart_dict("/dev/sdc", smart)
+    assert snap.device_type == "Flash"
+    assert snap.transport == "USB"
+    assert snap.temperature_c is None

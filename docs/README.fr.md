@@ -25,7 +25,7 @@ Une application de bureau pour Linux qui surveille la santé de vos disques et v
 - **Diagnostic** — autotests SMART, journal d’erreurs, câble et port, usure du SSD, température
 - **Contrôle de la surface** — une carte des zones lentes et illisibles ; le rapport suivant montre ce qui a changé
 - **Maintenance** — TRIM, vérification des systèmes de fichiers, rafraîchissement des blocs lents, effacement du disque avant la vente
-- **Récupération de données** — copie guidée des disques défaillants avec ddrescue et OpenSuperClone, détection des fausses clés USB (F3)
+- **Récupération de données** — copie guidée des disques défaillants avec ddrescue, détection des fausses clés USB (F3)
 - **Test de vitesse** — mesures avec fio et graphique rapide de lecture sur tout le disque
 - **Alertes par e-mail** — un message quand un disque commence à lâcher (tant que l’application est ouverte)
 - **Accès pour l’IA (MCP)** — uniquement avec votre accord et pour une durée limitée. L’IA ne peut jamais formater, effacer ni cloner un disque. Voir [SECURITY.md](../SECURITY.md) (en anglais)

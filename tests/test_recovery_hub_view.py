@@ -255,9 +255,9 @@ def test_resume_preserves_max_retries_zero(tmp_path):
     v.deleteLater()
 
 
-def test_resume_uses_session_tool(tmp_path):
-    """Сессия OpenSuperClone должна продолжаться opensuperclone'ом,
-    а не молча меняться на ddrescue (tool сохраняется в записи)."""
+def test_resume_old_opensuperclone_session_uses_ddrescue(tmp_path):
+    """OpenSuperClone больше не запускаем: старая запись с ним продолжается
+    через ddrescue, в том числе проверка перед стартом."""
     from unittest.mock import patch
     from core.recovery_manager import RecoveryTool
 
@@ -274,8 +274,8 @@ def test_resume_uses_session_tool(tmp_path):
         v._unfinished_resume_buttons()[0].click()
         assert _pump_until(lambda: managers)
     req, _ = managers[0].started[0]
-    assert req.tool == RecoveryTool.OPENSUPERCLONE
-    assert seen["tool"] == "opensuperclone"  # precheck проверял тот же tool
+    assert req.tool == RecoveryTool.DDRESCUE
+    assert seen["tool"] == "ddrescue"  # precheck проверял тот же tool
     v.deleteLater()
 
 
@@ -1871,7 +1871,7 @@ def test_write_start_record_makes_session_resumable(tmp_path):
     mapfile = tmp_path / "dev_sda_1.map"
     req = RecoveryRequest(
         source_device="/dev/sda", destination_target="/dev/sdb",
-        tool=RecoveryTool.OPENSUPERCLONE,
+        tool=RecoveryTool.DDRESCUE,
         mapfile_path=mapfile, log_path=tmp_path / "x.log",
         profile="deep", max_retries=3,
     )
@@ -1887,7 +1887,7 @@ def test_write_start_record_makes_session_resumable(tmp_path):
     log = tmp_path / ".local/share/diskmanager/recovery_sessions.jsonl"
     rec = json.loads(log.read_text().splitlines()[-1])
     assert rec["result"] == "in_progress"
-    assert rec["tool"] == "opensuperclone"
+    assert rec["tool"] == "ddrescue"
     assert rec["mapfile"] == str(mapfile)
     assert rec["max_retries"] == 3
 

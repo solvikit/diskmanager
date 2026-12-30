@@ -143,6 +143,8 @@ Flash disky nehlásí svůj zdravotní stav. To není závada.
 - Systém může upozornit, že na flash disku dochází místo. To je normální: testovací soubory se po kontrole smažou.
 - Test rychlosti u flash disků funguje.
 - Karta **Žádná data** znamená, že disk je připojen, ale nepodařilo se ho přečíst: zobrazí se model a velikost.
+- **Vymazat disk…** v části Údržba zaplní flash disk nebo paměťovou kartu nulami. Karta nemá sériové číslo — průvodce místo něj chce zadat název disku (např. sdg) ze seznamu vlevo.
+- Pokud jste kartu vyjmuli nebo vyměnili, otevřete průvodce znovu: před zápisem program ověří, že na místě je stále stejné médium, a při výměně odmítne.
 
 ## Zálohování podle plánu
 

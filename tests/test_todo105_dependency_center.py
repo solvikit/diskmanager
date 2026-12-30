@@ -424,7 +424,7 @@ class TestDepInstallerSignals:
             **{"exists.return_value": True, "__str__": lambda s: "/usr/lib/helper.py"},
         )
         mock_run.side_effect = [
-            {"ok": True, "deb_path": "/var/cache/diskmanager/opensuperclone_2.5.0-1_amd64.deb"},
+            {"ok": True, "deb_path": "/var/cache/diskmanager/opensuperclone_2.6-1_amd64.deb"},
             {"ok": True, "elapsed_seconds": 1.0, "stdout": ""},
         ]
         from core.dep_installer import DepInstaller, SOURCE_VERIFIED_DEB
@@ -436,7 +436,7 @@ class TestDepInstallerSignals:
         assert "download-verified-deb" in first_cmd
         assert "--package" in first_cmd and "opensuperclone" in first_cmd
         assert "install-local-deb" in second_cmd
-        assert "/var/cache/diskmanager/opensuperclone_2.5.0-1_amd64.deb" in second_cmd
+        assert "/var/cache/diskmanager/opensuperclone_2.6-1_amd64.deb" in second_cmd
 
 
 # ---------------------------------------------------------------------------
@@ -514,14 +514,14 @@ class TestHelperAllowlists:
         assert ".sha256" in func_src, "sha256 sidecar check missing from install-local-deb"
         assert "integrity_sidecar_missing" in func_src
 
-    def test_local_deb_verifies_hash_before_dpkg(self):
+    def test_local_deb_verifies_hash_before_install(self):
         src = self._helper_src()
         func_src = src.split("def _cmd_install_local_deb")[1].split("\ndef _cmd_update_drivedb")[0]
         hash_pos = func_src.find("hashlib")
-        dpkg_pos = func_src.find('"dpkg"')
+        install_pos = func_src.find('["apt-get", "install"')
         assert hash_pos != -1, "hashlib not found in install-local-deb"
-        assert dpkg_pos != -1, "dpkg call not found in install-local-deb"
-        assert hash_pos < dpkg_pos, "sha256 check must come before dpkg call"
+        assert install_pos != -1, "apt-get call not found in install-local-deb"
+        assert func_src.find("integrity_check_failed") < install_pos, "sha256 check must come before install"
 
     def test_local_deb_rejects_hash_mismatch_error(self):
         src = self._helper_src()
@@ -660,3 +660,18 @@ class TestDependenciesViewAptCandidate:
                 assert "Alt repo" in note
         finally:
             view.deleteLater()
+
+
+def test_half_configured_opensuperclone_is_offered_for_install():
+    """Программа на месте, но пакет не донастроен: нужна кнопка «Установить»."""
+    from core.dependency_checker import DepStatus, list_dependencies
+
+    def status(dpkg_state):
+        with patch("core.dependency_checker.shutil.which", return_value="/usr/bin/opensuperclone"), \
+             patch("core.dependency_checker.subprocess.run", return_value=MagicMock(stdout=dpkg_state)):
+            return next(d for d in list_dependencies() if d.binary == "opensuperclone")
+
+    assert status("half-configured").status == DepStatus.MISSING
+    assert not status("half-configured").path
+    assert status("installed").status == DepStatus.INSTALLED
+    assert status("").status == DepStatus.INSTALLED  # собран из исходников, пакета нет

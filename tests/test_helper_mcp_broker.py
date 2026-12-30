@@ -169,6 +169,35 @@ def test_mounted_disk_refused(env):
         assert _run(b, op, lba=1000)["error"] == "device_mounted", op
 
 
+def test_plan_uses_device_identity_not_smartctl(env, monkeypatch):
+    """surface-scan/badblocks ждут --serial = номер носителя (media-… для
+    съёмного): smartctl-серийник ридера их проверка не примет."""
+    monkeypatch.setattr(H, "_device_identity", lambda d: "media-9-100-b1")
+    b = _broker()
+    for op in ("surface-scan", "badblocks"):
+        plan = b.plan(op, {"op": op}, "/dev/sdz", True)
+        assert plan["ok"], (op, plan)
+        assert plan["cmd"][plan["cmd"].index("--serial") + 1] == "media-9-100-b1"
+
+
+def test_plan_sector_remap_reads_scan_by_identity(env, monkeypatch):
+    """Файл скана называется по media-identity — remap ищет его по тому
+    же номеру, иначе найденные сканом сектора «не существуют»."""
+    seen = {}
+
+    def fake_scan(d, s):
+        seen["serial"] = s
+        return {1000, 1001}
+
+    monkeypatch.setattr(H, "_device_identity", lambda d: "media-9-100-b1")
+    monkeypatch.setattr(H, "_scan_bad_sectors", fake_scan)
+    plan = _broker().plan(
+        "sector-remap", {"op": "sector-remap", "lba": 1000}, "/dev/sdz", False)
+    assert plan["ok"], plan
+    assert plan["cmd"][plan["cmd"].index("--serial") + 1] == "media-9-100-b1"
+    assert seen["serial"] == "media-9-100-b1"
+
+
 @pytest.mark.parametrize("op,device,error", [
     ("fsck-ext", "/dev/sdz", "partition_required"),
     ("sector-remap", "/dev/sdz1", "whole_disk_required"),

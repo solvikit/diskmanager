@@ -25,7 +25,7 @@ Una aplicación de escritorio para Linux que vigila la salud de sus discos y le 
 - **Diagnóstico** — autopruebas SMART, registro de errores, cable y puerto, desgaste del SSD, temperatura
 - **Comprobación de superficie** — un mapa de las zonas lentas e ilegibles; el siguiente informe muestra qué ha cambiado
 - **Mantenimiento** — TRIM, comprobación de sistemas de archivos, refresco de bloques lentos, borrado del disco antes de venderlo
-- **Recuperación de datos** — copia guiada de discos dañados con ddrescue y OpenSuperClone, detección de memorias USB falsas (F3)
+- **Recuperación de datos** — copia guiada de discos dañados con ddrescue, detección de memorias USB falsas (F3)
 - **Prueba de velocidad** — mediciones con fio y un gráfico rápido de lectura de todo el disco
 - **Avisos por correo** — un mensaje cuando un disco empieza a fallar (mientras la aplicación está abierta)
 - **Acceso para IA (MCP)** — solo con su permiso y por tiempo limitado. La IA nunca puede formatear, borrar ni clonar discos. Consulte [SECURITY.md](../SECURITY.md) (en inglés)

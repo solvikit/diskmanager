@@ -443,11 +443,12 @@ def test_retries_spin_overrides_profile(monkeypatch):
     v.deleteLater()
 
 
-def test_retries_spin_disabled_for_opensuperclone():
+def test_opensuperclone_is_not_offered():
+    """OpenSuperClone не понимает ключи ddrescue и сразу падал — выбора быть не должно."""
+    from PyQt6.QtWidgets import QComboBox
+
     v = _view()
-    idx = v._tool_combo.findData("opensuperclone")
-    v._tool_combo.setCurrentIndex(idx)
-    assert not v._retries_spin.isEnabled()
-    v._tool_combo.setCurrentIndex(0)
+    items = [c.itemText(i) for c in v.findChildren(QComboBox) for i in range(c.count())]
+    assert not [t for t in items if "superclone" in t.lower()]
     assert v._retries_spin.isEnabled()
     v.deleteLater()

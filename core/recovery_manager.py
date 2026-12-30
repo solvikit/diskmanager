@@ -68,7 +68,6 @@ def translate_blocker(text: str) -> str:
 
 class RecoveryTool(str, Enum):
     DDRESCUE = "ddrescue"
-    OPENSUPERCLONE = "opensuperclone"
 
 
 class RecoveryState(str, Enum):
@@ -313,10 +312,8 @@ def run_precheck(
     # 2. Tool availability
     tool_bin = req.tool.value
     if not shutil.which(tool_bin):
-        install_hint = "sudo apt install gddrescue"
-        if tool_bin == "opensuperclone":
-            install_hint = "install OpenSuperClone from alt repo or local .deb via Dependency Center"
-        blockers.append(f"Recovery tool '{tool_bin}' not found. Install: {install_hint}")
+        blockers.append(
+            f"Recovery tool '{tool_bin}' not found. Install: sudo apt install gddrescue")
 
     # 3. Source != destination
     src = str(Path(req.source_device).resolve())

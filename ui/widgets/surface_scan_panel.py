@@ -33,6 +33,7 @@ from PyQt6.QtWidgets import (
 from core import privileged_helper
 from core.full_check import fmt_remaining as _fmt_remaining
 from core.i18n import _
+from core.media_identity import media_capture, media_identity
 from core.maintenance_manager import CallWorker
 from core import surface_places
 from core.surface_scan import classify, resume_lba as _resume_lba
@@ -552,14 +553,23 @@ class SurfaceScanPanel(QWidget):
         self._scan_status.set_status("info", _("Проверка не запускалась"))
         self._update_scan_controls()
 
+    def _op_serial(self) -> str:
+        """Номер носителя для helper'а: у карты это media-<diskseq>-<size>-<boot>,
+        не серийный её ридера. Одна функция на запуск и на сверку."""
+        identity = media_identity(self._device) if self._device else ""
+        if identity:
+            return identity
+        snap = (self._store.device(self._device)
+                if self._store is not None and self._device else None)
+        return (snap.serial or "") if snap is not None else ""
+
     def _scan_identity_ok(self) -> bool:
         """meta-запись файла результата относится к выбранному диску."""
         if not self._scan_meta_device or self._scan_meta_device != self._device:
             return False
-        snap = (self._store.device(self._device)
-                if self._store is not None and self._device else None)
-        if snap is not None and snap.serial and self._scan_meta_serial:
-            return snap.serial == self._scan_meta_serial
+        expected = self._op_serial()
+        if expected and self._scan_meta_serial:
+            return expected == self._scan_meta_serial
         return True
 
     def _dev_call(self, fn, handler, *, op_gen: Optional[str] = None,
@@ -590,14 +600,13 @@ class SurfaceScanPanel(QWidget):
 
     def _scan_status_call(self):
         """Опрос статуса, привязанный к текущему диску (per-device last_status)."""
-        snap = (self._store.device(self._device)
-                if self._store is not None and self._device else None)
+        serial = self._op_serial()
 
         def _call():
             sent_ts = time.time()
             res = privileged_helper.surface_scan_status_via_helper(
                 device=self._device,
-                serial=(snap.serial if snap else None),
+                serial=serial or None,
                 helper_path=self._helper_path, logger_in=logger)
             return sent_ts, res
 
@@ -660,8 +669,7 @@ class SurfaceScanPanel(QWidget):
         self._scan_terminal_pid = None
         self._scan_attempt_wall_ts = time.time()
         self._update_scan_controls()
-        snap = self._store.device(self._device) if self._store else None
-        serial = snap.serial if snap else ""
+        serial = self._op_serial()
         device = self._device
         self._scan_status.set_status("info", _("Запуск проверки…"))
         # Метка ДО отправки: мгновенный refused придёт с ts позже неё.
@@ -694,12 +702,22 @@ class SurfaceScanPanel(QWidget):
                 return
             self._on_scan_started(res)
 
-        self._call_async_impl(
-            lambda: privileged_helper.surface_scan_start_via_helper(
+        def _start():
+            # Метки собираются подпроцессами udev/blkid — только в потоке,
+            # не в обработчике кнопки: иначе медленный ридер вешал бы UI.
+            cap = media_capture(device)
+            if cap is None:
+                return {"ok": False, "error": "media_changed"}
+            _ident, mstate, mmark = cap
+            return privileged_helper.surface_scan_start_via_helper(
                 device, serial or "", start_lba=resume_lba,
-                helper_path=self._helper_path, logger_in=logger),
-            _cb,
-        )
+                media_state=mstate or None,
+                # Пустая метка — тоже значение (карта без разметки):
+                # её помощник обязан сверить, а не пропустить.
+                media_mark=mmark,
+                helper_path=self._helper_path, logger_in=logger)
+
+        self._call_async_impl(_start, _cb)
 
     def _on_scan_started(self, res) -> None:
         self._scan_starting = False
@@ -712,6 +730,10 @@ class SurfaceScanPanel(QWidget):
                 # argparse падает с usage-ошибкой в stderr.
                 self._scan_status.set_status(
                     "error", _("Обновите служебный модуль программы"))
+            elif err == "media_changed":
+                self._scan_status.set_status(
+                    "error", _("Носитель на этом месте сменился — "
+                               "запустите проверку заново."))
             else:
                 self._scan_status.set_status(
                     "error", _("Не удалось запустить проверку"))

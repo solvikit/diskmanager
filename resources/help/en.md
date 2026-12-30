@@ -143,6 +143,8 @@ Flash drives do not report their own health. This is not a fault.
 - The system may warn that the flash drive is running out of space. This is normal: the test files are deleted after the check.
 - The speed test works for flash drives.
 - A **No data** card means the drive is connected but could not be read: the model and size are shown.
+- **Erase disk…** in Maintenance fills a flash drive or memory card with zeros. A card has no serial number — instead the wizard asks you to type the disk name (e.g. sdg) from the list on the left.
+- If you removed or swapped the card, reopen the wizard: before writing, the program checks that the same media is still in place and refuses if it changed.
 
 ## Scheduled backups
 

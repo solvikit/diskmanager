@@ -101,7 +101,7 @@ def test_badblocks_start_rejects_partition():
 
 
 def test_badblocks_start_rejects_serial_mismatch():
-    with patch.object(_HELPER, "_device_serial_smartctl", return_value="REAL"):
+    with patch.object(_HELPER, "_device_identity", return_value="REAL"):
         rc, payload = _capture_emit(
             _HELPER._cmd_badblocks_start, "/dev/sdb", "WRONG", _log()
         )
@@ -110,7 +110,7 @@ def test_badblocks_start_rejects_serial_mismatch():
 
 
 def test_badblocks_start_rejects_usb():
-    with patch.object(_HELPER, "_device_serial_smartctl", return_value="S1"), \
+    with patch.object(_HELPER, "_device_identity", return_value="S1"), \
          patch.object(_HELPER, "_device_via_usb", return_value=True), \
          patch.object(_HELPER, "_get_mounts_for_device", return_value=[]):
         rc, payload = _capture_emit(
@@ -122,7 +122,7 @@ def test_badblocks_start_rejects_usb():
 
 def test_badblocks_start_rejects_mounted():
     mounts = [{"device": "/dev/sdb1", "mountpoint": "/media/data"}]
-    with patch.object(_HELPER, "_device_serial_smartctl", return_value="S1"), \
+    with patch.object(_HELPER, "_device_identity", return_value="S1"), \
          patch.object(_HELPER, "_device_via_usb", return_value=False), \
          patch.object(_HELPER, "_get_mounts_for_device", return_value=mounts):
         rc, payload = _capture_emit(
@@ -134,7 +134,7 @@ def test_badblocks_start_rejects_mounted():
 
 def test_badblocks_start_rejects_system_mountpoint():
     mounts = [{"device": "/dev/sda2", "mountpoint": "/"}]
-    with patch.object(_HELPER, "_device_serial_smartctl", return_value="S1"), \
+    with patch.object(_HELPER, "_device_identity", return_value="S1"), \
          patch.object(_HELPER, "_device_via_usb", return_value=False), \
          patch.object(_HELPER, "_get_mounts_for_device", return_value=mounts):
         rc, payload = _capture_emit(
@@ -142,6 +142,20 @@ def test_badblocks_start_rejects_system_mountpoint():
         )
     assert rc == 2
     assert payload["error"] == "system_disk_blocked"
+
+
+def test_badblocks_start_accepts_media_identity():
+    """Съёмный диск (removable=1): UI шлёт media-… — сверять его надо с
+    _device_identity, а не с серийником ридера из smartctl: иначе такая
+    карта всегда получает serial_mismatch."""
+    with patch.object(_HELPER, "_device_identity", return_value="media-9-100-b1"), \
+         patch.object(_HELPER, "_device_serial_smartctl", return_value="READER-SN"), \
+         patch.object(_HELPER, "_device_via_usb", return_value=True):
+        rc, payload = _capture_emit(
+            _HELPER._cmd_badblocks_start, "/dev/sdb", "media-9-100-b1", _log()
+        )
+    # серийник сошёлся — дошли до следующего гейта
+    assert payload["error"] == "usb_bridge_blocked"
 
 
 # ---------------------------------------------------------------------------
@@ -359,7 +373,7 @@ class _FakeChild:
 
 def _patch_run_guards(monkeypatch, sysfs=None):
     monkeypatch.setattr(_HELPER, "_device_path_same", lambda fd, d: True)
-    monkeypatch.setattr(_HELPER, "_device_serial_smartctl", lambda d: "S1")
+    monkeypatch.setattr(_HELPER, "_device_identity", lambda d: "S1")
     monkeypatch.setattr(_HELPER, "_device_via_usb", lambda d: False)
     monkeypatch.setattr(_HELPER, "_get_mounts_for_device", lambda d: [])
     monkeypatch.setattr(
@@ -395,6 +409,20 @@ def test_run_refuses_foreign_session(tmp_path, monkeypatch):
     (tmp_path / "badblocks.session.json").write_text(json.dumps({"pid": 424242}))
     rc = _HELPER._cmd_badblocks_run("/dev/sdb", "S1", _log())
     assert rc == 2
+
+
+def test_run_accepts_media_identity_serial(tmp_path, monkeypatch):
+    """Воркер тоже сверяет с _device_identity: на съёмном диске serial
+    равен media-…, иначе прогон умирал бы на serial_mismatch сразу."""
+    _patch_state(tmp_path, monkeypatch)
+    _patch_run_guards(monkeypatch)
+    monkeypatch.setattr(_HELPER, "_device_identity", lambda d: "media-9-100-b1")
+    monkeypatch.setattr(_HELPER, "_device_serial_smartctl", lambda d: "READER-SN")
+    (tmp_path / "badblocks.session.json").write_text(json.dumps({"pid": os.getpid()}))
+    monkeypatch.setattr(
+        _HELPER.subprocess, "Popen", lambda argv, **kw: _FakeChild(b"done"))
+    rc = _HELPER._cmd_badblocks_run("/dev/sdb", "media-9-100-b1", _log())
+    assert rc == 0
 
 
 def test_run_refuses_when_lock_held(tmp_path, monkeypatch):
@@ -1352,7 +1380,7 @@ def test_remap_and_scan_see_busy_while_badblocks_holds_lock(
     _patch_state(tmp_path, monkeypatch)
     fd = _hold_device_op_lock(tmp_path)
     try:
-        with patch.object(_HELPER, "_device_serial_smartctl",
+        with patch.object(_HELPER, "_device_identity",
                           return_value="S1"), \
              patch.object(_HELPER, "_get_mounts_for_device",
                           return_value=[]), \
@@ -1548,7 +1576,7 @@ def test_run_rechecks_serial_after_exclusive_open(tmp_path, monkeypatch):
     _patch_run_guards(monkeypatch)
     (tmp_path / "badblocks.session.json").write_text(json.dumps({"pid": os.getpid()}))
     serials = iter(["S1", "OTHER"])
-    monkeypatch.setattr(_HELPER, "_device_serial_smartctl",
+    monkeypatch.setattr(_HELPER, "_device_identity",
                         lambda d: next(serials))
     spawned = []
     monkeypatch.setattr(

@@ -256,6 +256,23 @@ def test_check_deb_layout_accepts_real_stage():
         assert r.returncode == 0, r.stderr + r.stdout
 
 
+def test_logrotate_declared_conffile():
+    """/etc/logrotate.d/diskmanager объявлен в conffiles: обновление
+    пакета не должно молча затирать локальные правки администратора."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        r = subprocess.run(
+            ["bash", "scripts/build.sh", "--stage-only", "--out", d],
+            cwd=ROOT, capture_output=True, text=True,
+        )
+        assert r.returncode == 0, r.stderr + r.stdout
+        conf = Path(d) / "staging" / "DEBIAN" / "conffiles"
+        if not conf.exists():
+            conf = Path(d) / "DEBIAN" / "conffiles"
+        assert conf.exists(), "DEBIAN/conffiles не создан при сборке"
+        assert "/etc/logrotate.d/diskmanager" in conf.read_text().split()
+
+
 def test_check_deb_layout_parses_dpkg_listing(tmp_path, monkeypatch):
     """_check_deb handles `dpkg-deb -c` output shape (mode/owner/size/date/path)."""
     import scripts.check_deb_layout as cdl  # noqa: PLC0415

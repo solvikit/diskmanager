@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: diskmanager\n"
-"PO-Revision-Date: 2026-12-29 17:21+0000\n"
+"PO-Revision-Date: 2026-12-30 19:21+0000\n"
 "Last-Translator: DiskManager contributors\n"
 "Language-Team: community\n"
 "Language: ar\n"
@@ -2010,8 +2010,8 @@ msgid "Копирование при отказе диска"
 msgstr "النسخ عند تعطل القرص"
 
 #: core/components.py
-msgid "Дополнительный способ спасти данные с сильно повреждённого диска"
-msgstr "طريقة بديلة لإنقاذ البيانات من قرص شديد التلف"
+msgid "Отдельная программа для сильно повреждённых дисков. Запускается отдельно, не из DiskManager"
+msgstr "برنامج مستقل للأقراص شديدة التلف. تشغّله بنفسك، وليس من DiskManager"
 
 #: core/components.py
 msgid "Измеряет скорость чтения и записи"
@@ -2319,8 +2319,8 @@ msgid "Официальный сайт OpenSuperClone — проверьте п�
 msgstr "موقع OpenSuperClone الرسمي — تحقق من توقيع الحزمة"
 
 #: core/dependency_checker.py
-msgid "Проверенный fallback: .deb из GitHub Releases (v2.5.0). Требуется sidecar .sha256."
-msgstr "بديل مجرّب: ملف .deb من GitHub Releases ‏(v2.5.0). يلزم ملف .sha256 بجانبه."
+msgid "Проверенный fallback: .deb из GitHub Releases (v2.6.0). Требуется sidecar .sha256."
+msgstr "بديل مجرّب: ملف .deb من GitHub Releases ‏(v2.6.0). يلزم ملف .sha256 بجانبه."
 
 #: core/dependency_checker.py
 msgid "One-click: GitHub Releases (verified .deb)"
@@ -2342,14 +2342,14 @@ msgstr "تحضير .deb من GitHub Releases يدويًا"
 msgid ""
 "Проверенный сценарий:\n"
 "1) mkdir -p /var/cache/diskmanager\n"
-"2) curl -L -o /var/cache/diskmanager/opensuperclone_2.5.0-1_amd64.deb https://github.com/ISpillMyDrink/OpenSuperClone/releases/download/v2.5.0/opensuperclone_2.5.0-1_amd64.deb\n"
-"3) sha256sum /var/cache/diskmanager/opensuperclone_2.5.0-1_amd64.deb > /var/cache/diskmanager/opensuperclone_2.5.0-1_amd64.deb.sha256\n"
+"2) curl -L -o /var/cache/diskmanager/opensuperclone_2.6-1_amd64.deb https://github.com/ISpillMyDrink/OpenSuperClone/releases/download/v2.6.0/opensuperclone_2.6-1_amd64.deb\n"
+"3) sha256sum /var/cache/diskmanager/opensuperclone_2.6-1_amd64.deb > /var/cache/diskmanager/opensuperclone_2.6-1_amd64.deb.sha256\n"
 "4) В Dependency Center выберите Local .deb и установите пакет."
 msgstr ""
 "طريقة مجرّبة:\n"
 "1) mkdir -p /var/cache/diskmanager\n"
-"2) curl -L -o /var/cache/diskmanager/opensuperclone_2.5.0-1_amd64.deb https://github.com/ISpillMyDrink/OpenSuperClone/releases/download/v2.5.0/opensuperclone_2.5.0-1_amd64.deb\n"
-"3) sha256sum /var/cache/diskmanager/opensuperclone_2.5.0-1_amd64.deb > /var/cache/diskmanager/opensuperclone_2.5.0-1_amd64.deb.sha256\n"
+"2) curl -L -o /var/cache/diskmanager/opensuperclone_2.6-1_amd64.deb https://github.com/ISpillMyDrink/OpenSuperClone/releases/download/v2.6.0/opensuperclone_2.6-1_amd64.deb\n"
+"3) sha256sum /var/cache/diskmanager/opensuperclone_2.6-1_amd64.deb > /var/cache/diskmanager/opensuperclone_2.6-1_amd64.deb.sha256\n"
 "4) اختر Local .deb في Dependency Center وثبّت الحزمة."
 
 #: core/dependency_checker.py
@@ -5715,8 +5715,8 @@ msgstr " كما أن DNS لا يجد www.opensuperclone.com."
 
 #: ui/views/dependencies_view.py
 #, python-brace-format
-msgid "OpenSuperClone: пакет отсутствует в текущих APT-репозиториях. Используйте источник Local .deb (рекомендовано: GitHub release opensuperclone_2.5.0-1_amd64.deb) или Alt repo.{dns_note}"
-msgstr "‏OpenSuperClone: الحزمة غير موجودة في مستودعات APT. استخدم المصدر Local .deb (يُنصح بـ GitHub release opensuperclone_2.5.0-1_amd64.deb) أو Alt repo.⁨{dns_note}⁩"
+msgid "OpenSuperClone: пакет отсутствует в текущих APT-репозиториях. Используйте источник Local .deb (рекомендовано: GitHub release opensuperclone_2.6-1_amd64.deb) или Alt repo.{dns_note}"
+msgstr "‏OpenSuperClone: الحزمة غير موجودة في مستودعات APT. استخدم المصدر Local .deb (يُنصح بـ GitHub release opensuperclone_2.6-1_amd64.deb) أو Alt repo.⁨{dns_note}⁩"
 
 #: ui/views/dependencies_view.py
 msgid "📋 Показать справку"
@@ -7625,6 +7625,14 @@ msgstr "فحص شامل · ⁨{m}⁩ (⁨{d}⁩)"
 msgid "Проверка от {d} не закончена."
 msgstr "لم يكتمل فحص ⁨{d}⁩."
 
+#: ui/views/full_check_view.py ui/views/maintenance_view.py ui/views/repair_view.py ui/wizards/badblocks_wizard.py
+msgid "Внимание"
+msgstr "انتباه"
+
+#: ui/views/full_check_view.py ui/views/maintenance_view.py ui/wizards/erase_wizard.py
+msgid "Носитель на этом месте сменился. Ничего не стёрто. Если вы меняли карту — откройте мастер заново."
+msgstr "تغيّرت الوسيطة في هذا المنفذ. لم يُمحَ شيء. إذا بدّلت البطاقة، أعد فتح المعالج."
+
 #: ui/views/full_check_view.py
 msgid "доделываю шаг…"
 msgstr "يتم إنهاء الخطوة…"
@@ -9243,10 +9251,6 @@ msgstr "🔒  الوضع التلقائي — العمليات محظورة."
 msgid "Хорошо"
 msgstr "جيد"
 
-#: ui/views/repair_view.py ui/wizards/badblocks_wizard.py
-msgid "Внимание"
-msgstr "انتباه"
-
 #: ui/views/repair_view.py
 msgid "Плохо"
 msgstr "سيئ"
@@ -9593,14 +9597,6 @@ msgid "Назначение (другой диск или файл образа)
 msgstr "الوجهة (قرص آخر أو ملف صورة):"
 
 #: ui/views/safe_copy_view.py
-msgid "Инструмент:"
-msgstr "الأداة:"
-
-#: ui/views/safe_copy_view.py
-msgid "OpenSuperClone (экспериментально)"
-msgstr "‏OpenSuperClone (تجريبي)"
-
-#: ui/views/safe_copy_view.py
 msgid "Профиль:"
 msgstr "الإعداد:"
 
@@ -9679,14 +9675,6 @@ msgstr "التقرير النهائي"
 #: ui/views/safe_copy_view.py
 msgid "Отчёт появится после завершения операции."
 msgstr "سيظهر التقرير بعد انتهاء العملية."
-
-#: ui/views/safe_copy_view.py
-msgid "OpenSuperClone: минимальная интеграция v1. Используется однопроходный режим; ddrescue-профили (safe/balanced/deep) не применяются."
-msgstr "‏OpenSuperClone: ربط محدود في v1. مرور واحد فقط، ولا تُطبق إعدادات ddrescue ‏(safe/balanced/deep)."
-
-#: ui/views/safe_copy_view.py
-msgid "Альтернативный инструмент копирования: работает в простом однопроходном режиме."
-msgstr "أداة نسخ احتياطية: مرور واحد بسيط."
 
 #: ui/views/safe_copy_view.py
 msgid "ddrescue: используется профиль восстановления (safe/balanced/deep) с mapfile и пошаговыми фазами."
@@ -10963,6 +10951,10 @@ msgid "Обновите служебный модуль программы"
 msgstr "حدّث الوحدة المساعدة للبرنامج"
 
 #: ui/widgets/surface_scan_panel.py
+msgid "Носитель на этом месте сменился — запустите проверку заново."
+msgstr "تغيّرت الوسيطة في هذا المكان — أعد تشغيل الفحص."
+
+#: ui/widgets/surface_scan_panel.py
 msgid "Останавливаю проверку…"
 msgstr "يتم إيقاف الفحص…"
 
@@ -11028,6 +11020,10 @@ msgstr "نحو ⁨{h}⁩ س"
 #, python-brace-format
 msgid "приблизительно {h} ч {m} мин"
 msgstr "نحو ⁨{h}⁩ س ⁨{m}⁩ د"
+
+#: ui/wizards/badblocks_wizard.py
+msgid "носитель на этом месте сменился — если вы меняли карту, откройте мастер заново"
+msgstr "تغيّرت الوسيطة في هذا المنفذ — إذا بدّلت البطاقة، أعد فتح المعالج"
 
 #: ui/wizards/badblocks_wizard.py ui/wizards/remap_wizard.py
 msgid "Что это и чем рискуете"
@@ -11408,8 +11404,17 @@ msgid "Введите последние {n} знака серийного но�
 msgstr "أدخل آخر ⁨{n}⁩ رموز من الرقم التسلسلي، وقارنها بالملصق على القرص:"
 
 #: ui/wizards/erase_wizard.py
+#, python-brace-format
+msgid "У этого носителя нет серийного номера. Введите имя диска «{dev}» — оно показано выше и в списке дисков:"
+msgstr "لا يوجد رقم تسلسلي لهذه الوسيطة. أدخل اسم القرص «{dev}» — يظهر أعلاه وفي قائمة الأقراص:"
+
+#: ui/wizards/erase_wizard.py
 msgid "Последние знаки серийного номера"
 msgstr "آخر رموز الرقم التسلسلي"
+
+#: ui/wizards/erase_wizard.py
+msgid "Имя диска"
+msgstr "اسم القرص"
 
 #: ui/wizards/erase_wizard.py
 msgid "Стирание"
