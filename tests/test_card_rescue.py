@@ -3388,8 +3388,9 @@ def test_replaced_recorded_part_not_deleted(tmp_path):
                                "part_ino": st.st_ino,
                                "part_dev": st.st_dev}},
                  meta={"mark": "M"})
-    (dst / "v.CR2.part").unlink()
-    (dst / "v.CR2.part").write_bytes(b"foreign-replacement")
+    # Через rename: после unlink ext4 может выдать тот же inode.
+    (dst / "other").write_bytes(b"foreign-replacement")
+    (dst / "other").replace(dst / "v.CR2.part")
     res = run_rescue(src, dst, j, mark="M")
     assert res["verdict"] == "complete"
     assert (dst / "v.CR2.part").read_bytes() == b"foreign-replacement"

@@ -324,19 +324,20 @@ class FSRepairView(QWidget):
             btn.setEnabled(False)
         self._status.setText(_("Операция выполняется…"))
         self._pending_done = on_done
-        self._worker = _FsOpWorker(job, self)
+        from ui.widgets.surface_scan_panel import keep_alive
+        # Без родителя: экран могут закрыть, пока операция ещё идёт, а
+        # удаление работающего потока аварийно завершает программу.
+        self._worker = _FsOpWorker(job)
+        keep_alive(self._worker)
         self._worker.finished_op.connect(self._on_op_done)
         self._worker.start()
         self._scan_panel.refresh_controls()
 
     def _on_op_done(self, result) -> None:
-        worker = self._worker
-        self._worker = None
+        self._worker = None        # поток отпустит keep_alive по finished
         for btn in self._op_buttons():
             btn.setEnabled(True)
         self._scan_panel.refresh_controls()
-        if worker is not None:
-            worker.deleteLater()
         done_cb = getattr(self, "_pending_done", None)
         self._pending_done = None
         if done_cb is not None:

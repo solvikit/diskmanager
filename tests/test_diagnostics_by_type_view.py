@@ -2334,6 +2334,9 @@ def test_areas_done_formats(monkeypatch):
 def test_refresh_button_after_done_scan(monkeypatch, tmp_path):
     """Кнопка refresh видна после завершённого скана с медленными
     блоками; клик → подтверждение → helper refresh-run с serial."""
+    # Не смотреть на настоящий /dev/sda: он может быть системным.
+    from core import mount_guard
+    monkeypatch.setattr(mount_guard, "get_mount_points", lambda _d: [])
     view, _store = _make_view(monkeypatch, "hdd")
     view.set_device("/dev/sda")
     assert view._refresh_box.button.isHidden()
