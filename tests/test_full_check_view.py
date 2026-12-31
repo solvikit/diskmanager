@@ -243,12 +243,20 @@ def test_pausing_shows_hint(monkeypatch):
 # «Только этот» и блокировка галочек
 # ---------------------------------------------------------------------------
 
+def _wait_marks(view):
+    """Дождаться воркера съёма меток носителя и доставки done-сигнала."""
+    from PyQt6.QtWidgets import QApplication
+    for w in list(getattr(view, "_workers", [])):
+        w.wait(5000)
+    QApplication.processEvents()
+
 def test_only_this_starts_single_step(monkeypatch):
     from core.full_check import RunState
 
     runner, steps = _runner(["a", "b", "c"])
     view = _make_view({}, runner=runner, monkeypatch=monkeypatch)
     view.step_rows["b"].only_button.click()
+    _wait_marks(view)   # метки носителя снимаются в CallWorker до старта
     assert runner.state == RunState.RUNNING
     _finish(runner)
     assert steps[0].started == 0
@@ -264,6 +272,7 @@ def test_checkboxes_locked_after_start(monkeypatch):
                         a={"polls_to_finish": 100}, b={"polls_to_finish": 1})
     view = _make_view({}, runner=runner, monkeypatch=monkeypatch)
     view.btn_start.click()
+    _wait_marks(view)   # метки носителя снимаются в CallWorker до старта
     assert runner.state == RunState.RUNNING
     for row in view.step_rows.values():
         assert not row.checkbox.isEnabled()
@@ -643,6 +652,28 @@ def test_bench_no_target_is_error():
     assert state.status.name == "ERROR"
 
 
+def test_bench_card_is_read_only():
+    """Флешка и карта: чтение устройства, даже если раздел подключён."""
+    recorded = []
+    step, holder = _bench_step(record=lambda *a: recorded.append(a))
+    ctx, state = _ctx_state()
+    ctx.snap = type("Card", (_FakeSnap,), {"device_type": "Flash",
+                                           "transport": "usb3"})()
+    step.start(ctx, state)
+    w = holder["w"]
+    assert w.kw["raw_device"] == "/dev/sda" and w.kw["target_dir"] == ""
+    w.benchmark_finished.emit({
+        "device": "/dev/sda", "write_skipped": True,
+        "results": [{"label": "SEQ1M", "read_mbps": 38.0,
+                     "write_mbps": 0.0},
+                    {"label": "RND4K", "read_mbps": 0.0, "read_iops": 1}]})
+    step.poll(ctx, state)
+    assert state.status.name == "OK"         # 38 МБ/с — не «медленно»
+    assert "38" in state.summary
+    assert "write_mbps" not in recorded[0][3]["SEQ1M"]
+    assert recorded[0][3]["RND4K"]["read_mbps"] == 0.0   # медленно, но измерено
+
+
 def test_bench_cached_fs_uses_raw_mode(monkeypatch):
     """FUSE/tmpfs-точка: fio --direct=1 игнорируется → честный raw-замер."""
     import ui.views.full_check_view as m
@@ -812,7 +843,7 @@ def test_flash_f3_stale_result_ignored():
     from core.full_check_steps import FlashF3Step
     from core.full_check import StepContext, StepState, StepStatus
     pending = []
-    def run_check(device, progress=None, cancel_event=None):
+    def run_check(device, progress=None, cancel_event=None, **_kw):
         pending.append(cancel_event)
         return {"ok": True, "fake": False}
     step = FlashF3Step(run_check=run_check)
@@ -1011,3 +1042,426 @@ note("exit"); sys.exit(0)
     subprocess.run([sys.executable, "-c", code], timeout=30,
                    cwd=Path(__file__).resolve().parent.parent)
     assert log.read_text().split() == ["unmount", "exit", "mount"]
+
+
+def test_pending_start_does_not_fire_on_replaced_runner(monkeypatch):
+    """Круг 3 P1: пока метки снимаются, диск сменили A→B→A — раннер
+    заменили. Запоздалый колбэк не должен стартовать сироту."""
+    from core.full_check import FullCheckRunner, StepContext
+    from ui.views.full_check_view import FullCheckView
+
+    class Step:
+        key = "flash_f3"
+        pause_mode = "restart"
+        def start(self, ctx, state): pass
+
+    def _mk_runner():
+        return FullCheckRunner(
+            [Step()], StepContext(device="/dev/sdr", serial="S",
+                                  snap=None, run_async=lambda *a: None))
+
+    old_runner = _mk_runner()
+    callbacks = []
+    view = SimpleNamespace(
+        _device="/dev/sdr",
+        _snap=SimpleNamespace(media_state="1-100"),
+        _check_marks={}, _marks_token=None,
+        _run_async=lambda fn, cb: callbacks.append(cb),
+        _refresh=lambda: None, _acquire_inhibit=lambda: None,
+        _runner=old_runner)
+    FullCheckView._start_checked_run(
+        view, lambda: old_runner.start(["flash_f3"]), old_runner)
+    # A → B → A: раннер заменён новым для «того же» диска
+    view._runner = _mk_runner()
+    callbacks[0](("identity", "1-100", "CARD"))
+    from core.full_check import RunState
+    assert old_runner.state == RunState.IDLE       # сирота не стартовал
+    assert view._runner.state == RunState.IDLE
+
+
+def test_pending_start_fires_when_runner_unchanged(monkeypatch):
+    from core.full_check import FullCheckRunner, StepContext, RunState
+    from ui.views.full_check_view import FullCheckView
+
+    class Step:
+        key = "flash_f3"
+        pause_mode = "restart"
+        def start(self, ctx, state): pass
+
+    import ui.views.full_check_view as mod
+    runner = FullCheckRunner(
+        [Step()], StepContext(device="/dev/sdr", serial="S",
+                              snap=None, run_async=lambda *a: None))
+    callbacks = []
+    view = SimpleNamespace(
+        _device="/dev/sdr",
+        _snap=SimpleNamespace(media_state="1-100"),
+        _check_marks={}, _marks_token=None,
+        _run_async=lambda fn, cb: callbacks.append(cb),
+        _refresh=lambda: None, _acquire_inhibit=lambda: None,
+        _runner=runner)
+    monkeypatch.setattr(mod, "media_state", lambda d: "1-100")
+    FullCheckView._start_checked_run(
+        view, lambda: runner.start(["flash_f3"]), runner)
+    callbacks[0](("identity", "1-100", "CARD"))
+    assert runner.state == RunState.RUNNING
+    assert view._check_marks["/dev/sdr"] == ("identity", "1-100", "CARD")
+
+
+def test_discard_cancels_pending_restore(monkeypatch):
+    """Круг 4: «Начать заново» во время съёма меток — запоздалый колбэк
+    не должен восстановить и продолжить удалённый прогон."""
+    from core.full_check import FullCheckRunner, StepContext, RunState
+    from ui.views.full_check_view import FullCheckView
+
+    class Step:
+        key = "flash_f3"
+        pause_mode = "restart"
+        def start(self, ctx, state): pass
+
+    runner = FullCheckRunner(
+        [Step()], StepContext(device="/dev/sdr", serial="S",
+                              snap=None, run_async=lambda *a: None))
+    rec = {"device": "/dev/sdr", "serial": "S", "started_at": 1,
+           "state": "paused", "selected": ["flash_f3"],
+           "steps": {"flash_f3": {"status": "paused", "resume": {},
+                                  "progress": 10}}}
+    callbacks = []
+    view = SimpleNamespace(
+        _device="/dev/sdr",
+        _snap=SimpleNamespace(media_state="1-100"),
+        _check_marks={}, _marks_token=None,
+        _unfinished=rec, _runner=runner,
+        _confirm_before_run=lambda keys: True,
+        _on_discard=lambda: setattr(view, "_unfinished", None),
+        _run_async=lambda fn, cb: callbacks.append(cb),
+        _refresh=lambda: None, _acquire_inhibit=lambda: None)
+    view._start_checked_run = (
+        lambda fn, r=None: FullCheckView._start_checked_run(view, fn, r))
+    FullCheckView._on_restore(view)
+    assert callbacks                       # съём меток ушёл в фон
+    view._unfinished = None                # пользователь нажал «заново»
+    view._marks_token = None               # _on_discard обязан инвалидировать
+    callbacks[0](("identity", "1-100", "CARD"))
+    assert runner.state == RunState.IDLE   # прогон не воскрес
+
+
+def test_restore_refuses_when_media_changed(monkeypatch):
+    """Круг 4 P1: прогон карты A сохранён под серийником ридера; пока
+    прогон лежал — вставили карту B. Восстановление отказано, запись —
+    в корзину (шаги A не «пройдут» под видом B)."""
+    from core.full_check import FullCheckRunner, StepContext, RunState
+    from ui.views.full_check_view import FullCheckView
+
+    class Step:
+        key = "flash_f3"
+        pause_mode = "restart"
+        def start(self, ctx, state): pass
+
+    runner = FullCheckRunner(
+        [Step()], StepContext(device="/dev/sdr", serial="S",
+                              snap=None, run_async=lambda *a: None))
+    rec = {"device": "/dev/sdr", "serial": "S", "started_at": 1,
+           "state": "paused", "selected": ["flash_f3"],
+           "media_state": "1-100",           # снимали при карте A
+           "media_mark": "CARD-A",
+           "steps": {"flash_f3": {"status": "paused", "resume": {},
+                                  "progress": 10}}}
+    callbacks = []
+    discarded = []
+    view = SimpleNamespace(
+        _device="/dev/sdr",
+        _snap=SimpleNamespace(media_state="2-200"),   # на месте уже B
+        _check_marks={}, _marks_token=None,
+        _unfinished=rec, _runner=runner,
+        _confirm_before_run=lambda keys: True,
+        _on_discard=lambda: discarded.append(True),
+        _run_async=lambda fn, cb: callbacks.append(cb),
+        _refresh=lambda: None, _acquire_inhibit=lambda: None)
+    import ui.views.full_check_view as mod
+    view._start_checked_run = (
+        lambda fn, r=None: FullCheckView._start_checked_run(view, fn, r))
+    monkeypatch.setattr(
+        "ui.views.full_check_view.QMessageBox.warning",
+        lambda *a, **k: None)
+    monkeypatch.setattr(mod, "media_state", lambda d: "2-200")
+    FullCheckView._on_restore(view)
+    callbacks[0](("identity", "2-200", "CARD-B"))     # метки карты B
+    assert runner.state == RunState.IDLE
+    assert discarded == [True]
+
+
+def test_runner_snapshot_carries_media_marks(monkeypatch):
+    """Метки носителя попадают в снимок прогона — без них восстановление
+    не может отличить карту A от карты B."""
+    from core.full_check import FullCheckRunner, StepContext
+    runner = FullCheckRunner(
+        [], StepContext(device="/dev/sdr", serial="S", snap=None,
+                        run_async=lambda *a: None))
+    runner.ctx.media_state = "1-100"
+    runner.ctx.media_mark = "CARD-A"
+    snap = runner.snapshot()
+    assert snap["media_state"] == "1-100" and snap["media_mark"] == "CARD-A"
+
+
+def test_restore_refuses_same_state_different_mark(monkeypatch):
+    """diskseq повторяется после ребута: <diskseq>-<size> совпал, но метка
+    другая — это другая карта той же ёмкости, прогон A ей не засчитываем."""
+    from core.full_check import FullCheckRunner, StepContext, RunState
+    from ui.views.full_check_view import FullCheckView
+
+    class Step:
+        key = "flash_f3"
+        pause_mode = "restart"
+        def start(self, ctx, state): pass
+
+    runner = FullCheckRunner(
+        [Step()], StepContext(device="/dev/sdr", serial="S",
+                              snap=None, run_async=lambda *a: None))
+    rec = {"device": "/dev/sdr", "serial": "S", "started_at": 1,
+           "state": "paused", "selected": ["flash_f3"],
+           "media_state": "1-100", "media_mark": "CARD-A",
+           "steps": {"flash_f3": {"status": "paused", "resume": {},
+                                  "progress": 10}}}
+    callbacks = []
+    discarded = []
+    view = SimpleNamespace(
+        _device="/dev/sdr",
+        _snap=SimpleNamespace(media_state="1-100"),
+        _check_marks={}, _marks_token=None,
+        _unfinished=rec, _runner=runner,
+        _confirm_before_run=lambda keys: True,
+        _on_discard=lambda: discarded.append(True),
+        _run_async=lambda fn, cb: callbacks.append(cb),
+        _refresh=lambda: None, _acquire_inhibit=lambda: None)
+    import ui.views.full_check_view as mod
+    view._start_checked_run = (
+        lambda fn, r=None: FullCheckView._start_checked_run(view, fn, r))
+    monkeypatch.setattr(
+        "ui.views.full_check_view.QMessageBox.warning", lambda *a, **k: None)
+    monkeypatch.setattr(mod, "media_state", lambda d: "1-100")
+    FullCheckView._on_restore(view)
+    callbacks[0](("identity", "1-100", "CARD-B"))   # тот же state, иная метка
+    assert runner.state == RunState.IDLE
+    assert discarded == [True]
+
+
+def test_stale_capture_rejected_at_delivery(monkeypatch):
+    """Круг 6 P1: карту сменили МЕЖДУ съёмом меток и доставкой ответа —
+    живое состояние sysfs перепроверяется, старт не происходит."""
+    from core.full_check import FullCheckRunner, StepContext, RunState
+    from ui.views.full_check_view import FullCheckView
+    import ui.views.full_check_view as mod
+
+    class Step:
+        key = "flash_f3"
+        pause_mode = "restart"
+        def start(self, ctx, state): pass
+
+    runner = FullCheckRunner(
+        [Step()], StepContext(device="/dev/sdr", serial="S",
+                              snap=None, run_async=lambda *a: None))
+    callbacks = []
+    view = SimpleNamespace(
+        _device="/dev/sdr",
+        _snap=SimpleNamespace(media_state="1-100"),
+        _check_marks={}, _marks_token=None,
+        _run_async=lambda fn, cb: callbacks.append(cb),
+        _refresh=lambda: None, _acquire_inhibit=lambda: None,
+        _runner=runner)
+    # Пока ответ шёл — карту заменили: живое состояние уже другое.
+    monkeypatch.setattr(mod, "media_state", lambda d: "9-OTHER")
+    monkeypatch.setattr(
+        "ui.views.full_check_view.QMessageBox.warning", lambda *a, **k: None)
+    FullCheckView._start_checked_run(
+        view, lambda: runner.start(["flash_f3"]), runner)
+    callbacks[0](("identity", "1-100", "CARD-A"))
+    assert runner.state == RunState.IDLE
+
+
+def test_single_f3_step_result_recorded(monkeypatch):
+    """«Только этот» по f3 пишет итог шага в историю — поддельная карта
+    не останется незамеченной (круг 7)."""
+    from core.full_check import FullCheckRunner, StepContext, RunState, StepStatus
+
+    class F3:
+        key = "flash_f3"
+        pause_mode = "restart"
+        def start(self, ctx, state):
+            state.status = StepStatus.FAIL
+            state.summary = "fake"
+            state.metrics["lost_sectors"] = 5
+    rec = []
+    runner = FullCheckRunner(
+        [F3()], StepContext(device="/dev/sdr", serial="S", snap=None,
+                            run_async=lambda *a: None),
+        record=lambda *a, **k: rec.append((a, k)) or True)
+    assert runner.start_only("flash_f3")
+    runner.tick()  # шаг завершён — финиш
+    runner.tick()
+    assert runner.state in (RunState.FINISHED, RunState.STOPPED)
+    assert rec and rec[0][0][1] == "flash_f3"
+    assert rec[0][0][2] == "failed"
+    assert rec[0][1].get("dedupe_key")
+
+
+def test_restore_keeps_captured_marks_for_legacy_snapshot(monkeypatch):
+    """Снимок до 2г без меток: восстановление НЕ затирает свежеснятые
+    ctx.media_* — f3 продолжает страховаться живым состоянием."""
+    from core.full_check import FullCheckRunner, StepContext, RunState
+
+    class Step:
+        key = "flash_f3"
+        pause_mode = "restart"
+        def start(self, ctx, state): pass
+
+    runner = FullCheckRunner(
+        [Step()], StepContext(device="/dev/sdr", serial="S", snap=None,
+                              run_async=lambda *a: None))
+    runner.ctx.media_state = "5-555"
+    runner.ctx.media_mark = "CARD-B"
+    rec = {"device": "/dev/sdr", "serial": "S", "started_at": 1,
+           "state": "paused", "selected": ["flash_f3"],
+           "steps": {"flash_f3": {"status": "paused", "resume": {},
+                                  "progress": 10}}}
+    assert runner.restore(rec)
+    assert runner.ctx.media_state == "5-555"   # не None от legacy-снимка
+    assert runner.ctx.media_mark == "CARD-B"
+
+
+def test_restore_after_reboot_accepts_same_mark(monkeypatch):
+    """Ребут: diskseq сменился, но метка карты та же — восстановление
+    разрешено, прогон перепривязан к ЖИВОМУ media_state."""
+    from core.full_check import FullCheckRunner, StepContext, RunState
+    from ui.views.full_check_view import FullCheckView
+    import ui.views.full_check_view as mod
+
+    class Step:
+        key = "flash_f3"
+        pause_mode = "restart"
+        def start(self, ctx, state): pass
+
+    runner = FullCheckRunner(
+        [Step()], StepContext(device="/dev/sdr", serial="S",
+                              snap=None, run_async=lambda *a: None))
+    rec = {"device": "/dev/sdr", "serial": "S", "started_at": 1,
+           "state": "paused", "selected": ["flash_f3"],
+           "media_state": "1-100", "media_mark": "CARD-A",
+           "boot_id": "old-boot",
+           "steps": {"flash_f3": {"status": "paused", "resume": {},
+                                  "progress": 10}}}
+    callbacks = []
+    view = SimpleNamespace(
+        _device="/dev/sdr",
+        _snap=SimpleNamespace(media_state="7-777"),
+        _check_marks={}, _marks_token=None,
+        _unfinished=rec, _runner=runner,
+        _confirm_before_run=lambda keys: True,
+        _on_discard=lambda: None,
+        _run_async=lambda fn, cb: callbacks.append(cb),
+        _refresh=lambda: None, _acquire_inhibit=lambda: None)
+    view._start_checked_run = (
+        lambda fn, r=None: FullCheckView._start_checked_run(view, fn, r))
+    monkeypatch.setattr(mod, "media_state", lambda d: "7-777")
+    monkeypatch.setattr(mod, "boot_id", lambda: "new-boot")
+    FullCheckView._on_restore(view)
+    callbacks[0](("identity", "7-777", "CARD-A"))   # та же карта, иной diskseq
+    assert runner.state == RunState.RUNNING         # восстановился
+    assert runner.ctx.media_state == "7-777"        # привязан к живому
+
+
+def test_restore_after_reboot_refuses_other_mark(monkeypatch):
+    """Ребут + ДРУГАЯ метка — не та карта: отказ и запись в корзину."""
+    from core.full_check import FullCheckRunner, StepContext, RunState
+    from ui.views.full_check_view import FullCheckView
+    import ui.views.full_check_view as mod
+
+    class Step:
+        key = "flash_f3"
+        pause_mode = "restart"
+        def start(self, ctx, state): pass
+
+    runner = FullCheckRunner(
+        [Step()], StepContext(device="/dev/sdr", serial="S",
+                              snap=None, run_async=lambda *a: None))
+    rec = {"device": "/dev/sdr", "serial": "S", "started_at": 1,
+           "state": "paused", "selected": ["flash_f3"],
+           "media_state": "1-100", "media_mark": "CARD-A",
+           "boot_id": "old-boot",
+           "steps": {"flash_f3": {"status": "paused", "resume": {},
+                                  "progress": 10}}}
+    callbacks = []
+    discarded = []
+    view = SimpleNamespace(
+        _device="/dev/sdr",
+        _snap=SimpleNamespace(media_state="7-777"),
+        _check_marks={}, _marks_token=None,
+        _unfinished=rec, _runner=runner,
+        _confirm_before_run=lambda keys: True,
+        _on_discard=lambda: discarded.append(True),
+        _run_async=lambda fn, cb: callbacks.append(cb),
+        _refresh=lambda: None, _acquire_inhibit=lambda: None)
+    view._start_checked_run = (
+        lambda fn, r=None: FullCheckView._start_checked_run(view, fn, r))
+    monkeypatch.setattr(mod, "media_state", lambda d: "7-777")
+    monkeypatch.setattr(mod, "boot_id", lambda: "new-boot")
+    monkeypatch.setattr(
+        "ui.views.full_check_view.QMessageBox.warning", lambda *a, **k: None)
+    FullCheckView._on_restore(view)
+    callbacks[0](("identity", "7-777", "CARD-B"))
+    assert runner.state == RunState.IDLE
+    assert discarded == [True]
+
+
+def test_restore_same_boot_reinsert_accepted(monkeypatch):
+    """Ту же загрузку, но карту вытащили и вставили обратно: diskseq
+    сменился, метка и размер те же — это ПЕРЕТЫК, прогон продолжается
+    и перепривязывается к живому состоянию (круг 8)."""
+    from core.full_check import FullCheckRunner, StepContext, RunState
+    from ui.views.full_check_view import FullCheckView
+    import ui.views.full_check_view as mod
+
+    class Step:
+        key = "flash_f3"
+        pause_mode = "restart"
+        def start(self, ctx, state): pass
+
+    runner = FullCheckRunner(
+        [Step()], StepContext(device="/dev/sdr", serial="S",
+                              snap=None, run_async=lambda *a: None))
+    rec = {"device": "/dev/sdr", "serial": "S", "started_at": 1,
+           "state": "paused", "selected": ["flash_f3"],
+           "media_state": "1-100", "media_mark": "CARD-A",
+           "boot_id": "same-boot",
+           "steps": {"flash_f3": {"status": "paused", "resume": {},
+                                  "progress": 10}}}
+    callbacks = []
+    discarded = []
+    view = SimpleNamespace(
+        _device="/dev/sdr",
+        _snap=SimpleNamespace(media_state="9-100"),
+        _check_marks={}, _marks_token=None,
+        _unfinished=rec, _runner=runner,
+        _confirm_before_run=lambda keys: True,
+        _on_discard=lambda: discarded.append(True),
+        _run_async=lambda fn, cb: callbacks.append(cb),
+        _refresh=lambda: None, _acquire_inhibit=lambda: None)
+    view._start_checked_run = (
+        lambda fn, r=None: FullCheckView._start_checked_run(view, fn, r))
+    monkeypatch.setattr(mod, "media_state", lambda d: "9-100")
+    monkeypatch.setattr(mod, "boot_id", lambda: "same-boot")
+    FullCheckView._on_restore(view)
+    callbacks[0](("identity", "9-100", "CARD-A"))  # перетык: diskseq иной
+    assert runner.state == RunState.RUNNING
+    assert runner.ctx.media_state == "9-100"
+    assert discarded == []
+
+
+@pytest.mark.parametrize("dtype, checked", [("Flash", True), ("HDD", False)])
+def test_surface_checked_by_default_only_for_flash(monkeypatch, dtype, checked):
+    view = _make_view({"device_type": dtype, "health_status": "Unknown"},
+                      monkeypatch=monkeypatch)
+    assert view.step_rows["surface"].checkbox.isChecked() is checked
+    assert view.step_rows["smart"].isHidden() is checked
+    # совет «достаточно шагов выше» карте не подходит: они её не читают
+    assert ("шагов выше" in view.step_rows["surface"].explain_label.text()) is not checked

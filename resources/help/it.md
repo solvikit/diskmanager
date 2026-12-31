@@ -142,9 +142,18 @@ Le chiavette non comunicano il proprio stato di salute. Non è un guasto.
 - **Controllo completo** apre il controllo. Il **Controllo della chiavetta** mostra se la capacità reale corrisponde a quella dichiarata.
 - Il sistema può avvisare che lo spazio sulla chiavetta sta finendo. È normale: i file di prova vengono eliminati dopo il controllo.
 - Il test di velocità funziona con le chiavette.
+- In **Controllo completo** il test di velocità di una chiavetta o scheda la legge soltanto: non scrive nulla e funziona anche se la scheda non è aperta nel gestore file. La velocità di scrittura si misura nella sezione **Test di velocità**.
 - Una scheda **Nessun dato** significa che il disco è collegato ma non è stato possibile leggerlo: si vedono modello e dimensione.
 - **Cancella disco…** in Manutenzione riempie una chiavetta o una scheda di zeri. Una scheda non ha numero di serie — la procedura guidata chiede invece di digitare il nome del disco (ad es. sdg) dall'elenco a sinistra.
 - Se hai rimosso o cambiato la scheda, riapri la procedura guidata: prima di scrivere, il programma verifica che lo stesso supporto sia ancora al suo posto e rifiuta in caso di sostituzione.
+- Il pulsante **Controlla lettore e scheda** in «Dettagli» capisce cosa non va: il lettore, il contatto o il supporto stesso. Il controllo legge soltanto e chiede la password.
+- Risposte del controllo: «il lettore non risponde» — controllare lettore, cavo e porta; «nessuna scheda o nessun contatto» — inserire la scheda fino in fondo; «non si inizializza» — reinserirla o provare un altro lettore; «non riconosciuta» — la scheda non comunica la sua capacità; «supporto non leggibile» — non formattarlo, recuperare i dati; «aree controllate leggibili» — il controllo rapido è superato, ma solo «Controllo completo» esamina tutta la scheda. L’avanzamento e l’esito di ogni passo si vedono nei dettagli.
+- Il programma riconosce una scheda dalla marcatura del suo file system. Se in passato sono stati trovati errori, al collegamento compaiono una notifica e una riga sulla scheda; una nuova verifica senza errori toglie l'avviso, ma la registrazione dell'errore resta nella cronologia. La formattazione cambia la marcatura — la scheda può non essere riconosciuta; una copia clonata per immagine conserva la stessa marcatura.
+- La scheda mostra inoltre «Questa scheda non è stata ancora verificata» per una scheda nuova e avverte «La scheda o il lettore hanno problemi» in caso di errori di lettura o frequenti reset della porta USB nel registro di sistema.
+- Nei **Dettagli** della scheda, il blocco **Lettore di schede** mostra il modello del lettore e i suoi slot: quale contiene una scheda e quale è vuoto.
+- Il pulsante **Salva i file** sulla scheda e nei **Dettagli** copia i file da una scheda malata: viene montata in sola lettura, ogni file è letto due volte e confrontato. Se il lettore si blocca — pausa, scollegalo e ricollegalo; su un'altra scheda il proseguimento viene rifiutato. «Danneggiato» significa che il file è stato letto ma le letture non coincidono; l'illeggibile non si recupera — per quello si crea un'immagine.
+- Se non è stato salvato tutto, premete **Riprova in modalità delicata** nel rapporto. Ha tre opzioni: blocchi piccoli (il lettore si blocca), più riletture (letture divergenti) e conservare la parte leggibile (il file non si legge). Vengono riprovati solo i file danneggiati e non salvati.
+
 
 ## Copie di sicurezza pianificate
 

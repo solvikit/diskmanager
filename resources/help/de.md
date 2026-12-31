@@ -142,9 +142,18 @@ USB-Sticks melden ihren Zustand nicht. Das ist kein Defekt.
 - **Komplettprüfung** öffnet die Prüfung. Die **USB-Stick-Prüfung** zeigt, ob die echte Kapazität der angegebenen entspricht.
 - Das System meldet eventuell, dass auf dem USB-Stick der Platz knapp wird. Das ist normal: Die Testdateien werden nach der Prüfung gelöscht.
 - Der Geschwindigkeitstest funktioniert auch für USB-Sticks.
+- In der **Komplettprüfung** liest der Geschwindigkeitstest einen USB-Stick oder eine Karte nur: Es wird nichts geschrieben, und er funktioniert auch, wenn die Karte nicht im Dateimanager geöffnet ist. Die Schreibgeschwindigkeit misst der Bereich **Geschwindigkeitstest**.
 - Eine Karte **Keine Daten** bedeutet: Das Laufwerk ist angeschlossen, ließ sich aber nicht lesen; Modell und Größe werden angezeigt.
 - **Laufwerk löschen…** unter Wartung überschreibt einen USB-Stick oder eine Speicherkarte mit Nullen. Eine Karte hat keine Seriennummer — stattdessen fordert der Assistent auf, den Datenträgernamen (z. B. sdg) aus der Liste links einzugeben.
 - Wenn Sie die Karte entnommen oder getauscht haben, öffnen Sie den Assistenten erneut: Vor dem Schreiben prüft das Programm, ob noch dasselbe Medium an dem Platz liegt, und verweigert den Vorgang bei einem Wechsel.
+- Die Schaltfläche **Lesegerät und Karte prüfen** in den „Details“ findet heraus, was defekt ist: das Lesegerät, der Kontakt oder das Medium selbst. Die Prüfung liest nur und fragt das Passwort ab.
+- Antworten der Prüfung: „Lesegerät antwortet nicht“ — Lesegerät, Kabel und Anschluss prüfen; „keine Karte oder kein Kontakt“ — Karte ganz einstecken; „wird nicht initialisiert“ — Karte erneut einstecken oder anderes Lesegerät verwenden; „wird nicht erkannt“ — die Karte meldet ihre Kapazität nicht; „Medium nicht lesbar“ — nicht formatieren, Daten wiederherstellen; „geprüfte Bereiche lesbar“ — die Schnellprüfung ist bestanden, die ganze Karte prüft aber nur die „Komplettprüfung“. Verlauf und Ergebnis jedes Schritts stehen direkt in den Details.
+- Das Programm erkennt eine Karte an der Markierung ihres Dateisystems. Wurden früher Fehler gefunden, erscheinen beim Anschließen eine Benachrichtigung und eine Zeile auf der Karte; eine neue fehlerfreie Prüfung hebt die Warnung auf, der Fehlereintrag bleibt aber im Verlauf. Das Formatieren ändert die Markierung — die Karte wird eventuell nicht erkannt; eine per Abbild geklonte Kopie behält dieselbe Markierung.
+- Die Karte zeigt außerdem den Hinweis «Diese Karte wurde noch nicht geprüft» für eine neue Karte und warnt mit «Karte oder Lesegerät machen Fehler» bei Lesefehlern oder häufigen USB-Port-Resets im Systemprotokoll.
+- In den **Details** der Karte zeigt der Block **Kartenleser** das Lesermodell und seine Schächte — welcher eine Karte enthält und welcher leer ist.
+- Die Schaltfläche **Dateien retten** auf der Karte und in den **Details** kopiert Dateien von einer kranken Karte: sie wird nur lesend eingebunden, jede Datei wird zweimal gelesen und verglichen. Hängt der Leser – Pause, abziehen und wieder einstecken; auf einer anderen Karte wird die Fortsetzung abgelehnt. »Beschädigt« heißt, die Datei las sich, aber die Lesevorgänge wichen ab; Unlesbares kommt nicht zurück – dafür wird ein Abbild erstellt.
+- Wurde nicht alles gerettet, klicken Sie im Bericht auf **Im Schonmodus wiederholen**. Er hat drei Optionen: kleine Blöcke (der Leser hängt), mehr Wiederholungen (die Lesevorgänge wichen ab) und den lesbaren Teil behalten (die Datei ist nicht lesbar). Wiederholt werden nur beschädigte und nicht gerettete Dateien.
+
 
 ## Geplante Sicherungen
 

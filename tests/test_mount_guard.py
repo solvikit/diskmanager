@@ -213,6 +213,19 @@ class TestQueryFindmnt:
         assert result[0].mountpoint == "/"
         assert result[0].fstype == "ext4"
 
+    def test_btrfs_subvol_source_stripped(self):
+        output = json.dumps({
+            "filesystems": [
+                {"target": "/home", "source": "/dev/sda1[/@home]",
+                 "fstype": "btrfs", "options": "rw"}
+            ]
+        })
+        with patch("subprocess.run") as mock_run:
+            mock_run.return_value = MagicMock(returncode=0, stdout=output)
+            result = _query_findmnt("/dev/sda1")
+        assert result[0].device == "/dev/sda1"
+        assert result[0].mountpoint == "/home"
+
     def test_not_mounted_exit1_returns_empty(self):
         with patch("subprocess.run") as mock_run:
             mock_run.return_value = MagicMock(returncode=1, stdout="")
@@ -297,6 +310,18 @@ class TestGetMountPoints:
         mock_proc.assert_not_called()
         assert result == [entry]
 
+    def test_empty_lsblk_rechecked_via_proc_mounts(self):
+        """lsblk умеет отвечать пусто на живую точку — перепроверяем."""
+        entry = MountEntry("/dev/sda1", "/mnt", fstype="vfat",
+                           options="ro")
+        with patch("core.mount_guard._query_lsblk", return_value=[]), \
+             patch("core.mount_guard._query_findmnt", return_value=None), \
+             patch("core.mount_guard._query_proc_mounts",
+                   return_value=[entry]) as mock_proc:
+            result = get_mount_points("/dev/sda")
+        mock_proc.assert_called_once_with("/dev/sda")
+        assert result == [entry]
+
     def test_falls_back_to_findmnt_when_lsblk_none(self):
         entry = MountEntry("/dev/sda1", "/")
         with patch("core.mount_guard._query_lsblk", return_value=None), \
@@ -363,3 +388,100 @@ class TestAssertNotMounted:
     def test_no_raise_when_not_mounted(self):
         with patch("core.mount_guard.get_mount_points", return_value=[]):
             assert_not_mounted("/dev/sdb")  # must not raise
+
+
+# ---------------------------------------------------------------------------
+# udisksctl_error с options (спасение файлов: mount -o ro)
+# ---------------------------------------------------------------------------
+
+class TestUdisksctlErrorOptions:
+    def test_mount_ro_passes_option(self):
+        from core.mount_guard import udisksctl_error
+        with patch("subprocess.run") as mock_run:
+            mock_run.return_value = MagicMock(
+                returncode=0, stdout="Mounted", stderr="")
+            err = udisksctl_error("mount", "/dev/sdc1", options="ro")
+        cmd = mock_run.call_args[0][0]
+        assert "-o" in cmd
+        assert cmd[cmd.index("-o") + 1] == "ro"
+        assert err == ""
+
+    def test_mount_without_option_unchanged(self):
+        from core.mount_guard import udisksctl_error
+        with patch("subprocess.run") as mock_run:
+            mock_run.return_value = MagicMock(
+                returncode=0, stdout="Mounted", stderr="")
+            udisksctl_error("mount", "/dev/sdc1")
+        assert "-o" not in mock_run.call_args[0][0]
+
+
+# ---------------------------------------------------------------------------
+# get_mount_details — источник с fstype/options для спасателя файлов
+# ---------------------------------------------------------------------------
+
+class TestGetMountDetails:
+    def test_prefers_findmnt_over_lsblk(self):
+        """lsblk не даёт options/fstype — берём findmnt."""
+        from core.mount_guard import get_mount_details
+        bare = MountEntry(device="/dev/sda1", mountpoint="/mnt")
+        full = MountEntry(device="/dev/sda1", mountpoint="/mnt",
+                          fstype="vfat", options="ro,noexec")
+        with patch("core.mount_guard._query_findmnt",
+                   return_value=[full]), \
+             patch("core.mount_guard._query_lsblk",
+                   return_value=[bare]) as m_lsblk:
+            res = get_mount_details("/dev/sda")
+        m_lsblk.assert_not_called()
+        assert res[0].options == "ro,noexec"
+        assert res[0].fstype == "vfat"
+
+    def test_empty_findmnt_falls_back_to_proc_mounts(self):
+        """findmnt --source /dev/sdc не видит разделы диска — идём дальше."""
+        from core.mount_guard import get_mount_details
+        full = MountEntry(device="/dev/sdc1", mountpoint="/mnt",
+                          fstype="vfat", options="ro")
+        with patch("core.mount_guard._query_findmnt",
+                   return_value=[]), \
+             patch("core.mount_guard._query_proc_mounts",
+                   return_value=[full]), \
+             patch("core.mount_guard._query_lsblk") as m_lsblk:
+            res = get_mount_details("/dev/sdc")
+        m_lsblk.assert_not_called()
+        assert res[0].device == "/dev/sdc1"
+        assert res[0].options == "ro"
+
+    def test_falls_back_to_proc_mounts(self):
+        from core.mount_guard import get_mount_details
+        full = MountEntry(device="/dev/sda1", mountpoint="/mnt",
+                          fstype="vfat", options="ro")
+        with patch("core.mount_guard._query_findmnt",
+                   return_value=None), \
+             patch("core.mount_guard._query_proc_mounts",
+                   return_value=[full]), \
+             patch("core.mount_guard._query_lsblk") as m_lsblk:
+            res = get_mount_details("/dev/sda")
+        m_lsblk.assert_not_called()
+        assert res[0].fstype == "vfat"
+
+    def test_neighbor_device_mount_not_matched(self):
+        """Пустой findmnt + смонтированный sdb1 не делает sda «подключённой»."""
+        from core.mount_guard import get_mount_details
+        # Живой фильтр _query_proc_mounts: ни sdb1, ни sdaa1 не матчатся sda.
+        with patch("core.mount_guard._query_findmnt", return_value=[]), \
+             patch("pathlib.Path.read_text",
+                   return_value="/dev/sdb1 /a vfat rw 0 0\n"
+                                "/dev/sdaa1 /b vfat rw 0 0\n"):
+            res = get_mount_details("/dev/sda")
+        assert res == []
+
+    def test_lsblk_last_resort(self):
+        from core.mount_guard import get_mount_details
+        bare = MountEntry(device="/dev/sda1", mountpoint="/mnt")
+        with patch("core.mount_guard._query_findmnt",
+                   return_value=None), \
+             patch("core.mount_guard._query_proc_mounts",
+                   return_value=None), \
+             patch("core.mount_guard._query_lsblk",
+                   return_value=[bare]):
+            res = get_mount_details("/dev/sda")
+        assert res[0].mountpoint == "/mnt"

@@ -105,7 +105,8 @@ class F3ReadSummary:
 
     @property
     def fake(self) -> Optional[bool]:
-        """True — объём поддельный/данные теряются; None — вердикт неизвестен.
+        """True — данные теряются (подделка, износ или ридер —
+        по выводу f3 не различить); None — вердикт неизвестен.
 
         None также когда проверено 0 секторов (ok=0 и lost=0): «подлинная»
         без проверенных данных — ложное заверение.
@@ -355,6 +356,8 @@ def _cleanup_workdir(workdir: str) -> int:
 def run_check(mountpoint, *, progress: Optional[ProgressFn] = None,
               cancel_event: Optional[threading.Event] = None,
               device: Optional[str] = None,
+              media_device: Optional[str] = None,
+              media_state: Optional[str] = None,
               _runner: Optional[RunnerFn] = None,
               _which=shutil.which) -> dict:
     """Полный цикл: f3write → f3read → удаление тестовых файлов.
@@ -409,13 +412,16 @@ def run_check(mountpoint, *, progress: Optional[ProgressFn] = None,
     try:
         return _run_check_pinned(
             mp, mp_fd, device=device, progress=progress, runner=runner,
-            cancelled=_cancelled, res=res)
+            cancelled=_cancelled, res=res,
+            media_device=media_device, media_state=media_state)
     finally:
         os.close(mp_fd)
 
 
 def _run_check_pinned(mp: str, mp_fd: int, *, device: Optional[str],
-                      progress, runner, cancelled, res: dict) -> dict:
+                      progress, runner, cancelled, res: dict,
+                      media_device: Optional[str] = None,
+                      media_state: Optional[str] = None) -> dict:
     if device is not None:
         try:
             same_dev = os.fstat(mp_fd).st_dev == os.stat(device).st_rdev
@@ -425,6 +431,14 @@ def _run_check_pinned(mp: str, mp_fd: int, *, device: Optional[str],
             logger.warning("flash_check: %s no longer belongs to %s",
                            mp, device)
             res["error"] = "mount_mismatch"
+            return res
+    # Открытый dir-fd держит ФС: размонтировать и подсадить другую карту
+    # под эту точку уже нельзя. Последняя сверка носителя — ПОСЛЕ пина:
+    # щели «проверили → карту подменили → f3write» больше нет.
+    if media_state and media_device:
+        from core.media_identity import media_state as _live_state
+        if _live_state(media_device) != media_state:
+            res["error"] = "media_changed"
             return res
     if cancelled():
         res["error"] = "cancelled"
@@ -528,16 +542,33 @@ def _run_check_pinned(mp: str, mp_fd: int, *, device: Optional[str],
 
 def run_check_for_device(device: str, *, progress: Optional[ProgressFn] = None,
                          cancel_event: Optional[threading.Event] = None,
+                         media_state: Optional[str] = None,
                          _runner: Optional[RunnerFn] = None,
                          _which=shutil.which) -> dict:
-    """Найти точку монтирования устройства и выполнить run_check."""
+    """Найти точку монтирования устройства и выполнить run_check.
+
+    ``media_state`` — ожидаемое ``<diskseq>-<size>`` носителя на момент
+    съёма меток: f3 ПИШЕТ на карту, поэтому перед записью сверяем живой
+    sysfs — подменённую между съёмом и стартом карту не трогаем."""
+    if media_state:
+        from core.media_identity import media_state as _live_state
+        if _live_state(device) != media_state:
+            return {"ok": False, "error": "media_changed"}
     found = find_mount_source(device)
     if not found:
         return {"ok": False, "error": "not_mounted"}
     mp, src = found
+    # Носитель мог смениться, пока искали точку монтирования.
+    if media_state:
+        from core.media_identity import media_state as _live_state
+        if _live_state(device) != media_state:
+            return {"ok": False, "error": "media_changed"}
     # Принадлежность проверяем по источнику монтирования (разделу): st_dev
-    # точки — dev_t раздела, а не всего диска.
+    # точки — dev_t раздела, а не всего диска. Финальная сверка носителя
+    # — внутри run_check ПОСЛЕ захвата точки dir-fd.
     res = run_check(mp, progress=progress, cancel_event=cancel_event,
-                    device=src, _runner=_runner, _which=_which)
+                    device=src, media_device=device,
+                    media_state=media_state,
+                    _runner=_runner, _which=_which)
     res["mountpoint"] = mp
     return res

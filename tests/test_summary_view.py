@@ -103,7 +103,7 @@ def test_card_shows_verdict_title_and_button(status, title, cta):
         assert title in texts, f"{status}: нет заголовка {title!r} в {texts}"
         buttons = [b for b in card.findChildren(QPushButton)
                    if b.objectName() not in
-                   ("diskCardDetailsBtn", "diskCardCheckBtn")]
+                   ("diskCardDetailsBtn", "diskCardCheckBtn", "cardMediaCheckBtn", "cardRescueBtn")]
         assert len(buttons) == 1
         assert buttons[0].text() == cta
         assert buttons[0].accessibleName()
@@ -137,7 +137,7 @@ def test_card_button_emits_action_requested(status):
         if EXPECTED_PRIMARY_ACTION[status] == "check_now":
             cta = [b for b in card.findChildren(QPushButton)
                    if b.objectName() not in
-                   ("diskCardDetailsBtn", "diskCardCheckBtn")][0]
+                   ("diskCardDetailsBtn", "diskCardCheckBtn", "cardMediaCheckBtn", "cardRescueBtn")][0]
             cta.click()
             assert got[-1] == ("/dev/sda", EXPECTED_ACTION[status])
     finally:
@@ -293,7 +293,7 @@ def test_view_forwards_card_action():
         assert got == [("/dev/sda", "check_now")]
         cta = [b for b in card.findChildren(QPushButton)
                if b.objectName() not in
-               ("diskCardDetailsBtn", "diskCardCheckBtn")][0]
+               ("diskCardDetailsBtn", "diskCardCheckBtn", "cardMediaCheckBtn", "cardRescueBtn")][0]
         cta.click()
         assert got[-1] == ("/dev/sda", "prepare_replacement")
     finally:

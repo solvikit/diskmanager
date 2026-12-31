@@ -594,7 +594,8 @@ class FlashF3Step:
                 fn = flash_check.run_check_for_device
             try:
                 return fn(ctx.device, progress=progress,
-                          cancel_event=cancel)
+                          cancel_event=cancel,
+                          media_state=getattr(ctx, "media_state", None))
             except Exception:
                 logger.exception("FlashF3Step: check failed")
                 return {"ok": False, "error": "exception"}
@@ -626,9 +627,10 @@ class FlashF3Step:
             lost = res.get("lost_h") or ""
             state.status = StepStatus.FAIL
             state.summary = (
-                _("флешка поддельная: потеряно {lost} данных")
+                _("носитель теряет данные: {lost}. Не храните на нём важное: "
+                  "это износ, подделка или неисправный ридер")
                 .format(lost=lost) if lost
-                else _("флешка поддельная: данные теряются"))
+                else _("Носитель теряет данные"))
         elif fake is False:
             state.status = StepStatus.OK
             ok_h = res.get("ok_h") or ""

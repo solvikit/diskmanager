@@ -142,9 +142,18 @@ USB bellekler kendi sağlık durumunu bildirmez. Bu bir arıza değildir.
 - **Tam denetim** denetimi açar. **USB bellek denetimi** gerçek kapasitenin belirtilenle aynı olup olmadığını gösterir.
 - Sistem, USB bellekte yer kalmadığı konusunda uyarabilir. Bu normaldir: deneme dosyaları denetimden sonra silinir.
 - Hız testi USB belleklerde çalışır.
+- **Tam denetim** içinde USB bellek veya kart hız testi yalnızca okur: hiçbir şey yazmaz ve kart dosya yöneticisinde açık olmasa da çalışır. Yazma hızını **Hız testi** bölümü ölçer.
 - **Veri yok** kartı, diskin bağlı olduğu ama okunamadığı anlamına gelir: model ve boyut gösterilir.
 - Bakım bölümündeki **Diski sil…**, USB belleği veya hafıza kartını sıfırlarla doldurur. Kartın seri numarası yoktur — sihirbaz bunun yerine soldaki listeden disk adını (ör. sdg) yazmanızı ister.
 - Kartı çıkardıysanız veya değiştirdiyseniz sihirbazı yeniden açın: yazmadan önce program aynı ortamın hâlâ yerinde olduğunu denetler ve değişmişse reddeder.
+- «Ayrıntılar» bölümündeki **Okuyucuyu ve kartı kontrol et** düğmesi, sorunun okuyucuda, temasta yoksa ortamda olduğunu bulur. Kontrol yalnızca okur ve parola ister.
+- Kontrol yanıtları: «okuyucu yanıt vermiyor» — okuyucuyu, kabloyu ve bağlantı noktasını kontrol edin; «kart yok veya temas yok» — kartı sonuna kadar takın; «başlatılmıyor» — kartı yeniden takın veya başka bir okuyucu deneyin; «tanınmıyor» — kart kapasitesini bildirmiyor; «ortam okunamıyor» — biçimlendirmeyin, verileri kurtarın; «denetlenen bölgeler okunuyor» — hızlı denetim geçti, ancak kartın tamamına yalnızca «Tam denetim» bakar. İlerleme ve her adımın sonucu ayrıntılarda görünür.
+- Program, kartı dosya sisteminin işaretinden tanır. Daha önce hata bulunmuşsa bağlandığında bildirim ve kart üzerinde bir satır görünür; yeni temiz bir denetim uyarıyı kaldırır ama hata kaydı geçmişte kalır. Biçimlendirme işareti değiştirir — kart tanınmayabilir; imajla kopyalanan kopya aynı işareti taşır.
+- Kart ayrıca yeni kartlar için «Bu kart henüz denetlenmedi» ipucunu ve sistem günlüğünde okuma hataları veya sık USB bağlantı noktası sıfırlamaları varsa «Kart veya okuyucu sorun çıkarıyor» uyarısını gösterir.
+- Kartın **Ayrıntılar** bölümünde **Kart okuyucu** bloğu okuyucunun modelini ve yuvalarını gösterir — hangisinde kart var, hangisi boş.
+- Kartta ve **Ayrıntılar**'daki **Dosyaları kurtar** düğmesi arızalı karttan dosya kopyalar: kart salt okunur bağlanır, her dosya iki kez okunup karşılaştırılır. Okuyucu takılırsa — duraklatın, çıkarıp yeniden takın; başka kartta devam reddedilir. «Bozuk» dosyanın okunduğu ama okumaların uyuşmadığı demektir; okunamayan yerler geri gelmez — onlar için kalıp çıkarılır.
+- Her şey kurtarılamadıysa raporda **Nazik modda yinele** düğmesine basın. Üç seçeneği vardır: küçük parçalar (okuyucu takılıyor), daha çok yineleme (okumalar uyuşmadı) ve okunabilen kısmı saklama (dosya okunamıyor). Yalnızca bozuk ve kurtarılamayan dosyalar yinelenir.
+
 
 ## Zamanlanmış yedekleme
 

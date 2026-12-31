@@ -105,7 +105,9 @@ def _verdict(snap: DeviceSnapshot, interval_s: float) -> tuple[str, str, str, st
     if status == "ControllerFault":
         return (_("Проблема с контроллером или кабелем"),
                 _("Что делать"), action, role, icon)
-    return (health_label(status), _("Комплексная проверка"), action, role, icon)
+    # Кнопка делает то, что на ней написано: совет для «Нет данных» — другой
+    # мастер (перезапуск подключения), под этой надписью он не нужен.
+    return (health_label(status), _("Комплексная проверка"), "check_now", role, icon)
 
 
 def _reason_text(snap: DeviceSnapshot) -> str:
@@ -214,6 +216,17 @@ class DiskCard(QFrame):
         self._reason_lbl.setText(reason)
         self._reason_lbl.setVisible(bool(reason))
 
+        note = snap.media_note or {}
+        note_text = note.get("text") or ""
+        self._media_lbl.setText(note_text)
+        self._media_lbl.setVisible(bool(note_text))
+        if note_text:
+            color = semantic("warn" if note.get("kind") == "warn"
+                             else "muted")
+            self._media_lbl.setStyleSheet(
+                f"font-size: 11px; color: {color}; padding-left: 8px;")
+        self._rescue_btn.setVisible(snap.device_type == "Flash")
+
         self._cta.setText(cta)
         backup_cta = self._action_key in (
             "backup_now", "prepare_replacement", "act_now")
@@ -306,6 +319,14 @@ class DiskCard(QFrame):
         self._reason_lbl.hide()
         lay.addWidget(self._reason_lbl)
 
+        # Пометка о съёмном носителе (карте): прошлые ошибки, сбои
+        # журнала или «ещё не проверялась» — итерация 2г.
+        self._media_lbl = QLabel()
+        self._media_lbl.setObjectName("cardMediaNote")
+        self._media_lbl.setWordWrap(True)
+        self._media_lbl.hide()
+        lay.addWidget(self._media_lbl)
+
         # Вторичные кнопки слева — вертикальной колонкой: при появлении
         # «Проверить сейчас» (статус Caution/Bad) карточка не разъезжается
         # за фиксированную ширину GRID_CARD_WIDTH_PX.
@@ -323,7 +344,6 @@ class DiskCard(QFrame):
         self._details_btn.clicked.connect(
             lambda: self.details_requested.emit(self._path)
         )
-        left_col.addWidget(self._details_btn)
         self._check_btn = QPushButton()
         self._check_btn.setText(_("Комплексная проверка"))
         self._check_btn.setObjectName("diskCardCheckBtn")
@@ -334,6 +354,17 @@ class DiskCard(QFrame):
         )
         self._check_btn.hide()
         left_col.addWidget(self._check_btn)
+        # «Спасти файлы» — только у съёмных носителей (итерация 2б).
+        self._rescue_btn = QPushButton(_("Спасти файлы"))
+        self._rescue_btn.setObjectName("cardRescueBtn")
+        self._rescue_btn.setStyleSheet(secondary_button_qss(font_size=11))
+        self._rescue_btn.clicked.connect(
+            lambda: self.action_requested.emit(self._path, "rescue_files")
+        )
+        self._rescue_btn.hide()
+        left_col.addWidget(self._rescue_btn)
+        # Последней: «Подробности» на всех карточках стоят внизу, в одном месте.
+        left_col.addWidget(self._details_btn)
         btn_row.addLayout(left_col)
         btn_row.addStretch()
         self._cta = QPushButton()
@@ -358,13 +389,13 @@ class DiskCard(QFrame):
         if check_primary:
             self._left_col.removeWidget(self._check_btn)
             self._btn_row.removeWidget(self._cta)
-            self._left_col.addWidget(self._cta)
+            self._left_col.insertWidget(0, self._cta)
             self._btn_row.addWidget(
                 self._check_btn, 0, Qt.AlignmentFlag.AlignBottom)
         else:
             self._btn_row.removeWidget(self._check_btn)
             self._left_col.removeWidget(self._cta)
-            self._left_col.addWidget(self._check_btn)
+            self._left_col.insertWidget(0, self._check_btn)
             self._btn_row.addWidget(
                 self._cta, 0, Qt.AlignmentFlag.AlignBottom)
 

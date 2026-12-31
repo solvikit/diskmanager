@@ -661,37 +661,29 @@ class MaintenanceView(QWidget):
         sectors = list(self._scan_summary.bad_sectors) if self._scan_summary else []
         if not self._current_path or not sectors:
             return
-        from ui.wizards.remap_wizard import RemapWizard
         snap = self._store.device(self._current_path)
-        if snap is not None and snap.media_state \
-                and media_state(self._current_path) != snap.media_state:
-            # media_state — два чтения sysfs, без подпроцессов: можно
-            # синхронно. Снимок описывает другой носитель — не открываем.
-            logger.info("remap wizard refused: media at %s changed "
-                        "since snapshot", self._current_path)
-            QMessageBox.warning(
-                self, _("Внимание"),
-                _("Носитель на этом месте сменился. Ничего не стёрто. "
-                  "Если вы меняли карту — откройте мастер заново."))
-            return
-        wiz = RemapWizard(
-            self._current_path,
-            # Файлы скана называются номером носителя: для съёмного это
-            # media-…, не серийник ридера.
-            media_identity(self._current_path)
-            or ((snap.serial or "") if snap else ""),
-            sectors,
-            model=(snap.model or "") if snap else "",
-            op_mode_mgr=self._op_mode_mgr,
-            manual_required=bool(
-                getattr(self._app_cfg, "manual_mode_only", True)),
-            parent=self,
-        )
-        wiz.open_copy_wizard.connect(
-            lambda: self.copy_data_requested.emit(self._current_path))
-        # open(), не exec(): не блокирует цикл событий (и тесты offscreen).
-        self._remap_wizard = wiz
-        wiz.open()
+
+        def open_wizard(ident, state, mark):
+            from ui.wizards.remap_wizard import RemapWizard
+            wiz = RemapWizard(
+                self._current_path,
+                ident or ((snap.serial or "") if snap else ""),
+                sectors,
+                model=(snap.model or "") if snap else "",
+                op_mode_mgr=self._op_mode_mgr,
+                manual_required=bool(
+                    getattr(self._app_cfg, "manual_mode_only", True)),
+                media_state=state,
+                media_mark=mark,
+                parent=self,
+            )
+            wiz.open_copy_wizard.connect(
+                lambda: self.copy_data_requested.emit(self._current_path))
+            # open(), не exec(): не блокирует цикл событий (offscreen-тесты).
+            self._remap_wizard = wiz
+            wiz.open()
+
+        self._open_after_media_capture(snap, "remap wizard", open_wizard)
 
     def _on_verify_clicked(self) -> None:
         """Открыть мастер проверки записью без потери данных (badblocks -n)."""

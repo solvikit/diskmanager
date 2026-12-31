@@ -313,6 +313,7 @@ class EraseWizard(GuidedWizard):
                  parent: Optional[QWidget] = None) -> None:
         name = model or Path(device).name
         self._device, self._size = device, size
+        self._media_state, self._media_mark = media_state, media_mark
         self._worker: Optional[EraseWorker] = None
         self._inhibit = SleepInhibitor()
         # Номер носителя идёт в --serial: для карты это media-<diskseq>-<size>-<boot>,
@@ -379,7 +380,9 @@ class EraseWizard(GuidedWizard):
                 "percent": 100 * (res.get("erased") or 0) / max(1, self._size),
                 "failed_bytes": res.get("failed_bytes") or 0,
                 "verify_bad": res.get("verify_bad") or 0}
-            record_check(self._device, "disk_erase", result, metrics)
+            record_check(self._device, "disk_erase", result, metrics,
+                         media_mark=getattr(self, "_media_mark", "") or None,
+                         media_state=getattr(self, "_media_state", "") or None)
             ex = explain({"kind": "disk_erase", "result": result,
                           "metrics": metrics})
             status.set_status(

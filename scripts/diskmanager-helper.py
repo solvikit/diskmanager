@@ -3748,6 +3748,11 @@ def _surface_scan_run_impl(
                     "physical": physical,
                     "block_sectors": _SURFACE_BLOCK_SECTORS,
                     "total_blocks": total_blocks,
+                    # Метки носителя на старте ЭТОЙ сессии: панель,
+                    # подключившаяся к чужому/пережившему перезапуск скану,
+                    # восстановит их из meta — итог запишется по карте.
+                    "media_state": media_state,
+                    "media_mark": media_mark,
                 }
                 if aligned_start is not None:
                     meta["resumed_from"] = aligned_start
@@ -7350,6 +7355,299 @@ def _cmd_ata_error_scan(device, logger: logging.Logger) -> int:
     return _emit(result, 0)
 
 
+# ---------------------------------------------------------------------------
+# reader-probe: ридер или карта — только чтение (FLASH_PLAN, итерация 2)
+# ---------------------------------------------------------------------------
+
+_READER_PROBE_TIMEOUT_S = 15
+
+
+def _probe_run(argv: list, timeout_s: int, logger: logging.Logger):
+    """Запуск sg_* только на чтение. (rc|None, вывод, метка_ошибки|None).
+
+    Popen с ограниченной уборкой: subprocess.run после kill ждёт процесс
+    безусловно, а зависший в непрерываемом ожидании sg_* тогда не отпустил
+    бы пробу никогда."""
+    t0 = time.monotonic()
+    try:
+        proc = subprocess.Popen(argv, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, text=True)
+    except OSError as exc:
+        logger.warning("reader-probe: %s exec failed: %s", argv[0], exc)
+        return None, "", "exec_failed"
+    try:
+        out_s, err_s = proc.communicate(timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        try:
+            out_s, err_s = proc.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            # Процесс в непрерываемом ожидании ядра: убить нельзя и ждать
+            # нельзя — возвращаемся, помощник завершится сам.
+            logger.warning("reader-probe: %s не завершился после kill",
+                           argv[0])
+            return None, "", "timeout"
+        logger.warning("reader-probe: %s timeout %ds", argv[0], timeout_s)
+        return None, (out_s or "") + (err_s or ""), "timeout"
+    elapsed = round(time.monotonic() - t0, 1)
+    out = ((out_s or "") + (err_s or "")).strip()[:500]
+    logger.info("reader-probe: run %s rc=%d %.1fs",
+                " ".join(argv), proc.returncode, elapsed)
+    if proc.returncode != 0:
+        logger.warning("reader-probe: %s rc=%d: %s",
+                       argv[0], proc.returncode, out[:200])
+    return proc.returncode, out, None
+
+
+def _readcap_block_size(out: str) -> int:
+    """Логический блок из вывода sg_readcap; 512, если строки нет."""
+    m = re.search(r"logical block (?:size|length)[=: ]+(\d+)", out, re.I)
+    return int(m.group(1)) if m else 512
+
+
+def _readcap_capacity(out: str) -> int:
+    """Байты из вывода sg_readcap (Last LBA × размер блока)."""
+    last = re.search(r"last lba[=: ]+(\d+)", out, re.I)
+    blk = _readcap_block_size(out)
+    if not re.search(r"logical block (?:size|length)[=: ]+\d+", out, re.I):
+        return 0
+    if last:
+        return (int(last.group(1)) + 1) * blk
+    n = re.search(r"number of logical blocks[=: ]+(\d+)", out, re.I)
+    if not n:
+        return 0
+    return int(n.group(1)) * blk
+
+
+_PROBE_READ_DEADLINE_SEC = 15
+
+
+def _read_spots_direct(device: str, capacity: int, logical: int = 512):
+    """1 МиБ (или весь носитель, если меньше) в начале, середине и конце —
+    O_RDONLY|O_DIRECT: буферное чтение могло бы «подтвердить» данные из
+    страничного кэша, не спросив карту. True — прочитано, False — сбой
+    чтения, None — прямое чтение не поддержано."""
+    span = min(1024 * 1024, capacity)
+    span -= span % logical
+    if span <= 0:
+        return None
+    mid = max(0, (capacity - span) // 2)
+    offsets = {0, mid - mid % logical, max(0, capacity - span)}
+    try:
+        fd = os.open(device, os.O_RDONLY | os.O_DIRECT)
+    except OSError:
+        return None
+    buf = mmap.mmap(-1, span)             # выровнен по странице — подходит для O_DIRECT
+    try:
+        for off in sorted(offsets):
+            try:
+                if os.preadv(fd, [buf], off) != span:
+                    return False
+            except OSError as exc:
+                if exc.errno in (errno.EINVAL, errno.EOPNOTSUPP):
+                    return None
+                return False
+        return True
+    finally:
+        os.close(fd)
+        buf.close()
+
+
+def _probe_read_bytes(device: str, capacity: int, logical: int = 512):
+    """Чтение выполняет дочерний процесс: зависшее в непрерываемом
+    ожидании ядра (D-state) чтение сигналом не перебить — родитель ждёт
+    ответ по каналу не дольше дедлайна и не дожидается неубиваемого
+    ребёнка. None — результат не определён."""
+    try:
+        r_fd, w_fd = os.pipe()
+        pid = os.fork()
+    except OSError:
+        return None
+    if pid == 0:
+        # Ребёнок не должен держать каналы вызывающего: пока он висит
+        # в D-state, communicate() ждал бы EOF. Стандартные потоки —
+        # в /dev/null, лишние дескрипторы закрыть.
+        try:
+            devnull = os.open("/dev/null", os.O_RDWR)
+            for std in (0, 1, 2):
+                os.dup2(devnull, std)
+            if devnull > 2:
+                os.close(devnull)
+        except OSError:
+            pass
+        os.close(r_fd)
+        for fdn in range(3, 1024):
+            if fdn == w_fd:
+                continue
+            try:
+                os.close(fdn)
+            except OSError:
+                pass
+        try:
+            res = _read_spots_direct(device, capacity, logical)
+            os.write(w_fd, {True: b"1", False: b"0", None: b"?"}[res])
+        except BaseException:
+            try:
+                os.write(w_fd, b"?")
+            except OSError:
+                pass
+        finally:
+            os._exit(0)
+    os.close(w_fd)
+    deadline = time.monotonic() + _PROBE_READ_DEADLINE_SEC
+    # poll, не select: номера fd в долгоживущем процессе могут быть > 1023.
+    poller = select.poll()
+    poller.register(r_fd, select.POLLIN | select.POLLHUP)
+    try:
+        while time.monotonic() < deadline:
+            if poller.poll(200):
+                data = os.read(r_fd, 1)
+                try:
+                    os.waitpid(pid, os.WNOHANG)
+                except OSError:
+                    pass
+                return {b"1": True, b"0": False}.get(data)
+        # Дедлайн: ребёнок может висеть в D-state и быть неубиваемым —
+        # сигнал шлём, но не ждём его завершения.
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except OSError:
+            pass
+        try:
+            os.waitpid(pid, os.WNOHANG)
+        except OSError:
+            pass
+        return None
+    finally:
+        os.close(r_fd)
+
+
+def _cmd_reader_probe(device: str, logger: logging.Logger) -> int:
+    """Проба «ридер или карта»: INQUIRY → TEST UNIT READY → READ CAPACITY
+    → чтение 1 МиБ в трёх местах. Только чтение — ни op-lock, ни
+    mount-guard не нужны."""
+    if not _validate_device(device):
+        return _emit({"ok": False, "error": "invalid_device", "details": device}, 2)
+    if Path(device).name.startswith("mmcblk"):
+        # Родной MMC-слот не говорит по SCSI — sg_* там не применимы,
+        # а их отказ был бы ложным «ридер не отвечает».
+        logger.info("reader-probe skipped: native mmc device=%s", device)
+        return _emit({"ok": True, "unsupported_transport": True,
+                      "device": device}, 0)
+    for tool in ("sg_inq", "sg_turs", "sg_readcap"):
+        if not shutil.which(tool):
+            return _emit({"ok": False, "error": "sg3_utils_missing",
+                          "tool": tool}, 2)
+    state0 = _media_state(device) or ""
+    logger.info("reader-probe start device=%s state=%s uid=%s",
+                device, state0, os.getuid())
+    t0 = time.monotonic()
+
+    def _detached() -> bool:
+        if not (_SYSFS_BLOCK_DIR / Path(device).name).is_dir():
+            return True
+        # Карту заменили между командами пробы — diskseq вырос,
+        # результат уже про два разных носителя.
+        cur = _media_state(device)
+        return bool(state0 and cur and cur != state0)
+
+    # Пустое гнездо часто отвечает «готов, объём 0» — отличаем от карты
+    # по размеру в sysfs до вердикта.
+    size_sectors = _sysfs_str(device, "size")
+    empty_slot = bool(size_sectors and size_sectors.isdigit()
+                      and int(size_sectors) == 0)
+
+    def _finish(payload: dict) -> int:
+        payload.setdefault("detached", _detached())
+        payload["empty_slot"] = empty_slot
+        payload["media_state"] = state0
+        payload["ok"] = True
+        logger.info(
+            "reader-probe done device=%s in %.1fs inquiry_ok=%s ready=%s "
+            "capacity=%s read_ok=%s empty_slot=%s detached=%s",
+            device, round(time.monotonic() - t0, 1),
+            payload.get("inquiry_ok"), payload.get("ready"),
+            payload.get("capacity_bytes"), payload.get("read_ok"),
+            payload["empty_slot"], payload.get("detached"))
+        return _emit(payload, 0)
+
+    def _result(**kw):
+        base = {"inquiry_ok": False, "ready": False, "sense": "",
+                "capacity_bytes": 0, "read_ok": None}
+        base.update(kw)
+        return _finish(base)
+
+    rc, out, err = _probe_run(["sg_inq", device],
+                              _READER_PROBE_TIMEOUT_S, logger)
+    if rc is None:
+        return _result(probe_error=err)
+    if _detached():
+        return _result()
+    if rc != 0:
+        if rc in (1, 5) or rc >= 50:
+            # Команда не поддержана или не дошла до устройства (OS-ошибки
+            # sg3_utils — 50+errno) — не диагноз «ридер не отвечает».
+            return _result(probe_error="inquiry_failed")
+        return _result(sense=out)
+
+    # TEST UNIT READY; unit attention (rc 6) — повтор один раз.
+    rc_t, sense, err_t = _probe_run(["sg_turs", "-v", device],
+                                    _READER_PROBE_TIMEOUT_S, logger)
+    if rc_t == 6:
+        rc_t, sense, err_t = _probe_run(["sg_turs", "-v", device],
+                                        _READER_PROBE_TIMEOUT_S, logger)
+    if rc_t is None:
+        return _result(inquiry_ok=True, sense=sense, probe_error=err_t)
+    if _detached():
+        return _result(inquiry_ok=True, sense=sense)
+    if rc_t != 0:
+        if rc_t == 5 or rc_t >= 50:
+            # Команда не поддержана или не дошла — не диагноз карты.
+            return _result(inquiry_ok=True, probe_error="turs_failed")
+        return _result(inquiry_ok=True, sense=sense)
+    # При успехе «-v» печатает лишь CDB-диагностику, а не sense —
+    # не носим её дальше, иначе пустое гнездо выглядит «ошибкой».
+    sense = ""
+
+    # Объём; чтение — только после успешных turs и readcap с ненулевым объёмом.
+    # Unit attention (rc 6) — повтор один раз, как у sg_turs.
+    rc_c, out_c, err_c = _probe_run(["sg_readcap", "--readonly", device],
+                                    _READER_PROBE_TIMEOUT_S, logger)
+    if rc_c == 6:
+        rc_c, out_c, err_c = _probe_run(["sg_readcap", "--readonly", device],
+                                        _READER_PROBE_TIMEOUT_S, logger)
+    if _detached():
+        return _result(inquiry_ok=True, ready=True, sense=sense)
+    if rc_c is None:
+        return _result(inquiry_ok=True, ready=True, sense=sense,
+                       probe_error=err_c)
+    if rc_c != 0:
+        # Отказ readcap — классифицируем по его собственной диагностике,
+        # а не по sense успешного turs.
+        diag = ((out_c or "") + " " + (err_c or "")).strip()
+        dl = diag.lower()
+        if ("not present" in dl or "no medium" in dl
+                or "medium error" in dl or "not ready" in dl):
+            return _result(inquiry_ok=True, ready=False, sense=diag)
+        if rc_c == 5 or rc_c >= 50 or "illegal request" in dl or "invalid command" in dl:
+            # Команда не поддержана или не дошла до устройства —
+            # геометрию не определить, а не «карта не опознаётся».
+            return _result(inquiry_ok=True, ready=True, sense=sense,
+                           probe_error="readcap_unsupported")
+        return _result(inquiry_ok=True, ready=True, sense=diag or sense)
+    capacity = _readcap_capacity(out_c)
+    logical = _readcap_block_size(out_c)
+
+    read_ok = None
+    if capacity > 0:
+        read_ok = _probe_read_bytes(device, capacity, logical)
+        if _detached():
+            read_ok = None
+        logger.info("reader-probe read_ok=%s device=%s", read_ok, device)
+    return _result(inquiry_ok=True, ready=True, sense=sense,
+                   capacity_bytes=capacity, read_ok=read_ok)
+
+
 _SYSFS_BLOCK_DIR = Path("/sys/block")
 
 
@@ -10066,6 +10364,9 @@ def main() -> int:
     sgl = sub.add_parser("sg-logs", help="Extract raw SCSI logs via sg_logs")
     sgl.add_argument("--device", required=True)
 
+    rp = sub.add_parser("reader-probe", help="Probe card reader vs media (read-only)")
+    rp.add_argument("--device", required=True)
+
     nvel = sub.add_parser("nvme-error-log", help="Extract raw NVMe error logs via nvme error-log")
     nvel.add_argument("--device", required=True)
 
@@ -10298,6 +10599,8 @@ def main() -> int:
         return _cmd_ata_host_reset(args.host, logger)
     if args.command == "sg-logs":
         return _cmd_sg_logs(args.device, logger)
+    if args.command == "reader-probe":
+        return _cmd_reader_probe(args.device, logger)
     if args.command == "nvme-error-log":
         return _cmd_nvme_error_log(args.device, logger)
     if args.command == "mcp-grant":

@@ -26,7 +26,6 @@ from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
-    QFileDialog,
     QGroupBox,
     QHBoxLayout,
     QLabel,
@@ -54,6 +53,7 @@ from core.health_gatekeeper import GatekeeperVerdict, evaluate, health_label
 from core.i18n import _
 from core.mounts import lsblk_mountpoints_all
 from ui.theme_helpers import semantic, themed
+from ui.widgets.folder_dialog import pick_folder
 from ui.widgets.message_box import critical as _crit_q, information as _info_q, warning as _warn_q
 
 logger = logging.getLogger(__name__)
@@ -371,7 +371,7 @@ class BenchmarkView(QWidget):
     # ------------------------------------------------------------------
 
     def _on_browse(self) -> None:
-        path = QFileDialog.getExistingDirectory(
+        path = pick_folder(
             self,
             _("Выберите директорию для тестового файла"),
             "/home",

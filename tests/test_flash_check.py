@@ -433,3 +433,51 @@ def test_run_check_reports_percent(tmp_path):
         _runner=_fake_runner(write_out, read_out),
         _which=lambda c: f"/usr/bin/{c}")
     assert any(p["phase"] == "write" and p.get("percent") == 50.0 for p in progress)
+
+
+def test_run_check_for_device_media_state_guard(tmp_path, monkeypatch):
+    """media_state — ожидаемое <diskseq>-<size>: подменённый носитель
+    не получает запись (круг 6)."""
+    import core.flash_check as fc
+    import core.media_identity as mi
+    monkeypatch.setattr(mi, "media_state", lambda d: "9-OTHER")
+    seen = []
+    monkeypatch.setattr(fc, "run_check",
+                        lambda *a, **k: seen.append(k) or {"ok": True})
+    res = fc.run_check_for_device("/dev/sdr", media_state="1-100")
+    assert res.get("error") == "media_changed" and not seen
+
+    # Совпало — проверка идёт
+    monkeypatch.setattr(mi, "media_state", lambda d: "1-100")
+    monkeypatch.setattr(fc, "find_mount_source",
+                        lambda d: (str(tmp_path), "/dev/sdr1"))
+    monkeypatch.setattr(fc, "run_check",
+                        lambda *a, **k: {"ok": True})
+    assert fc.run_check_for_device("/dev/sdr", media_state="1-100")["ok"]
+
+
+def test_media_state_validated_after_mount_pin(monkeypatch, tmp_path):
+    """Подмена между сверкой и захватом точки: run_check перепроверяет
+    media_state ПОСЛЕ открытия dir-fd — «media_changed» (круг 10, P1)."""
+    import os
+    from types import SimpleNamespace
+    mp = tmp_path / "mnt"
+    mp.mkdir()
+    calls = []
+    states = iter(["1-100", "1-100", "9-999"])   # до пина совпало, после — подмена
+    monkeypatch.setattr(
+        "core.media_identity.media_state",
+        lambda d: calls.append(d) or next(states))
+    monkeypatch.setattr(flash_check, "find_mount_source",
+                        lambda d: (str(mp), "/dev/sdb1"))
+    real_stat = os.stat
+    monkeypatch.setattr(
+        "os.stat",
+        lambda p, *a, **k: SimpleNamespace(st_rdev=real_stat(mp).st_dev)
+        if p == "/dev/sdb1" else real_stat(p, *a, **k))
+    res = flash_check.run_check_for_device(
+        "/dev/sdb", media_state="1-100",
+        _runner=lambda *a, **k: None, _which=lambda n: True,
+        )
+    assert res["error"] == "media_changed"
+    assert res["ok"] is False

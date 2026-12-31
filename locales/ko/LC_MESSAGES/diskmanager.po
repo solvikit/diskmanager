@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: diskmanager\n"
-"PO-Revision-Date: 2026-12-30 19:21+0000\n"
+"PO-Revision-Date: 2026-12-31 21:14+0000\n"
 "Last-Translator: DiskManager contributors\n"
 "Language-Team: community\n"
 "Language: ko\n"
@@ -348,6 +348,11 @@ msgstr "주의 필요"
 #: main.py
 msgid "Ошибка контроллера"
 msgstr "컨트롤러 오류"
+
+#: main.py
+#, python-brace-format
+msgid "DiskManager: {dev} — карта"
+msgstr "DiskManager: {dev} — 카드"
 
 #: main.py
 msgid "DiskManager"
@@ -972,8 +977,8 @@ msgid "Сектора, которые записались и прочитали
 msgstr "쓰고 나서 손실 없이 다시 읽힌 섹터입니다."
 
 #: core/check_explain.py
-msgid "Место, куда данные записались, но прочитать их обратно не вышло — его в заявленном объёме на самом деле нет."
-msgstr "데이터를 썼지만 다시 읽히지 않는 위치 — 있는 것 같지만 실제로는 없습니다."
+msgid "Данные записались, но обратно прочитались с ошибкой: это износ, подделка или неисправный ридер."
+msgstr "데이터가 기록되었지만 잘못 읽혔습니다: 마모, 위조품 또는 리더기 고장입니다."
 
 #: core/check_explain.py ui/widgets/surface_scan_panel.py ui/wizards/badblocks_wizard.py
 msgid "Проверка остановлена"
@@ -983,18 +988,18 @@ msgstr "검사가 중지됨"
 msgid "Проверку остановили до конца — объём проверен не полностью."
 msgstr "검사가 일찍 멈췄습니다 — 전체 용량이 검사되지 않았습니다."
 
-#: core/check_explain.py
-msgid "Заявленный объём не совпадает с реальным"
-msgstr "표시된 용량이 가짜입니다"
+#: core/check_explain.py core/full_check_steps.py
+msgid "Носитель теряет данные"
+msgstr "미디어에서 데이터가 손실됩니다"
 
 #: core/check_explain.py
 #, python-brace-format
-msgid "Часть объёма флешки на самом деле не существует: записанные туда данные теряются ({lost}). Так продают поддельные флешки."
-msgstr "이 USB 메모리의 용량 일부는 존재하지 않습니다. 그곳에 쓴 데이터는 사라집니다({lost}). 가짜 USB 메모리가 이렇게 팔립니다."
+msgid "Часть записанных данных прочиталась с ошибкой ({lost}). Так бывает у изношенных и поддельных флешек и карт, а также из-за неисправного ридера."
+msgstr "기록한 데이터 일부가 잘못 읽혔습니다({lost}). 마모되었거나 위조된 USB 메모리와 카드뿐 아니라 고장 난 리더기에서도 발생합니다."
 
 #: core/check_explain.py
-msgid "Не храните на этой флешке важное — файлы могут испортиться молча. Такой носитель лучше не использовать."
-msgstr "이 USB 메모리에 중요한 것을 저장하지 마세요 — 파일이 모르는 사이에 손상될 수 있습니다. 쓰지 않는 것이 가장 좋습니다."
+msgid "Не храните на этом носителе важное и не снимайте на него. Скопируйте с него файлы и повторите проверку в другом ридере или порту: если ошибки останутся, замените носитель."
+msgstr "이 미디어에 중요한 자료를 보관하거나 촬영하지 마세요. 파일을 복사한 뒤 다른 리더기나 포트에서 검사를 반복하세요. 오류가 계속되면 미디어를 교체하세요."
 
 #: core/check_explain.py
 msgid "Объём честный"
@@ -2852,8 +2857,8 @@ msgid "Длинный самотест"
 msgstr "긴 자체 테스트"
 
 #: core/full_check.py
-msgid "На диске нет смонтированного раздела, куда можно записать тестовый файл."
-msgstr "디스크에 테스트 파일을 쓸 마운트된 파티션이 없습니다."
+msgid "Диск не подключён: некуда записать тестовый файл. Откройте его в файловом менеджере, и проверку можно будет выбрать."
+msgstr "디스크가 마운트되지 않아 테스트 파일을 쓸 곳이 없습니다. 파일 관리자에서 열면 이 검사를 선택할 수 있습니다."
 
 #: core/full_check.py
 #, python-brace-format
@@ -2875,6 +2880,10 @@ msgstr "먼저 케이블이나 연결을 확인하세요."
 #: core/full_check.py
 msgid "Это системный диск, его нельзя читать целиком, пока система с него работает."
 msgstr "시스템 디스크입니다. 시스템이 쓰는 동안에는 전체를 읽을 수 없습니다."
+
+#: core/full_check.py
+msgid "Флешка или карта не подключена. Откройте её в файловом менеджере, и проверку можно будет выбрать."
+msgstr "USB 메모리 또는 카드가 마운트되지 않았습니다. 파일 관리자에서 열면 이 검사를 선택할 수 있습니다."
 
 #: core/full_check.py
 msgid "Диск не умеет проверять себя сам."
@@ -3034,12 +3043,8 @@ msgstr "USB 메모리를 검사하지 못함"
 
 #: core/full_check_steps.py
 #, python-brace-format
-msgid "флешка поддельная: потеряно {lost} данных"
-msgstr "가짜 USB 메모리: {lost} 데이터가 사라짐"
-
-#: core/full_check_steps.py
-msgid "флешка поддельная: данные теряются"
-msgstr "가짜 USB 메모리: 데이터가 사라짐"
+msgid "носитель теряет данные: {lost}. Не храните на нём важное: это износ, подделка или неисправный ридер"
+msgstr "미디어에서 데이터가 손실됩니다: {lost}. 중요한 자료를 보관하지 마세요: 마모, 위조품 또는 리더기 고장입니다"
 
 #: core/full_check_steps.py
 #, python-brace-format
@@ -3458,6 +3463,19 @@ msgstr "메일 서버가 응답하지 않습니다. 주소, 포트, 인터넷 �
 #: core/mail_alerts.py
 msgid "Проверьте адрес почты, логин и пароль: в них есть недопустимые знаки."
 msgstr "메일 주소, 로그인, 암호를 확인하세요. 사용할 수 없는 문자가 있습니다."
+
+#: core/media_watch.py
+msgid "Карта ещё не проверялась"
+msgstr "이 카드는 아직 검사되지 않았습니다"
+
+#: core/media_watch.py
+#, python-brace-format
+msgid "{date} на этой карте найдены ошибки. Не снимайте на неё"
+msgstr "{date}에 이 카드에서 오류가 발견되었습니다. 여기에 녹화하지 마세요"
+
+#: core/media_watch.py
+msgid "Карта или ридер сбоят. Сначала скопируйте файлы, затем проверьте карту в другом ридере"
+msgstr "카드나 리더에 오류가 있습니다. 먼저 파일을 복사한 후 다른 리더에서 카드를 검사하세요"
 
 #: core/ollama_client.py
 #, python-brace-format
@@ -4551,7 +4569,7 @@ msgstr "< 500 ms"
 msgid "> 500 мс"
 msgstr "> 500 ms"
 
-#: core/surface_scan.py
+#: core/surface_scan.py ui/wizards/card_rescue_wizard.py
 msgid "не читается"
 msgstr "읽을 수 없음"
 
@@ -4914,6 +4932,14 @@ msgstr "DiskManager 도움말"
 msgid "Руководство, подсказки и описание разделов"
 msgstr "사용법, 팁, 섹션 설명"
 
+#: ui/main_window.py ui/views/disk_details_view.py ui/widgets/disk_card.py
+msgid "Спасти файлы"
+msgstr "파일 구출"
+
+#: ui/main_window.py
+msgid "Спасение файлов с этой карты уже идёт."
+msgstr "이 카드에서 파일 구출이 이미 진행 중입니다."
+
 #: ui/main_window.py
 msgid "← Восстановление данных"
 msgstr "← 데이터 복구"
@@ -4964,7 +4990,7 @@ msgstr "파일 시스템 복구"
 msgid "Загрузка..."
 msgstr "불러오는 중..."
 
-#: ui/report_actions.py
+#: ui/report_actions.py ui/wizards/card_rescue_wizard.py
 msgid "Отчёт"
 msgstr "보고서"
 
@@ -6472,6 +6498,10 @@ msgstr "검사에는 f3 프로그램이 필요합니다 — f3 패키지를 설�
 msgid "На флешке нет свободного места для проверки — освободите место и повторите."
 msgstr "USB 메모리에 여유 공간이 없습니다 — 공간을 비우고 다시 하세요."
 
+#: ui/views/diagnostics_by_type_view.py ui/widgets/surface_scan_panel.py
+msgid "Носитель на этом месте сменился — запустите проверку заново."
+msgstr "이 위치의 미디어가 바뀌었습니다 — 검사를 다시 시작하세요."
+
 #: ui/views/diagnostics_by_type_view.py
 msgid "Проверка остановлена — тестовые файлы удалены."
 msgstr "검사 중지됨 — 테스트 파일이 삭제되었습니다."
@@ -6487,8 +6517,8 @@ msgstr " 사라진 양: {x}."
 
 #: ui/views/diagnostics_by_type_view.py
 #, python-brace-format
-msgid "Похоже на подделку: часть данных потерялась.{d} Реальный объём может быть меньше заявленного — не храните на ней важные файлы."
-msgstr "가짜로 보입니다: 데이터 일부가 사라집니다.{d} 실제 용량이 표시보다 작을 수 있습니다 — 중요한 것을 저장하지 마세요."
+msgid "Носитель теряет данные.{d} Не храните на нём важное: это износ, подделка или неисправный ридер. Повторите проверку в другом ридере или порту."
+msgstr "미디어에서 데이터가 손실됩니다.{d} 중요한 자료를 보관하지 마세요: 마모, 위조품 또는 리더기 고장입니다. 다른 리더기나 포트에서 검사를 반복하세요."
 
 #: ui/views/diagnostics_by_type_view.py
 msgid "Объём честный — все данные прочитаны без потерь."
@@ -6843,6 +6873,34 @@ msgid "Ошибка загрузки логов:"
 msgstr "로그 불러오기 오류:"
 
 #: ui/views/disk_details_view.py
+msgid "Ридер не отвечает: проверьте ридер, кабель и порт."
+msgstr "리더가 응답하지 않습니다: 리더, 케이블, 포트를 확인하세요."
+
+#: ui/views/disk_details_view.py
+msgid "Карты в гнезде нет или нет контакта."
+msgstr "슬롯에 카드가 없거나 접촉이 없습니다."
+
+#: ui/views/disk_details_view.py
+msgid "Карта не инициализируется: переткните её или попробуйте другой ридер."
+msgstr "카드가 초기화되지 않습니다: 다시 삽입하거나 다른 리더를 사용해 보세요."
+
+#: ui/views/disk_details_view.py
+msgid "Карта не опознаётся: её объём не читается."
+msgstr "카드가 인식되지 않습니다: 용량을 읽을 수 없습니다."
+
+#: ui/views/disk_details_view.py
+msgid "Носитель не читается: не форматируйте его, восстанавливайте данные."
+msgstr "미디어를 읽을 수 없습니다: 포맷하지 말고 데이터를 복구하세요."
+
+#: ui/views/disk_details_view.py
+msgid "Ридер и карта отвечают, проверенные участки читаются. Это быстрая проверка: остальная часть карты не проверялась — для неё есть «Комплексная проверка»."
+msgstr "리더와 카드가 응답하며, 확인한 영역은 읽힙니다. 이것은 빠른 검사입니다. 카드의 나머지 부분은 검사하지 않았으므로 “종합 검사”를 사용하세요."
+
+#: ui/views/disk_details_view.py
+msgid "Результат определить не удалось."
+msgstr "결과를 확인할 수 없습니다."
+
+#: ui/views/disk_details_view.py
 msgid "Изменение"
 msgstr "변화"
 
@@ -6867,8 +6925,20 @@ msgid "Проверить диск сейчас"
 msgstr "지금 디스크 검사"
 
 #: ui/views/disk_details_view.py
+msgid "Проверить ридер и карту"
+msgstr "리더 및 카드 확인"
+
+#: ui/views/disk_details_view.py
+msgid "Проверка ридера и карты"
+msgstr "리더 및 카드 확인"
+
+#: ui/views/disk_details_view.py
 msgid "Повреждённые участки"
 msgstr "나쁜 위치"
+
+#: ui/views/disk_details_view.py
+msgid "Картридер"
+msgstr "카드 리더"
 
 #: ui/views/disk_details_view.py
 msgid "Место на диске"
@@ -6888,8 +6958,68 @@ msgstr "기술 정보"
 
 #: ui/views/disk_details_view.py
 #, python-brace-format
+msgid "{dev} — карта вставлена"
+msgstr "{dev} — 카드 삽입됨"
+
+#: ui/views/disk_details_view.py
+#, python-brace-format
+msgid "{dev} — пусто"
+msgstr "{dev} — 비어 있음"
+
+#: ui/views/disk_details_view.py
+#, python-brace-format
+msgid "Гнёзда: {slots}"
+msgstr "슬롯: {slots}"
+
+#: ui/views/disk_details_view.py
+#, python-brace-format
 msgid "{n} ч"
 msgstr "{n}시간"
+
+#: ui/views/disk_details_view.py
+msgid "Идёт проверка…"
+msgstr "검사 중…"
+
+#: ui/views/disk_details_view.py
+msgid "Идёт проверка, обычно около 10 секунд. Карта только читается, на неё ничего не записывается."
+msgstr "검사 중입니다. 보통 약 10초 걸립니다. 카드는 읽기만 하며 아무것도 기록하지 않습니다."
+
+#: ui/views/disk_details_view.py
+msgid "Ответ ридера"
+msgstr "리더 응답"
+
+#: ui/views/disk_details_view.py
+msgid "Готовность карты"
+msgstr "카드 준비 상태"
+
+#: ui/views/disk_details_view.py
+msgid "Объём карты"
+msgstr "카드 용량"
+
+#: ui/views/disk_details_view.py
+msgid "Чтение начала, середины и конца карты (по 1 МиБ)"
+msgstr "카드의 시작, 중간, 끝 읽기(각 1 MiB)"
+
+#: ui/views/disk_details_view.py
+msgid "ошибка"
+msgstr "오류"
+
+#: ui/views/disk_details_view.py
+msgid "не проверено"
+msgstr "검사하지 않음"
+
+#: ui/views/disk_details_view.py
+#, python-brace-format
+msgid "Проверку выполнить не удалось: {e}"
+msgstr "확인을 수행할 수 없습니다: {e}"
+
+#: ui/views/disk_details_view.py
+msgid "Карту сменили во время проверки. Запустите её ещё раз."
+msgstr "검사 중에 카드가 바뀌었습니다. 다시 실행하세요."
+
+#: ui/views/disk_details_view.py
+msgid "Устройство отключено во время проверки."
+msgstr "확인 중에 장치가 분리되었습니다."
 
 #: ui/views/disk_details_view.py
 #, python-brace-format
@@ -7477,13 +7607,21 @@ msgstr "작업이 오류로 끝남: {err}"
 
 #: ui/views/full_check_view.py
 #, python-brace-format
-msgid "Читает весь диск и ищет медленные и нечитаемые места. Ничего не записывает. Займёт {t}, всё это время диск работает на полную. Для первой проверки достаточно шагов выше."
-msgstr "디스크 전체를 읽어 느린 위치와 읽을 수 없는 위치를 찾습니다. 아무것도 쓰지 않습니다. {t} 걸리며 디스크가 최대로 작동합니다. 첫 검사에는 위 단계로 충분합니다."
+msgid "Читает весь диск и ищет медленные и нечитаемые места. Ничего не записывает. Займёт {t}, всё это время диск работает на полную."
+msgstr "디스크 전체를 읽어 느린 위치와 읽을 수 없는 위치를 찾습니다. 아무것도 쓰지 않습니다. {t} 걸리며 디스크가 최대로 작동합니다."
+
+#: ui/views/full_check_view.py
+msgid "Для первой проверки достаточно шагов выше."
+msgstr "첫 검사에는 위 단계로 충분합니다."
 
 #: ui/views/full_check_view.py
 #, python-brace-format
 msgid "Диск сам проверяет всю свою поверхность. Займёт {t}. Приостановить нельзя: при паузе тест прервётся и потом начнётся сначала."
 msgstr "디스크가 스스로 전체 표면을 검사합니다. {t} 걸립니다. 일시 중지할 수 없습니다: 테스트가 중단되고 처음부터 다시 시작됩니다."
+
+#: ui/views/full_check_view.py
+msgid "Измеряет скорость чтения. Ничего не записывает, открывать карту в файловом менеджере не нужно. Спросит пароль администратора."
+msgstr "읽기 속도를 측정합니다. 아무것도 쓰지 않으며 파일 관리자에서 카드를 열 필요가 없습니다. 관리자 암호를 묻습니다."
 
 #: ui/views/full_check_view.py
 msgid "Измеряет скорость чтения и записи. Создаёт на диске временный файл около 2 ГБ и потом удаляет его. Нужен подключённый раздел со свободным местом."
@@ -7547,6 +7685,11 @@ msgstr "오류로 끝난 측정: {names}"
 
 #: ui/views/full_check_view.py
 #, python-brace-format
+msgid "чтение {mbps} МБ/с; обычная скорость зависит от карты и ридера"
+msgstr "읽기 {mbps} MB/s; 일반적인 속도는 카드와 리더에 따라 다릅니다"
+
+#: ui/views/full_check_view.py
+#, python-brace-format
 msgid "{mbps} МБ/с — {verdict}"
 msgstr "{mbps} MB/s — {verdict}"
 
@@ -7563,7 +7706,7 @@ msgstr "“{t}” 단계만 시작"
 msgid "идёт…"
 msgstr "진행 중…"
 
-#: ui/views/full_check_view.py
+#: ui/views/full_check_view.py ui/wizards/card_rescue_wizard.py
 msgid "пауза"
 msgstr "일시 중지됨"
 
@@ -7615,6 +7758,14 @@ msgstr "보고서 열기"
 msgid "Проверить ещё раз"
 msgstr "다시 검사"
 
+#: ui/views/full_check_view.py ui/views/maintenance_view.py ui/views/repair_view.py ui/wizards/badblocks_wizard.py
+msgid "Внимание"
+msgstr "주의"
+
+#: ui/views/full_check_view.py ui/views/maintenance_view.py ui/wizards/erase_wizard.py
+msgid "Носитель на этом месте сменился. Ничего не стёрто. Если вы меняли карту — откройте мастер заново."
+msgstr "이 슬롯의 미디어가 교체되었습니다. 아무것도 지워지지 않았습니다. 카드를 바꿨다면 마법사를 다시 여세요."
+
 #: ui/views/full_check_view.py
 #, python-brace-format
 msgid "Комплексная проверка · {m} ({d})"
@@ -7624,14 +7775,6 @@ msgstr "종합 검사 · {m}({d})"
 #, python-brace-format
 msgid "Проверка от {d} не закончена."
 msgstr "{d} 검사가 완료되지 않았습니다."
-
-#: ui/views/full_check_view.py ui/views/maintenance_view.py ui/views/repair_view.py ui/wizards/badblocks_wizard.py
-msgid "Внимание"
-msgstr "주의"
-
-#: ui/views/full_check_view.py ui/views/maintenance_view.py ui/wizards/erase_wizard.py
-msgid "Носитель на этом месте сменился. Ничего не стёрто. Если вы меняли карту — откройте мастер заново."
-msgstr "이 슬롯의 미디어가 교체되었습니다. 아무것도 지워지지 않았습니다. 카드를 바꿨다면 마법사를 다시 여세요."
 
 #: ui/views/full_check_view.py
 msgid "доделываю шаг…"
@@ -10508,6 +10651,10 @@ msgid "Перед проверкой"
 msgstr "검사 전에"
 
 #: ui/widgets/full_check_warning.py
+msgid "Сначала скопируйте снимки с карты: проверка займёт свободное место на ней и может стереть ещё восстановимые удалённые файлы."
+msgstr "먼저 카드에서 사진을 복사하세요. 검사는 카드의 여유 공간을 사용하며 아직 복구 가능한 삭제 파일을 지울 수 있습니다."
+
+#: ui/widgets/full_check_warning.py
 msgid "Начать"
 msgstr "시작"
 
@@ -10887,10 +11034,6 @@ msgid "Проверка чтением нужна только жёстким д
 msgstr "읽기 검사는 하드 디스크에서만 의미가 있습니다."
 
 #: ui/widgets/surface_scan_panel.py
-msgid "Для флешек доступна проверка на поддельный объём."
-msgstr "USB 메모리에는 용량 검사가 있습니다."
-
-#: ui/widgets/surface_scan_panel.py
 msgid "Проверка поверхности нужна только жёстким дискам."
 msgstr "표면 검사는 하드 디스크에서만 의미가 있습니다."
 
@@ -10949,10 +11092,6 @@ msgstr "검사 시작 중…"
 #: ui/widgets/surface_scan_panel.py
 msgid "Обновите служебный модуль программы"
 msgstr "프로그램의 보조 모듈을 업데이트하세요"
-
-#: ui/widgets/surface_scan_panel.py
-msgid "Носитель на этом месте сменился — запустите проверку заново."
-msgstr "이 위치의 미디어가 바뀌었습니다 — 검사를 다시 시작하세요."
 
 #: ui/widgets/surface_scan_panel.py
 msgid "Останавливаю проверку…"
@@ -11318,6 +11457,374 @@ msgstr "찾은 위치 목록이 아직 디스크 지도에 없습니다 — 저�
 #: ui/wizards/badblocks_wizard.py
 msgid "Проверка записью без потери данных"
 msgstr "데이터를 잃지 않는 쓰기 검사"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Подготовка"
+msgstr "준비"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Перед спасением"
+msgstr "구출 전에"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Если карту читает камера или телефон с кабелем — попробуйте скопировать снимки им: так быстрее и надёжнее."
+msgstr "카메라나 케이블이 있는 전화기가 카드를 읽는다면 그것으로 사진을 복사해 보세요: 더 빠르고 안전합니다."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Карта подключится только для чтения. Сама программа на неё ничего не пишет — ни проверки, ни лечение."
+msgstr "카드가 읽기 전용으로 연결됩니다. 프로그램 자체는 아무것도 쓰지 않습니다 — 검사도 치료도 하지 않습니다."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Каждый файл читается с карты дважды и сверяется: больная карта может отдать испорченные данные без ошибок."
+msgstr "각 파일은 카드에서 두 번 읽어 대조합니다. 고장 난 카드는 오류 없이 손상된 데이터를 내놓을 수 있습니다."
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Спасаем: {name}"
+msgstr "구출 대상: {name}"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Подключение и папка"
+msgstr "연결과 폴더"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Подключить карту только для чтения"
+msgstr "카드를 읽기 전용으로 연결"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Выбрать папку для файлов…"
+msgstr "파일을 저장할 폴더 선택…"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Обычный режим: каждый файл читается с карты дважды порциями по 1 МБ, а если чтения разошлись — в третий раз. Файл с нечитаемым местом пропускается. Начинайте с него: он быстрее и меньше нагружает карту."
+msgstr "일반 모드: 각 파일을 1MB 단위로 두 번 읽고, 결과가 다르면 세 번째로 읽습니다. 읽을 수 없는 부분이 있는 파일은 건너뜁니다. 이 모드부터 시작하세요. 더 빠르고 카드에 부담이 적습니다."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Щадящий режим — если обычный спас не всё (медленнее)"
+msgstr "저부하 모드 — 일반 모드로 모두 구출하지 못한 경우 (느림)"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Мелкие порции (32 КБ)"
+msgstr "작은 단위 (32KB)"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Когда ридер зависает или отключается. Помогает, если он сбивается на больших порциях."
+msgstr "리더가 멈추거나 연결이 끊길 때. 큰 단위에서 오류가 나는 경우 도움이 됩니다."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Больше повторов (до 6)"
+msgstr "더 많이 다시 읽기 (최대 6회)"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Когда в отчёте «повреждено — чтения разошлись». Файл сверяется по кускам: кусок принят, если два чтения совпали. Сильнее нагружает карту."
+msgstr "보고서에 «손상 — 읽기 불일치»가 있을 때. 파일을 조각별로 대조하여 두 번의 읽기가 일치한 조각을 채택합니다. 카드에 부담이 더 큽니다."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Сохранять читаемую часть файла"
+msgstr "파일의 읽힌 부분 보관"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Когда файл не читается. Пустые места заполняются нулями, файл отмечается как неполный. Из RAW часто удаётся достать превью."
+msgstr "파일을 읽을 수 없을 때. 빈 곳은 0으로 채우고 파일을 불완전으로 표시합니다. RAW에서는 미리보기를 꺼낼 수 있는 경우가 많습니다."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Подключаю карту только для чтения…"
+msgstr "카드를 읽기 전용으로 마운트하는 중…"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "раздел занят — закройте файлы с карты и попробуйте снова"
+msgstr "파티션이 사용 중입니다 — 카드의 파일을 닫고 다시 시도하세요"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "На карте не нашлось разделов — забирать файлы неоткуда. Попробуйте снять образ."
+msgstr "카드에서 파티션을 찾지 못했습니다 — 복사할 곳이 없습니다. 이미지 생성을 시도해 보세요."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "На карте не нашлось разделов — забирать файлы неоткуда, спасать нужно через образ."
+msgstr "카드에서 파티션을 찾지 못했습니다 — 파일을 가져올 곳이 없으니 이미지로 구출하세요."
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Не удалось подключить раздел только для чтения: {e}. Можно попробовать снова или снять образ — кнопка «Далее»."
+msgstr "파티션을 읽기 전용으로 마운트하지 못했습니다: {e}. 다시 시도하거나 «다음» 버튼으로 이미지를 만드세요."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Раздел карты не подключился для чтения — спасать нужно через образ."
+msgstr "카드의 파티션을 읽기용으로 마운트하지 못했습니다 — 이미지로 구출하세요."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Раздел подключился с записью — копирование не начинаю. Отключите карту и попробуйте снова или снимите образ — кнопка «Далее»."
+msgstr "파티션이 쓰기 가능으로 마운트됐습니다 — 복사를 시작하지 않습니다. 카드를 뽑고 다시 시도하거나 «다음»으로 이미지를 만드세요."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Раздел подключился только с записью — спасать нужно через образ."
+msgstr "파티션이 쓰기 가능으로만 마운트됐습니다 — 이미지로 구출하세요."
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Файловая система «{fs}» файлами не открывается безопасно — дальше только через образ."
+msgstr "«{fs}» 파일시스템은 파일 단위로 안전하게 열 수 없습니다 — 이미지로만 진행합니다."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Файловая система карты файлами не открылась — спасать нужно через образ."
+msgstr "카드의 파일시스템이 파일 단위로 열리지 않았습니다 — 이미지로 구출하세요."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Папка на той же карте — выберите место на другом диске."
+msgstr "폴더가 같은 카드에 있습니다 — 다른 디스크를 선택하세요."
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Карта подключена только для чтения: {mp}"
+msgstr "카드가 읽기 전용으로 연결됨: {mp}"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Разделы с непонятной файловой системой пропущены ({fs}) — их спасают через образ."
+msgstr "알 수 없는 파일 시스템의 파티션은 건너뛰었습니다({fs}) — 이미지로 복구합니다."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "В эту папку нельзя писать — выберите другую."
+msgstr "이 폴더에는 쓸 수 없습니다 — 다른 폴더를 선택하세요."
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Внимание: свободно {free}, на карте занято ~{used} — места может не хватить."
+msgstr "주의: 여유 공간 {free}, 카드 사용량 ~{used} — 공간이 부족할 수 있습니다."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Копирование"
+msgstr "복사 중"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Продолжить — карта вставлена"
+msgstr "계속 — 카드 삽입됨"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Копирование завершено."
+msgstr "복사 완료."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Читаю метку карты…"
+msgstr "카드 레이블을 읽는 중…"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Карту перемонтировали — подготовьте её заново только для чтения."
+msgstr "카드가 다시 마운트되었습니다 — 읽기 전용으로 다시 준비하세요."
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Папку раздела «{d}» создать нельзя — она занята файлом или ссылкой. Выберите другую папку назначения."
+msgstr "파티션 폴더 «{d}»을(를) 만들 수 없습니다 — 파일이나 링크가 이미 있습니다. 다른 대상 폴더를 선택하세요."
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Копирую раздел {part}…"
+msgstr "파티션 {part} 복사 중…"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Копирую файлы…"
+msgstr "파일 복사 중…"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "сверяется"
+msgstr "대조 중"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "дочитывается"
+msgstr "다시 읽는 중"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "копируется"
+msgstr "복사 중"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "скопирован, ждёт сверки"
+msgstr "복사됨, 대조 대기"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "спасён"
+msgstr "구출됨"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "повреждён"
+msgstr "손상됨"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "ридер завис"
+msgstr "리더 멈춤"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Файл {name}: {status}"
+msgstr "파일 {name}: {status}"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Скопировано файлов: {done} из {total}"
+msgstr "복사된 파일: {done} / {total}"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "не скопировано: {n}"
+msgstr "복사되지 않음: {n}"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Копирование закончено, идёт сверка с картой: {done} из {total}"
+msgstr "복사 완료, 카드와 대조 중: {done} / {total}"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Дочитываю повреждённые файлы: {done} из {total}"
+msgstr "손상된 파일을 다시 읽는 중: {done} / {total}"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Раздел {n} из {total}"
+msgstr "파티션 {n} / {total}"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Ищу файлы на карте… ({n})"
+msgstr "카드에서 파일을 찾는 중… ({n})"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Ридер перестал отвечать на файле «{name}». Вытащите ридер и вставьте снова (можно в другой порт), затем «Продолжить»."
+msgstr "리더가 «{name}»에서 응답하지 않습니다. 리더를 뽑았다가 다시 연결(다른 포트도 가능)한 뒤 «계속»을 누르세요."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Ищу карту и подключаю её только для чтения…"
+msgstr "카드를 찾아 읽기 전용으로 마운트하는 중…"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Карта не опознана"
+msgstr "카드를 인식하지 못함"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Метку карты прочитать не удалось. Если вставлена та же карта — продолжить? На чужой карте одноимённые файлы получат лишние копии."
+msgstr "카드 레이블을 읽지 못했습니다. 같은 카드가 꽂혀 있다면 계속할까요? 다른 카드에서는 같은 이름의 파일에 불필요한 복사본이 생깁니다."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Подключаю разделы только для чтения…"
+msgstr "파티션을 읽기 전용으로 마운트하는 중…"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Это другая карта — продолжать на ней нельзя. Вставьте ту же карту."
+msgstr "이것은 다른 카드입니다 — 계속할 수 없습니다. 같은 카드를 넣으세요."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Раздел подключился с записью — копирование не начинаю. Отключите карту и попробуйте снова."
+msgstr "파티션이 쓰기 가능으로 연결되었습니다 — 복사를 시작하지 않습니다. 카드를 뽑았다가 다시 시도하세요."
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Не удалось подключить карту только для чтения: {e}"
+msgstr "카드를 읽기 전용으로 연결하지 못했습니다: {e}"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Разделы карты не подключились — вытащите ридер и вставьте снова."
+msgstr "카드 파티션이 연결되지 않았습니다 — 리더를 뽑았다가 다시 꽂으세요."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Ридер отключился. Верните карту и нажмите «Продолжить»."
+msgstr "리더가 분리되었습니다. 카드를 다시 넣고 «계속»을 누르세요."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Копирование остановлено."
+msgstr "복사가 중지되었습니다."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Не форматируйте карту, пока не просмотрели спасённые снимки: «повреждён» значит — файл прочитался, но два чтения разошлись; нечитаемые места программа не вернёт. Для съёмки эту карту больше не берите — повторите её проверку в другом ридере или порту: если ошибки останутся, носитель заменяют."
+msgstr "구출한 사진을 확인하기 전에는 카드를 포맷하지 마세요. «손상»은 파일은 읽혔지만 두 번의 읽기가 달랐다는 뜻이며, 읽히지 않는 영역은 복구되지 않습니다. 이 카드로 촬영하지 마세요 — 다른 리더기나 포트에서 다시 검사해 오류가 남으면 미디어를 교체하세요."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Повторить в щадящем режиме"
+msgstr "저부하 모드로 다시 시도"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Повтор займётся только повреждёнными и неспасёнными файлами."
+msgstr "손상되었거나 구출하지 못한 파일만 다시 시도합니다."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Снять образ карты (остались неспасённые файлы)"
+msgstr "카드 이미지 만들기 (구출되지 않은 파일이 남음)"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Образ снимает раздел «Безопасное копирование». Если он не справится — запасной способ OpenSuperClone ставится из «Настроек» и запускается отдельно, в режиме «Direct USB». Там не нажимайте «Disable USB Mass Storage Driver»: система перестанет видеть все USB-диски. Обратно его возвращает пункт «Restore USB Mass Storage Driver»."
+msgstr "이미지는 «데이터 복사» 화면에서 만듭니다. 실패하면 대체 수단인 OpenSuperClone을 «설정»에서 설치해 «Direct USB» 모드로 따로 실행합니다. 거기서 «Disable USB Mass Storage Driver»는 누르지 마세요. 시스템이 모든 USB 디스크를 보지 못하게 됩니다. 되돌리는 항목은 «Restore USB Mass Storage Driver»입니다."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "На карте файлов не нашлось."
+msgstr "카드에서 파일을 찾지 못했습니다."
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Спасено файлов: {n}"
+msgstr "구출된 파일: {n}"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Повреждено — чтения разошлись: {n} ({f})"
+msgstr "손상 — 읽기 불일치: {n} ({f})"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Сохранено не полностью — внутри пустые места: {n} ({f})"
+msgstr "불완전하게 저장됨 — 내부에 빈 곳 있음: {n} ({f})"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Исправная копия лежит под другим именем: {n} ({f})"
+msgstr "정상 사본은 다른 이름으로 저장됨: {n} ({f})"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Скопировано без сверки: {n}"
+msgstr "대조 없이 복사됨: {n}"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Не удалось спасти: {n} ({f})"
+msgstr "구출 불가: {n} ({f})"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Разделы карты не подключились ({n}) — их файлы не спасены."
+msgstr "카드 파티션을 마운트하지 못했습니다 ({n}) — 해당 파일은 복구되지 않았습니다."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Всё спасено."
+msgstr "모두 구출됨."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "В папке назначения кончилось место — освободите её и запустите спасение ещё раз."
+msgstr "대상 폴더의 공간이 부족합니다 — 공간을 확보하고 구출을 다시 실행하세요."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Продолжение пошло не на той карте — записи журнала не тронуты. Начните спасение заново."
+msgstr "다른 카드에서 계속하려 했습니다 — 저널은 건드리지 않았습니다. 구출을 처음부터 다시 시작하세요."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Эта папка уже занята другим спасением — дождитесь его конца или выберите другую папку."
+msgstr "이 폴더는 이미 다른 복구 작업이 사용 중입니다 — 완료를 기다리거나 다른 폴더를 선택하세요."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Часть файлов не прочиталась — осталось снять образ карты и достать их оттуда."
+msgstr "일부 파일을 읽지 못했습니다 — 카드 이미지를 만들어 거기서 꺼내야 합니다."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Журнал записался не полностью — часть файлов может потребовать повтора."
+msgstr "저널이 완전히 기록되지 않았습니다 — 일부 파일은 재시도가 필요할 수 있습니다."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Папка для спасённых файлов"
+msgstr "구출된 파일 폴더"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Спасти файлы с карты"
+msgstr "카드에서 파일 구출"
 
 #: ui/wizards/erase_wizard.py
 msgid "Это системный диск — стирать его нельзя."

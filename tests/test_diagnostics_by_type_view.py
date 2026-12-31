@@ -224,7 +224,9 @@ def test_fake_check_fake_detected(monkeypatch):
     view.set_device("/dev/sda")
     view._btn_fake_check.click()
     assert view._fake_status.level() == "error"
-    assert "поддел" in view._fake_status_text().lower()
+    text = view._fake_status_text()
+    assert "119.55 MB" in text and "теряет данные" in text
+    assert "износ" in text and "ридер" in text
     view.deleteLater()
 
 
@@ -2621,7 +2623,7 @@ class _FakeHistory:
     def __init__(self, rows):
         self._rows = rows
 
-    def checks(self, device, kind=None, limit=100):
+    def checks(self, device, kind=None, limit=100, media_mark=None):
         return list(self._rows)
 
 
@@ -2699,3 +2701,50 @@ def test_fake_block_visible_without_expanding_extra(monkeypatch):
     assert not view._fake_group.isHidden()
     assert view._extra_group.isHidden()
     view.deleteLater()
+
+
+@pytest.mark.parametrize("where", ["view", "panel"])
+def test_late_reply_from_deleted_worker_does_not_raise(where, monkeypatch):
+    """Объект потока удалён раньше, чем дошёл done: исключение в слоте
+    аварийно закрыло бы программу."""
+    from types import SimpleNamespace
+    import ui.views.diagnostics_by_type_view as mod
+    from ui.widgets import surface_scan_panel as panel_mod
+
+    class Sig:
+        def __init__(self):
+            self.slots = []
+
+        def connect(self, fn):
+            self.slots.append(fn)
+
+    class Worker:
+        deleted = False
+
+        def __init__(self, fn, parent=None):
+            self.done, self._finished = Sig(), Sig()
+
+        @property
+        def finished(self):
+            if self.deleted:
+                raise RuntimeError("wrapped C/C++ object has been deleted")
+            return self._finished
+
+        def start(self):
+            pass
+
+    owner_mod, call, live = (
+        (mod, mod.DiagnosticsByTypeView._call_async, mod._LIVE_CALL_WORKERS)
+        if where == "view" else
+        (panel_mod, panel_mod.SurfaceScanPanel._own_call_async,
+         panel_mod._LIVE_PANEL_WORKERS))
+    monkeypatch.setattr(owner_mod, "CallWorker", Worker)
+    owner, got = SimpleNamespace(_workers=[]), []
+    call(owner, lambda: None, got.append)
+    w = owner._workers[0]
+    try:
+        w.deleted = True
+        w.done.slots[0]("ответ")
+        assert got == ["ответ"]
+    finally:
+        live.discard(w)

@@ -142,9 +142,18 @@ Flash drives do not report their own health. This is not a fault.
 - **Full check** opens the check. **Flash drive check** shows whether the real capacity matches the declared one.
 - The system may warn that the flash drive is running out of space. This is normal: the test files are deleted after the check.
 - The speed test works for flash drives.
+- In **Full check**, the speed test of a flash drive or card only reads it: nothing is written, and it works even if the card is not opened in the file manager. Write speed is measured in the **Speed test** section.
 - A **No data** card means the drive is connected but could not be read: the model and size are shown.
 - **Erase disk…** in Maintenance fills a flash drive or memory card with zeros. A card has no serial number — instead the wizard asks you to type the disk name (e.g. sdg) from the list on the left.
 - If you removed or swapped the card, reopen the wizard: before writing, the program checks that the same media is still in place and refuses if it changed.
+- The **Check reader and card** button in Details finds out what is wrong: the reader, the contact or the media itself. The check only reads data and asks for the password.
+- Probe answers: "reader not responding" — check the reader, cable and port; "no card or no contact" — insert the card fully; "does not initialize" — reinsert the card or use another reader; "not recognized" — the card does not report its capacity; "media cannot be read" — do not format it, recover the data; "checked areas can be read" — the quick check passed, but only "Full check" looks at the whole card. Progress and the result of each step are shown right in Details.
+- The program recognizes a card by its filesystem mark. If errors were found on it before, a notification and a line on the card appear when it is connected; a new clean check clears the warning, but the error record stays in the history. Formatting changes the mark, so the card may not be recognized; an image-cloned copy keeps the same mark.
+- The card also hints "This card has not been checked yet" for a new card and warns "The card or the reader is failing" on read errors or frequent USB port resets in the system log.
+- In the card's **Details**, a **Card reader** block shows the reader model and its slots — which one holds a card and which is empty.
+- The **Rescue files** button on the card and in **Details** copies files from a sick card: it mounts read-only, each file is read twice and compared. If the reader hangs — pause, unplug it and plug it back; continuing on a different card is refused. «Damaged» means the file read but the reads disagreed; unreadable spots can't be returned — an image is made for them.
+- If not everything was rescued, click **Retry in gentle mode** in the report. It has three options: small chunks (the reader hangs), more rereads (the reads diverged) and keeping the readable part (the file cannot be read). Only damaged and unrescued files are retried.
+
 
 ## Scheduled backups
 

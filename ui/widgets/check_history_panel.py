@@ -100,7 +100,15 @@ class CheckHistoryPanel(QGroupBox):
         try:
             from core.check_recorder import diff_latest
             store = self._get_store()
-            rows = store.checks(self._device, limit=200)
+            mark = None
+            try:
+                # Итоги карты пишутся под «media:<метка>» — поднимаем их
+                # в истории устройства по текущей метке носителя.
+                from core.media_identity import media_mark as _mm
+                mark = _mm(self._device) or None
+            except Exception:
+                pass
+            rows = store.checks(self._device, limit=200, media_mark=mark)
             series = store.error_count_series(self._device)
             events = store.error_events(self._device)
         except Exception:

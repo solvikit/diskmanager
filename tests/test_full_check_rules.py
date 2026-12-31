@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
+
 from core import health_gatekeeper
 from core.full_check import (
     AvailabilityContext,
@@ -43,6 +45,7 @@ def _ctx(**kw):
         is_removable=lambda snap: False,
         supports_selftest=lambda snap: True,
         benchmark_target=lambda snap: (True, ""),
+        is_mounted=lambda snap: True,
         gatekeeper=lambda hs, op: health_gatekeeper.evaluate(hs, op_name=op),
     )
     base.update(kw)
@@ -147,6 +150,17 @@ def test_benchmark_blocked_without_partition_space():
     assert av.reason == "мало места"           # текст из validate_target_path
 
 
+def test_unmounted_card_measures_speed_but_cannot_run_f3():
+    """Карта видна, но не открыта: чтение доступно, запись — с причиной."""
+    ctx = _ctx(is_removable=lambda s: True, is_mounted=lambda s: False,
+               benchmark_target=lambda s: (False, "не подключён"))
+    card = _snap(device_type="Flash", health_status="NoSmart")
+    assert availability(card, "benchmark", ctx).allowed
+    av = availability(card, "flash_f3", ctx)
+    assert not av.allowed and not av.hidden
+    assert "файловом менеджере" in av.reason
+
+
 def test_benchmark_allowed_with_partition():
     ctx = _ctx(benchmark_target=lambda snap: (True, ""))
     assert availability(_snap(), "benchmark", ctx).allowed
@@ -217,6 +231,8 @@ def test_estimate_fixed_steps():
         assert estimate_step_seconds(key, snap) == 5
     assert estimate_step_seconds("latency", snap) == 10
     assert estimate_step_seconds("benchmark", snap) == 300
+    assert estimate_step_seconds(
+        "benchmark", _snap(device_type="Flash")) == 120   # без записи
     assert estimate_step_seconds("unknown_key", snap) is None
 
 
@@ -283,10 +299,16 @@ def test_fmt_remaining():
     assert fmt_remaining(7200) == "~2 ч"
 
 
-def test_flash_without_smart_hides_disk_only_steps():
-    """Флешке без SMART не предлагаются проверки, которых она не умеет."""
-    snap = _snap(health_status="NoSmart", device_type="Flash", smart_enabled=False)
+@pytest.mark.parametrize("health", ["NoSmart", "Unknown"])
+def test_flash_without_smart_hides_disk_only_steps(health):
+    """Флешке без данных SMART не предлагаются проверки, которых она не умеет."""
+    snap = _snap(health_status=health, device_type="Flash")
     ctx = _ctx(is_removable=lambda s: True)
-    shown = [k for k in LIGHT + HEAVY + ("selftest_short",)
-             if not availability(snap, k, ctx).hidden]
-    assert sorted(shown) == ["benchmark", "flash_f3", "kernel_log", "latency"]
+    keys = LIGHT + HEAVY + ("selftest_short",)
+    shown = [k for k in keys if not availability(snap, k, ctx).hidden]
+    assert sorted(shown) == ["benchmark", "flash_f3", "kernel_log", "latency",
+                             "surface"]
+    # у обычного диска без данных и у флешки со SMART всё остаётся
+    for other in (_snap(health_status="Unknown", device_type="HDD"),
+                  _snap(health_status="Good", device_type="Flash")):
+        assert not any(availability(other, k, ctx).hidden for k in keys)

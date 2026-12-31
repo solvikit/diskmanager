@@ -537,6 +537,7 @@ def test_remap_button_opens_wizard_with_bad_sectors(monkeypatch, tmp_path):
     try:
         assert view._btn_remap.isEnabled()
         view._btn_remap.click()
+        _wait_workers(view)   # метки носителя снимаются в CallWorker
         assert len(made) == 1
         wiz = made[0]
         assert wiz.args[0] == "/dev/sda"

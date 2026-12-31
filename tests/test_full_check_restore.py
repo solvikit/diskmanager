@@ -213,6 +213,14 @@ def _save_unfinished(serial="S1"):
                               "progress": 30}}})
 
 
+def _wait_marks(view):
+    """Дождаться CallWorker'а съёма меток носителя (старт/продолжение)."""
+    from PyQt6.QtWidgets import QApplication
+    for w in list(getattr(view, "_workers", [])):
+        w.wait(5000)
+    QApplication.processEvents()
+
+
 def test_banner_offers_continue(monkeypatch):
     _save_unfinished()
     v = _view()
@@ -226,6 +234,7 @@ def test_banner_offers_continue(monkeypatch):
     monkeypatch.setattr(v.surface_panel, "start_scan",
                         lambda lba=None, **kw: seen.append(lba))
     v.btn_unfinished_continue.click()
+    _wait_marks(v)                # метки снимаются до продолжения прогона
     assert seen == [4096]
     assert v.unfinished_box.isHidden()
     assert v.runner.states["smart"].status == StepStatus.OK

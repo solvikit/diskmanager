@@ -131,7 +131,6 @@ def _scan_reason_texts() -> dict:
         "unknown_transport": _("Не удалось определить, как подключён диск."),
         "unknown_type": _("Тип диска не определён."),
         "not_needed_ssd": _("Проверка чтением нужна только жёстким дискам."),
-        "use_f3": _("Для флешек доступна проверка на поддельный объём."),
         "not_hdd": _("Проверка поверхности нужна только жёстким дискам."),
         "multi_disk": _("Цель охватывает несколько дисков — "
                         "проверка поверхности не поддерживается."),
@@ -207,6 +206,7 @@ class SurfaceScanPanel(QWidget):
         self._scan_meta_seen = False
         self._scan_meta_device = ""
         self._scan_meta_serial = ""
+        self._scan_meta_media = None
         self._scan_foreign = False
         self._scan_owner_confirmed = False
         # Неподтверждённый сегмент склеенного файла (до meta с resumed_from
@@ -238,6 +238,7 @@ class SurfaceScanPanel(QWidget):
         self._scan_status_pending = False
         self._device = path
         self._scan_stop_wanted = False
+        self._scan_media = None
         self._reset_scan_state()
 
     def set_capability(self, cap) -> None:
@@ -274,6 +275,19 @@ class SurfaceScanPanel(QWidget):
         if self._scan_recorded or not self._scan_meta_verified or not self._device:
             return
         self._scan_recorded = True
+        # Метки носителя привязаны к диску, для которого их сняли —
+        # hideEvent бампит поколение UI-запросов, но скан продолжается, и
+        # его итог не должен терять метку. Протухлость самого носителя
+        # ловит record_check сверкой media_state с живым sysfs.
+        # Метки из meta-записи проверенной сессии (meta.pid) важнее
+        # захваченных при старте: если панель видит скан уже ДРУГОЙ
+        # сессии после замены карты, старые метки не подменяют новые.
+        _mm = getattr(self, "_scan_meta_media", None)
+        if _mm and getattr(self, "_scan_meta_device", "") == self._device:
+            own_media = (self._device, _mm[0], _mm[1])
+        else:
+            _own = getattr(self, "_scan_media", None)
+            own_media = _own if _own and _own[0] == self._device else None
         from core.check_recorder import record_check
         bad = len(self._scan_bad)
         # pid сессии — ключ дедупа: перечитывание done-файла после
@@ -289,7 +303,9 @@ class SurfaceScanPanel(QWidget):
             self._device, "surface_scan",
             outcome or ("failed" if bad else "passed"), metrics,
             dedupe_key=(f"scan:{self._scan_seen_pid}"
-                        if self._scan_seen_pid is not None else None))
+                        if self._scan_seen_pid is not None else None),
+            media_mark=(own_media[2] if own_media else None),
+            media_state=(own_media[1] if own_media else None))
 
     def slow_block_count(self) -> int:
         """Блоки с задержкой ≥150 мс (корзины 4–5) из сводки скана."""
@@ -454,16 +470,18 @@ class SurfaceScanPanel(QWidget):
         _LIVE_PANEL_WORKERS.add(w)
         _hook_about_to_quit()
 
+        # Берём заранее: к приходу done объект w может быть уже удалён.
+        finished = getattr(w, "finished", None)
+
         def _finish(result):
             on_done(result)
-            if getattr(w, "finished", None) is None:
+            if finished is None:
                 try:
                     self._workers.remove(w)
                 except ValueError:
                     pass
 
         w.done.connect(_finish)
-        finished = getattr(w, "finished", None)
         delete_later = getattr(w, "deleteLater", None)
         if finished is not None:
             def _forget(w=w, panel=self):
@@ -503,6 +521,7 @@ class SurfaceScanPanel(QWidget):
         self._scan_meta_seen = False
         self._scan_meta_device = ""
         self._scan_meta_serial = ""
+        self._scan_meta_media = None
         self._scan_owner_confirmed = False
         self._scan_meta_verified = False
         self._scan_pending = []
@@ -709,6 +728,11 @@ class SurfaceScanPanel(QWidget):
             if cap is None:
                 return {"ok": False, "error": "media_changed"}
             _ident, mstate, mmark = cap
+            # Для записи итога в историю по метке карты (итерация 2г):
+            # в _record_scan_result метка уходит в record_check, а
+            # состояние сверяется с живым sysfs — подмена носителя
+            # за время скана отменит запись.
+            self._scan_media = (device, mstate, mmark)
             return privileged_helper.surface_scan_start_via_helper(
                 device, serial or "", start_lba=resume_lba,
                 media_state=mstate or None,
@@ -1039,6 +1063,8 @@ class SurfaceScanPanel(QWidget):
             self._scan_meta_seen = True
             self._scan_meta_device = str(rec.get("device") or "")
             self._scan_meta_serial = str(rec.get("serial") or "")
+            _ms, _mk = rec.get("media_state"), rec.get("media_mark")
+            self._scan_meta_media = ((_ms, _mk) if _ms or _mk else None)
             self._scan_foreign = not self._scan_identity_ok()
             self._scan_owner_confirmed = not self._scan_foreign
             # Новый сегмент: накопленные неподтверждённые записи недействительны.
@@ -1165,6 +1191,11 @@ class SurfaceScanPanel(QWidget):
         if self._scan_meta_verified and not pid_match:
             return  # чужая meta не отменяет уже подтверждённый файл
         if device == prev_device and serial == prev_serial and pid_match:
+            # Метки носителя сегмента продолжения — итог после перезапуска
+            # приложения тоже пишется по карте.
+            _ms, _mk = rec.get("media_state"), rec.get("media_mark")
+            if _ms or _mk:
+                self._scan_meta_media = (_ms, _mk)
             try:
                 boundary = int(rec.get("resumed_from") or 0)
             except (TypeError, ValueError):

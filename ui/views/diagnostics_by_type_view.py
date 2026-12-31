@@ -42,6 +42,7 @@ from core.freshness import local_time
 from core.i18n import _
 from core.iface_verdict import IfaceFacts, judge_link
 from core.maintenance_manager import CallWorker
+from core.media_identity import media_capture
 from ui.theme_helpers import semantic
 from ui.widgets.check_card import CheckCard
 from ui.widgets.collapsible import Collapsible
@@ -386,7 +387,14 @@ class DiagnosticsByTypeView(QWidget):
                 from core.check_recorder import _get_store
                 store = _get_store()
             if store is not None and self._current_path:
-                rows = store.checks(self._current_path, limit=1) or []
+                mark = None
+                try:
+                    from core.media_identity import media_mark as _mm
+                    mark = _mm(self._current_path) or None
+                except Exception:
+                    pass
+                rows = store.checks(
+                    self._current_path, limit=1, media_mark=mark) or []
         except Exception:  # noqa: BLE001 — история недоступна: просто нет строк
             logger.exception("last-check lookup failed for %s",
                              self._current_path)
@@ -891,9 +899,12 @@ class DiagnosticsByTypeView(QWidget):
         _LIVE_CALL_WORKERS.add(w)
         _hook_about_to_quit()
 
+        # Берём заранее: к приходу done объект w может быть уже удалён.
+        finished = getattr(w, "finished", None)
+
         def _finish(result):
             on_done(result)
-            if getattr(w, "finished", None) is None:
+            if finished is None:
                 # Двойник без 'finished' — владение снимаем по done.
                 try:
                     self._workers.remove(w)
@@ -905,7 +916,6 @@ class DiagnosticsByTypeView(QWidget):
         # ВНУТРИ run() до возврата — поток в этот момент ещё жив, и
         # _stop_call_workers() обязан его видеть (иначе живой QThread
         # остаётся привязанным к умирающему виду).
-        finished = getattr(w, "finished", None)
         delete_later = getattr(w, "deleteLater", None)
         if finished is not None:
             def _forget(w=w, view=self):
@@ -1907,11 +1917,22 @@ class DiagnosticsByTypeView(QWidget):
         gen = self._dev_gen
         # _call_async без фильтра поколений: done-колбэк обязан снять
         # блокировку устройства даже если пользователь ушёл на другой диск.
-        self._call_async(
-            lambda: flash_check.run_check_for_device(
+        def _run():
+            # Метки карты — подпроцессы udev, поэтому тут, в воркере.
+            # cap=None означает подмену носителя посреди съёма меток:
+            # f3 пишет файлы на носитель — на чужую карту писать нельзя.
+            cap = media_capture(device)
+            if cap is None:
+                return {"res": {"error": "media_changed"}, "cap": None}
+            res = flash_check.run_check_for_device(
                 device,
                 progress=lambda p: self.flash_progress.emit((gen, p)),
-                cancel_event=cancel),
+                cancel_event=cancel,
+                media_state=cap[1])
+            return {"res": res, "cap": cap}
+
+        self._call_async(
+            _run,
             lambda res, d=device, t=token: self._on_fake_done(d, t, res),
             cancel_event=cancel,
         )
@@ -1997,9 +2018,11 @@ class DiagnosticsByTypeView(QWidget):
             return
         self._active_flash_checks.pop(device, None)
         self._flash_cancel_events.pop(device, None)
+        cap, res = ((res or {}).get("cap"), (res or {}).get("res")) \
+            if isinstance(res, dict) and "res" in res else (None, res)
         # Прогон состоялся — пишем в историю и для не показанного диска:
         # валидный токен доказывает, что результат от этого подключения.
-        self._record_flash_check(device, res)
+        self._record_flash_check(device, res, cap=cap)
         if device != self._current_path:
             # Результат чужого (не показанного) диска — экран не трогаем,
             # его состояние уже сброшено в _reset_fake_state.
@@ -2030,6 +2053,10 @@ class DiagnosticsByTypeView(QWidget):
                 "warn",
                 _("На флешке нет свободного места для проверки — "
                   "освободите место и повторите."))
+        elif err == "media_changed":
+            self._fake_status.set_status(
+                "warn", _("Носитель на этом месте сменился — "
+                          "запустите проверку заново."))
         elif err == "cancelled":
             self._fake_status.set_status(
                 "info", _("Проверка остановлена — тестовые файлы удалены."))
@@ -2041,9 +2068,9 @@ class DiagnosticsByTypeView(QWidget):
             detail = _(" Потеряно: {x}.").format(x=lost) if lost else ""
             self._fake_status.set_status(
                 "error",
-                _("Похоже на подделку: часть данных потерялась.{d} "
-                  "Реальный объём может быть меньше заявленного — не "
-                  "храните на ней важные файлы.").format(d=detail))
+                _("Носитель теряет данные.{d} Не храните на нём важное: "
+                  "это износ, подделка или неисправный ридер. Повторите "
+                  "проверку в другом ридере или порту.").format(d=detail))
         elif res.get("fake") is False:
             ok_h = res.get("ok_h") or ""
             speed = res.get("read_speed") or ""
@@ -2058,7 +2085,7 @@ class DiagnosticsByTypeView(QWidget):
             self._fake_status.set_status(
                 "warn", _("Не удалось разобрать результат проверки"))
 
-    def _record_flash_check(self, device: str, res) -> None:
+    def _record_flash_check(self, device: str, res, cap=None) -> None:
         """Итог f3-проверки флешки — в историю (flash_f3).
 
         Проверка не состоялась (f3 не найден, не смонтирована, нет места,
@@ -2087,7 +2114,8 @@ class DiagnosticsByTypeView(QWidget):
             "lost_h": res.get("lost_h") or "",
             "read_speed": res.get("read_speed") or "",
             "write_speed": res.get("write_speed") or "",
-        })
+        }, media_mark=(cap[2] if cap else None),
+           media_state=(cap[1] if cap else None))
 
     def _fake_status_text(self) -> str:
         return self._fake_status.text()

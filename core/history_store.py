@@ -39,7 +39,7 @@ _DEFAULT_MAX_RECOVERY = 50
 # Maximum stored telemetry samples per device
 _DEFAULT_MAX_TELEMETRY = 100000  # ~23 days at 2s interval
 # Schema version — increment when adding new tables/columns
-_SCHEMA_VERSION = 3
+_SCHEMA_VERSION = 4
 
 
 # ---------------------------------------------------------------------------
@@ -95,6 +95,7 @@ CREATE TABLE IF NOT EXISTS device_checks (
     source        TEXT    NOT NULL DEFAULT 'app',   -- app | disk (из журнала самого диска)
     dedupe        TEXT,
     metrics_json  TEXT    NOT NULL DEFAULT '{}',
+    media_mark    TEXT,             -- метка носителя (карты в ридере), NULL если нет
     UNIQUE(serial, kind, dedupe)
 );
 CREATE INDEX IF NOT EXISTS idx_checks_serial_kind
@@ -293,6 +294,14 @@ class HistoryStore:
                     try:
                         conn.execute(
                             "ALTER TABLE prognosis_audit ADD COLUMN serial TEXT")
+                    except sqlite3.OperationalError:
+                        pass  # колонку уже добавил параллельный процесс
+                have_checks = {r[1] for r in conn.execute(
+                    "PRAGMA table_info(device_checks)")}
+                if "media_mark" not in have_checks:
+                    try:
+                        conn.execute(
+                            "ALTER TABLE device_checks ADD COLUMN media_mark TEXT")
                     except sqlite3.OperationalError:
                         pass  # колонку уже добавил параллельный процесс
                 # Record schema version (продвигаем при каждом open —
@@ -572,7 +581,8 @@ class HistoryStore:
     def append_check(self, serial: str, device: str, kind: str, result: str,
                      metrics: Optional[dict] = None, poh: Optional[int] = None,
                      dedupe_window_s: int = 600,
-                     dedupe_key: Optional[str] = None) -> bool:
+                     dedupe_key: Optional[str] = None,
+                     media_mark: Optional[str] = None) -> bool:
         """Записать итог проверки приложения. Повтор того же итога в течение
         dedupe_window_s пропускается (экраны перерисовывают результат).
         dedupe_key (например pid сессии) отсекает дубль навсегда —
@@ -581,13 +591,55 @@ class HistoryStore:
         if not self._conn or not serial:
             return False
         mj = json.dumps(metrics or {}, sort_keys=True, ensure_ascii=False)
+        mark = media_mark or None
+        # dedupe_key — защита сессии: две карты в одном ридере под одним
+        # серийником не должны гасить итоги друг друга — метка входит в
+        # область уникальности ключа.
+        if dedupe_key is not None and mark:
+            dedupe_key = f"{dedupe_key}@m:{mark}"
         try:
             with self._lock:
                 last = self._conn.execute(
-                    "SELECT started_at, result, metrics_json FROM device_checks "
-                    "WHERE serial=? AND kind=? AND source='app' ORDER BY id DESC LIMIT 1",
-                    (serial, kind)).fetchone()
-                if last and last["result"] == result and last["metrics_json"] == mj:
+                    "SELECT id, started_at, result, metrics_json, dedupe "
+                    "FROM device_checks "
+                    "WHERE serial=? AND kind=? AND source='app' "
+                    "AND (media_mark IS ? OR media_mark = ?) "
+                    "ORDER BY id DESC LIMIT 1",
+                    (serial, kind, mark, mark)).fetchone()
+                # Итог другого вида ПОСЛЕ last значит: этот вызов —
+                # новый прогон, а не перерисовка, окно его не гасит.
+                newest = None
+                if last:
+                    # У карты история идёт по метке через все ридеры —
+                    # итог, писавший другой серийник той же карты, тоже
+                    # делает этот вызов новым прогоном, а не перерисовкой.
+                    if mark:
+                        newest = self._conn.execute(
+                            "SELECT id FROM device_checks "
+                            "WHERE source='app' AND media_mark=? "
+                            "ORDER BY id DESC LIMIT 1",
+                            (mark,)).fetchone()
+                    else:
+                        newest = self._conn.execute(
+                            "SELECT id FROM device_checks "
+                            "WHERE serial=? AND source='app' "
+                            "AND media_mark IS NULL "
+                            "ORDER BY id DESC LIMIT 1",
+                            (serial,)).fetchone()
+                intervened = newest is not None \
+                    and last is not None and newest["id"] != last["id"]
+                # Окно гасит только перерисовки той же сессии: иной
+                # dedupe_key — новый прогон, его итог важен (чистая
+                # проверка снимает предупреждение о карте). Без ключа
+                # окно тоже не трогает проблемные итоги: повторный провал
+                # после «passed» — новый факт, а не перерисовка.
+                same_session = (dedupe_key is None
+                                or last is not None
+                                and last["dedupe"] == dedupe_key)
+                issue = result in ("failed", "warning", "partial")
+                if last and last["result"] == result \
+                        and last["metrics_json"] == mj and same_session \
+                        and not issue and not intervened:
                     age = (datetime.datetime.now(datetime.timezone.utc) -
                            datetime.datetime.fromisoformat(last["started_at"])).total_seconds()
                     if age < dedupe_window_s:
@@ -597,31 +649,40 @@ class HistoryStore:
                         self._conn.execute(
                             """INSERT INTO device_checks
                                (serial, device, kind, started_at, result, poh,
-                                host_id, source, metrics_json)
-                               VALUES (?, ?, ?, ?, ?, ?, ?, 'app', ?)""",
+                                host_id, source, metrics_json, media_mark)
+                               VALUES (?, ?, ?, ?, ?, ?, ?, 'app', ?, ?)""",
                             (serial, device, kind, _now_iso(), result, poh,
-                             _host_id(), mj))
+                             _host_id(), mj, mark))
                     else:
                         cur = self._conn.execute(
                             """INSERT OR IGNORE INTO device_checks
                                (serial, device, kind, started_at, result, poh,
-                                host_id, source, dedupe, metrics_json)
-                               VALUES (?, ?, ?, ?, ?, ?, ?, 'app', ?, ?)""",
+                                host_id, source, dedupe, metrics_json, media_mark)
+                               VALUES (?, ?, ?, ?, ?, ?, ?, 'app', ?, ?, ?)""",
                             (serial, device, kind, _now_iso(), result, poh,
-                             _host_id(), dedupe_key, mj))
+                             _host_id(), dedupe_key, mj, mark))
                         return cur.rowcount > 0
             return True
         except Exception:
             logger.exception("HistoryStore.append_check failed")
             return False
 
-    def checks(self, device: str, kind: Optional[str] = None, limit: int = 100) -> list[dict]:
-        """Проверки диска (по серийному номеру), новые первыми."""
+    def checks(self, device: str, kind: Optional[str] = None,
+               limit: int = 100,
+               media_mark: Optional[str] = None) -> list[dict]:
+        """Проверки диска (по серийному номеру), новые первыми.
+
+        У безсерийного ридера итоги пишутся под ``media:<метка>`` — для
+        карточки их тоже поднимаем, если передана метка носителя."""
         serial = self.serial_for(device)
-        if not self._conn or not serial:
+        serials = [serial] if serial else []
+        if media_mark:
+            serials.append(f"media:{media_mark}")
+        if not self._conn or not serials:
             return []
-        q = "SELECT * FROM device_checks WHERE serial=?"
-        args: list = [serial]
+        q = ("SELECT * FROM device_checks WHERE serial IN ({})"
+             .format(",".join("?" * len(serials))))
+        args: list = serials
         if kind:
             q += " AND kind=?"; args.append(kind)
         with self._lock:
@@ -636,6 +697,41 @@ class HistoryStore:
                 d["metrics"] = {}
             out.append(d)
         return out
+
+    def checks_by_mark(self, media_mark: str, limit: int = 100,
+                       kinds=None, exclude_results=None,
+                       offset: int = 0) -> list[dict]:
+        """Проверки носителя по метке карты (media_mark), новые первыми.
+
+        Пустая метка — не ключ: возвращаем []. Карту «не угадываем"
+        по объёму — только точная метка (итерация 2г).
+        ``kinds``/``exclude_results`` фильтруют в SQL — лимит страницы
+        не может похоронить старый значимый итог под информационными."""
+        if not self._conn or not media_mark:
+            return []
+        sql = ("SELECT * FROM device_checks WHERE media_mark=?")
+        params: list = [media_mark]
+        if kinds:
+            sql += " AND kind IN ({})".format(",".join("?" * len(kinds)))
+            params += list(kinds)
+        if exclude_results:
+            sql += " AND result NOT IN ({})".format(
+                ",".join("?" * len(exclude_results)))
+            params += list(exclude_results)
+        sql += " ORDER BY started_at DESC, id DESC LIMIT ? OFFSET ?"
+        params += [limit, offset]
+        try:
+            with self._lock:
+                rows = self._conn.execute(sql, params).fetchall()
+            return [self._check_row(r) for r in rows]
+        except Exception:
+            logger.exception("HistoryStore.checks_by_mark failed")
+            return []
+
+    def last_check_by_mark(self, media_mark: str) -> Optional[dict]:
+        """Последняя проверка носителя по метке карты или None."""
+        rows = self.checks_by_mark(media_mark, limit=1)
+        return rows[0] if rows else None
 
     # ------------------------------------------------------------------
     # Read: all checks (экран истории проверок, R1)

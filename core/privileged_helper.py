@@ -940,6 +940,18 @@ def nvme_error_log_via_helper(device: str, *, helper_path: Optional[str] = None,
     return _run_helper_cmd(cmd, timeout=30, log=log)
 
 
+def reader_probe_via_helper(device: str, *, helper_path: Optional[str] = None, logger_in: Optional[logging.Logger] = None) -> Dict[str, Any]:
+    log = logger_in or logger
+    if not shutil.which("pkexec"):
+        return {"error": "pkexec_not_found", "device": device}
+    helper = _resolve_helper_path(helper_path)
+    if not helper.exists():
+        return {"error": "helper_not_found", "device": device, "helper": str(helper)}
+    # 4 вызова sg_* по 15 с + повтор unit-attention + чтение + диалог pkexec.
+    cmd = ["pkexec", str(helper), "reader-probe", "--device", device]
+    return _run_helper_cmd(cmd, timeout=180, log=log)
+
+
 def fstrim_via_helper(mountpoint: str, *, helper_path: Optional[str] = None, logger_in: Optional[logging.Logger] = None) -> Dict[str, Any]:
     """Run fstrim -v on *mountpoint* via pkexec helper."""
     log = logger_in or logger

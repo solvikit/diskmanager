@@ -141,3 +141,18 @@ def test_has_battery_false_no_battery_type(tmp_path):
 
 def test_has_battery_missing_dir(tmp_path):
     assert has_battery(str(tmp_path / "nope")) is False
+
+
+def test_flash_write_steps_warn_to_copy_first(app):
+    """Предупреждение про снимки — только у флешки и только перед записью."""
+    from types import SimpleNamespace
+
+    def warned(dtype, keys):
+        snap = SimpleNamespace(device_type=dtype, capacity_bytes=8 * 10**9)
+        items = _dialog(snap=snap, step_keys=keys).warning_items
+        return any("скопируйте снимки" in i for i in items)
+
+    assert warned("Flash", ["flash_f3"])
+    # тест скорости на карте только читает
+    assert not warned("Flash", ["surface", "kernel_log", "benchmark"])
+    assert not warned("HDD", ["benchmark"])

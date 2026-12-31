@@ -13,6 +13,31 @@ logger = logging.getLogger(__name__)
 _store = None
 
 
+def _media_state_reader(device: str) -> str:
+    """``<diskseq>-<size>`` из sysfs — без подпроцессов, можно в UI-потоке."""
+    from core.media_identity import media_state
+    return media_state(device)
+
+
+def _on_recorded(device: str, kind: str, result: str,
+                 media_mark=None, metrics=None) -> None:
+    """Слушатели записи итога (media_watch пересчитывает пометки карт).
+    ``result``/``media_mark``/``metrics`` нужны слушателю, чтобы понять,
+    квалифицируется ли итог как чистая проверка ЭТОЙ карты."""
+    for cb in list(_recorded_listeners):
+        try:
+            cb(device, kind, result, media_mark, metrics)
+        except Exception:
+            logger.debug("recorded listener failed", exc_info=True)
+
+
+_recorded_listeners = []
+
+
+def add_recorded_listener(cb) -> None:
+    _recorded_listeners.append(cb)
+
+
 def _get_store():
     global _store
     if _store is None:
@@ -24,18 +49,38 @@ def _get_store():
 
 def record_check(device: str, kind: str, result: str,
                  metrics: Optional[dict] = None,
-                 dedupe_key: Optional[str] = None) -> bool:
-    """Записать итог проверки для диска (по серийному номеру из последнего снимка)."""
+                 dedupe_key: Optional[str] = None,
+                 media_mark: Optional[str] = None,
+                 media_state: Optional[str] = None) -> bool:
+    """Записать итог проверки для диска (по серийному номеру из последнего снимка).
+
+    ``media_mark`` — метка съёмного носителя, снятая в начале проверки:
+    итог тогда находится и по карте, а не только по серийнику ридера.
+    ``media_state`` — то же состояние ``<diskseq>-<size>`` на старте:
+    сверяем по sysfs перед записью (это чтение файла, без подпроцессов —
+    не вешает UI). Сменилось — носитель подменили, итог не пишем.
+    """
     try:
+        if media_state is not None and _media_state_reader(device) != media_state:
+            logger.info("record_check: media at %s changed since check "
+                        "start — skipped", device)
+            return False
         store = _get_store()
         serial = store.serial_for(device)
+        if not serial and media_mark:
+            # У картридера серийника нет — карта запоминается по метке.
+            serial = f"media:{media_mark}"
         if not serial:
             logger.info("record_check: no serial for %s yet — skipped", device)
             return False
         snaps = store.snapshots(device, limit=1)
         poh = snaps[0].get("power_on_hours") if snaps else None
-        return store.append_check(serial, device, kind, result, metrics,
-                                  poh=poh, dedupe_key=dedupe_key)
+        ok = store.append_check(serial, device, kind, result, metrics,
+                                poh=poh, dedupe_key=dedupe_key,
+                                media_mark=media_mark or None)
+        if ok:
+            _on_recorded(device, kind, result, media_mark, metrics)
+        return ok
     except Exception:
         logger.exception("record_check failed for %s/%s", device, kind)
         return False

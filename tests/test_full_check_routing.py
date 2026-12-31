@@ -119,14 +119,15 @@ def test_card_check_now_action_opens_full_check_view():
         win.deleteLater()
 
 
-def test_diagnostics_action_full_check_opens_full_check_view():
+@pytest.mark.parametrize("action", ["full_check", "check"])
+def test_diagnostics_action_full_check_opens_full_check_view(action):
     """full_check из блока вердикта details/diagnostics → FullCheckView."""
     from ui.main_window import SEC_SUMMARY
     from ui.views.full_check_view import FullCheckView
 
     win = _make_window("/dev/sda")
     try:
-        win._on_diagnostics_action("full_check", "/dev/sda")
+        win._on_diagnostics_action(action, "/dev/sda")
         QApplication.processEvents()
         assert win._nav_list.currentRow() == SEC_SUMMARY
         current = win._stack.widget(SEC_SUMMARY)

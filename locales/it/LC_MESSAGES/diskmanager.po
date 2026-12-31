@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: diskmanager\n"
-"PO-Revision-Date: 2026-12-30 19:21+0000\n"
+"PO-Revision-Date: 2026-12-31 21:14+0000\n"
 "Last-Translator: DiskManager contributors\n"
 "Language-Team: community\n"
 "Language: it\n"
@@ -348,6 +348,11 @@ msgstr "richiede attenzione"
 #: main.py
 msgid "Ошибка контроллера"
 msgstr "errore del controller"
+
+#: main.py
+#, python-brace-format
+msgid "DiskManager: {dev} — карта"
+msgstr "DiskManager: {dev} — scheda"
 
 #: main.py
 msgid "DiskManager"
@@ -972,8 +977,8 @@ msgid "Сектора, которые записались и прочитали
 msgstr "Settori scritti e poi riletti senza perdite."
 
 #: core/check_explain.py
-msgid "Место, куда данные записались, но прочитать их обратно не вышло — его в заявленном объёме на самом деле нет."
-msgstr "Spazio in cui i dati sono stati scritti ma non riletti: è dichiarato, ma in realtà non esiste."
+msgid "Данные записались, но обратно прочитались с ошибкой: это износ, подделка или неисправный ридер."
+msgstr "I dati sono stati scritti, ma riletti con errori: il supporto è usurato, contraffatto o il lettore è guasto."
 
 #: core/check_explain.py ui/widgets/surface_scan_panel.py ui/wizards/badblocks_wizard.py
 msgid "Проверка остановлена"
@@ -983,18 +988,18 @@ msgstr "Controllo fermato"
 msgid "Проверку остановили до конца — объём проверен не полностью."
 msgstr "Il controllo si è interrotto prima del tempo: la capacità non è verificata del tutto."
 
-#: core/check_explain.py
-msgid "Заявленный объём не совпадает с реальным"
-msgstr "La capacità dichiarata non corrisponde a quella reale"
+#: core/check_explain.py core/full_check_steps.py
+msgid "Носитель теряет данные"
+msgstr "Il supporto perde dati"
 
 #: core/check_explain.py
 #, python-brace-format
-msgid "Часть объёма флешки на самом деле не существует: записанные туда данные теряются ({lost}). Так продают поддельные флешки."
-msgstr "Parte della capacità di questa chiavetta non esiste: i dati scritti lì vanno persi ({lost}). Così si vendono le chiavette contraffatte."
+msgid "Часть записанных данных прочиталась с ошибкой ({lost}). Так бывает у изношенных и поддельных флешек и карт, а также из-за неисправного ридера."
+msgstr "Parte dei dati scritti è stata riletta con errori ({lost}). Succede con chiavette e schede usurate o contraffatte, ma anche con un lettore guasto."
 
 #: core/check_explain.py
-msgid "Не храните на этой флешке важное — файлы могут испортиться молча. Такой носитель лучше не использовать."
-msgstr "Non salvi nulla di importante su questa chiavetta: i file possono rovinarsi senza avviso. Meglio non usarla."
+msgid "Не храните на этом носителе важное и не снимайте на него. Скопируйте с него файлы и повторите проверку в другом ридере или порту: если ошибки останутся, замените носитель."
+msgstr "Non conservare nulla di importante su questo supporto e non usarlo per le foto. Copia i file e ripeti la verifica in un altro lettore o porta: se gli errori restano, sostituisci il supporto."
 
 #: core/check_explain.py
 msgid "Объём честный"
@@ -2852,8 +2857,8 @@ msgid "Длинный самотест"
 msgstr "Autotest lungo"
 
 #: core/full_check.py
-msgid "На диске нет смонтированного раздела, куда можно записать тестовый файл."
-msgstr "Il disco non ha partizioni montate su cui scrivere un file di prova."
+msgid "Диск не подключён: некуда записать тестовый файл. Откройте его в файловом менеджере, и проверку можно будет выбрать."
+msgstr "Il disco non è montato: non c’è dove scrivere il file di prova. Aprilo nel gestore file e potrai selezionare il controllo."
 
 #: core/full_check.py
 #, python-brace-format
@@ -2875,6 +2880,10 @@ msgstr "Controlli prima il cavo o il collegamento."
 #: core/full_check.py
 msgid "Это системный диск, его нельзя читать целиком, пока система с него работает."
 msgstr "È il disco di sistema; non si può leggere per intero mentre il sistema lo usa."
+
+#: core/full_check.py
+msgid "Флешка или карта не подключена. Откройте её в файловом менеджере, и проверку можно будет выбрать."
+msgstr "La chiavetta o la scheda non è montata. Aprila nel gestore file e potrai selezionare il controllo."
 
 #: core/full_check.py
 msgid "Диск не умеет проверять себя сам."
@@ -3034,12 +3043,8 @@ msgstr "impossibile controllare la chiavetta"
 
 #: core/full_check_steps.py
 #, python-brace-format
-msgid "флешка поддельная: потеряно {lost} данных"
-msgstr "la chiavetta è contraffatta: si perdono {lost} di dati"
-
-#: core/full_check_steps.py
-msgid "флешка поддельная: данные теряются"
-msgstr "la chiavetta è contraffatta: i dati si perdono"
+msgid "носитель теряет данные: {lost}. Не храните на нём важное: это износ, подделка или неисправный ридер"
+msgstr "il supporto perde dati: {lost}. Non conservarvi nulla di importante: è usurato, contraffatto o il lettore è guasto"
 
 #: core/full_check_steps.py
 #, python-brace-format
@@ -3458,6 +3463,19 @@ msgstr "Il server di posta non risponde. Controlli indirizzo, porta e connession
 #: core/mail_alerts.py
 msgid "Проверьте адрес почты, логин и пароль: в них есть недопустимые знаки."
 msgstr "Controlli l’indirizzo e-mail, il nome utente e la password: contengono caratteri non ammessi."
+
+#: core/media_watch.py
+msgid "Карта ещё не проверялась"
+msgstr "Questa scheda non è stata ancora verificata"
+
+#: core/media_watch.py
+#, python-brace-format
+msgid "{date} на этой карте найдены ошибки. Не снимайте на неё"
+msgstr "Il {date} sono stati trovati errori su questa scheda. Non registrare su di essa"
+
+#: core/media_watch.py
+msgid "Карта или ридер сбоят. Сначала скопируйте файлы, затем проверьте карту в другом ридере"
+msgstr "La scheda o il lettore hanno problemi. Copia prima i file, poi verifica la scheda in un altro lettore"
 
 #: core/ollama_client.py
 #, python-brace-format
@@ -4551,7 +4569,7 @@ msgstr "< 500 ms"
 msgid "> 500 мс"
 msgstr "> 500 ms"
 
-#: core/surface_scan.py
+#: core/surface_scan.py ui/wizards/card_rescue_wizard.py
 msgid "не читается"
 msgstr "illeggibile"
 
@@ -4914,6 +4932,14 @@ msgstr "Guida di DiskManager"
 msgid "Руководство, подсказки и описание разделов"
 msgstr "Istruzioni, consigli e descrizione delle sezioni"
 
+#: ui/main_window.py ui/views/disk_details_view.py ui/widgets/disk_card.py
+msgid "Спасти файлы"
+msgstr "Salva i file"
+
+#: ui/main_window.py
+msgid "Спасение файлов с этой карты уже идёт."
+msgstr "Il salvataggio dei file da questa scheda è già in corso."
+
 #: ui/main_window.py
 msgid "← Восстановление данных"
 msgstr "← Recupero dati"
@@ -4964,7 +4990,7 @@ msgstr "riparazione del file system"
 msgid "Загрузка..."
 msgstr "Caricamento..."
 
-#: ui/report_actions.py
+#: ui/report_actions.py ui/wizards/card_rescue_wizard.py
 msgid "Отчёт"
 msgstr "Rapporto"
 
@@ -6472,6 +6498,10 @@ msgstr "Il controllo richiede il programma f3: installi il pacchetto f3 e ripeta
 msgid "На флешке нет свободного места для проверки — освободите место и повторите."
 msgstr "Nessuno spazio libero sulla chiavetta: liberi spazio e ripeta."
 
+#: ui/views/diagnostics_by_type_view.py ui/widgets/surface_scan_panel.py
+msgid "Носитель на этом месте сменился — запустите проверку заново."
+msgstr "Il supporto in questa posizione è cambiato — riavvia il controllo."
+
 #: ui/views/diagnostics_by_type_view.py
 msgid "Проверка остановлена — тестовые файлы удалены."
 msgstr "Controllo fermato: file di prova eliminati."
@@ -6487,8 +6517,8 @@ msgstr " Perso: {x}."
 
 #: ui/views/diagnostics_by_type_view.py
 #, python-brace-format
-msgid "Похоже на подделку: часть данных потерялась.{d} Реальный объём может быть меньше заявленного — не храните на ней важные файлы."
-msgstr "Sembra contraffatta: parte dei dati si perde.{d} La capacità reale può essere inferiore a quella dichiarata: non vi salvi nulla di importante."
+msgid "Носитель теряет данные.{d} Не храните на нём важное: это износ, подделка или неисправный ридер. Повторите проверку в другом ридере или порту."
+msgstr "Il supporto perde dati.{d} Non conservarvi nulla di importante: è usurato, contraffatto o il lettore è guasto. Ripeti la verifica in un altro lettore o porta."
 
 #: ui/views/diagnostics_by_type_view.py
 msgid "Объём честный — все данные прочитаны без потерь."
@@ -6843,6 +6873,34 @@ msgid "Ошибка загрузки логов:"
 msgstr "Errore di caricamento dei registri:"
 
 #: ui/views/disk_details_view.py
+msgid "Ридер не отвечает: проверьте ридер, кабель и порт."
+msgstr "Il lettore non risponde: controllare lettore, cavo e porta."
+
+#: ui/views/disk_details_view.py
+msgid "Карты в гнезде нет или нет контакта."
+msgstr "Nessuna scheda nell'alloggiamento o contatto assente."
+
+#: ui/views/disk_details_view.py
+msgid "Карта не инициализируется: переткните её или попробуйте другой ридер."
+msgstr "La scheda non si inizializza: reinserirla o provare un altro lettore."
+
+#: ui/views/disk_details_view.py
+msgid "Карта не опознаётся: её объём не читается."
+msgstr "La scheda non viene riconosciuta: impossibile leggerne la capacità."
+
+#: ui/views/disk_details_view.py
+msgid "Носитель не читается: не форматируйте его, восстанавливайте данные."
+msgstr "Il supporto non è leggibile: non formattarlo, recuperare i dati."
+
+#: ui/views/disk_details_view.py
+msgid "Ридер и карта отвечают, проверенные участки читаются. Это быстрая проверка: остальная часть карты не проверялась — для неё есть «Комплексная проверка»."
+msgstr "Il lettore e la scheda rispondono e le aree controllate sono leggibili. È un controllo rapido: il resto della scheda non è stato controllato — per quello c’è «Controllo completo»."
+
+#: ui/views/disk_details_view.py
+msgid "Результат определить не удалось."
+msgstr "Non è stato possibile determinare il risultato."
+
+#: ui/views/disk_details_view.py
 msgid "Изменение"
 msgstr "Variazione"
 
@@ -6867,8 +6925,20 @@ msgid "Проверить диск сейчас"
 msgstr "Controlla il disco ora"
 
 #: ui/views/disk_details_view.py
+msgid "Проверить ридер и карту"
+msgstr "Controlla lettore e scheda"
+
+#: ui/views/disk_details_view.py
+msgid "Проверка ридера и карты"
+msgstr "Controllo di lettore e scheda"
+
+#: ui/views/disk_details_view.py
 msgid "Повреждённые участки"
 msgstr "Zone danneggiate"
+
+#: ui/views/disk_details_view.py
+msgid "Картридер"
+msgstr "Lettore di schede"
 
 #: ui/views/disk_details_view.py
 msgid "Место на диске"
@@ -6888,8 +6958,68 @@ msgstr "Scheda tecnica"
 
 #: ui/views/disk_details_view.py
 #, python-brace-format
+msgid "{dev} — карта вставлена"
+msgstr "{dev} — scheda inserita"
+
+#: ui/views/disk_details_view.py
+#, python-brace-format
+msgid "{dev} — пусто"
+msgstr "{dev} — vuoto"
+
+#: ui/views/disk_details_view.py
+#, python-brace-format
+msgid "Гнёзда: {slots}"
+msgstr "Slot: {slots}"
+
+#: ui/views/disk_details_view.py
+#, python-brace-format
 msgid "{n} ч"
 msgstr "{n} h"
+
+#: ui/views/disk_details_view.py
+msgid "Идёт проверка…"
+msgstr "Controllo in corso…"
+
+#: ui/views/disk_details_view.py
+msgid "Идёт проверка, обычно около 10 секунд. Карта только читается, на неё ничего не записывается."
+msgstr "Controllo in corso, di solito circa 10 secondi. La scheda viene solo letta, non vi si scrive nulla."
+
+#: ui/views/disk_details_view.py
+msgid "Ответ ридера"
+msgstr "Risposta del lettore"
+
+#: ui/views/disk_details_view.py
+msgid "Готовность карты"
+msgstr "Disponibilità della scheda"
+
+#: ui/views/disk_details_view.py
+msgid "Объём карты"
+msgstr "Capacità della scheda"
+
+#: ui/views/disk_details_view.py
+msgid "Чтение начала, середины и конца карты (по 1 МиБ)"
+msgstr "Lettura dell’inizio, del centro e della fine della scheda (1 MiB ciascuno)"
+
+#: ui/views/disk_details_view.py
+msgid "ошибка"
+msgstr "errore"
+
+#: ui/views/disk_details_view.py
+msgid "не проверено"
+msgstr "non controllato"
+
+#: ui/views/disk_details_view.py
+#, python-brace-format
+msgid "Проверку выполнить не удалось: {e}"
+msgstr "Impossibile eseguire il controllo: {e}"
+
+#: ui/views/disk_details_view.py
+msgid "Карту сменили во время проверки. Запустите её ещё раз."
+msgstr "La scheda è stata cambiata durante il controllo. Avvialo di nuovo."
+
+#: ui/views/disk_details_view.py
+msgid "Устройство отключено во время проверки."
+msgstr "Il dispositivo è stato scollegato durante il controllo."
 
 #: ui/views/disk_details_view.py
 #, python-brace-format
@@ -7477,13 +7607,21 @@ msgstr "L’operazione è terminata con un errore: {err}"
 
 #: ui/views/full_check_view.py
 #, python-brace-format
-msgid "Читает весь диск и ищет медленные и нечитаемые места. Ничего не записывает. Займёт {t}, всё это время диск работает на полную. Для первой проверки достаточно шагов выше."
-msgstr "Legge tutto il disco e cerca zone lente e illeggibili. Non scrive nulla. Dura {t}, con il disco a pieno carico. Per un primo controllo bastano i passaggi sopra."
+msgid "Читает весь диск и ищет медленные и нечитаемые места. Ничего не записывает. Займёт {t}, всё это время диск работает на полную."
+msgstr "Legge tutto il disco e cerca zone lente e illeggibili. Non scrive nulla. Dura {t}, con il disco a pieno carico."
+
+#: ui/views/full_check_view.py
+msgid "Для первой проверки достаточно шагов выше."
+msgstr "Per un primo controllo bastano i passaggi sopra."
 
 #: ui/views/full_check_view.py
 #, python-brace-format
 msgid "Диск сам проверяет всю свою поверхность. Займёт {t}. Приостановить нельзя: при паузе тест прервётся и потом начнётся сначала."
 msgstr "Il disco controlla da solo tutta la superficie. Dura {t}. Non si può mettere in pausa: il test si interrompe e riparte da capo."
+
+#: ui/views/full_check_view.py
+msgid "Измеряет скорость чтения. Ничего не записывает, открывать карту в файловом менеджере не нужно. Спросит пароль администратора."
+msgstr "Misura la velocità di lettura. Non scrive nulla e non serve aprire la scheda nel gestore file. Chiede la password di amministratore."
 
 #: ui/views/full_check_view.py
 msgid "Измеряет скорость чтения и записи. Создаёт на диске временный файл около 2 ГБ и потом удаляет его. Нужен подключённый раздел со свободным местом."
@@ -7547,6 +7685,11 @@ msgstr "test terminati con errore: {names}"
 
 #: ui/views/full_check_view.py
 #, python-brace-format
+msgid "чтение {mbps} МБ/с; обычная скорость зависит от карты и ридера"
+msgstr "lettura {mbps} MB/s; la velocità abituale dipende dalla scheda e dal lettore"
+
+#: ui/views/full_check_view.py
+#, python-brace-format
 msgid "{mbps} МБ/с — {verdict}"
 msgstr "{mbps} MB/s — {verdict}"
 
@@ -7563,7 +7706,7 @@ msgstr "Avvia solo il passaggio «{t}»"
 msgid "идёт…"
 msgstr "in corso…"
 
-#: ui/views/full_check_view.py
+#: ui/views/full_check_view.py ui/wizards/card_rescue_wizard.py
 msgid "пауза"
 msgstr "in pausa"
 
@@ -7615,6 +7758,14 @@ msgstr "Apri il rapporto"
 msgid "Проверить ещё раз"
 msgstr "Ricontrolla"
 
+#: ui/views/full_check_view.py ui/views/maintenance_view.py ui/views/repair_view.py ui/wizards/badblocks_wizard.py
+msgid "Внимание"
+msgstr "Attenzione"
+
+#: ui/views/full_check_view.py ui/views/maintenance_view.py ui/wizards/erase_wizard.py
+msgid "Носитель на этом месте сменился. Ничего не стёрто. Если вы меняли карту — откройте мастер заново."
+msgstr "Il supporto in questo alloggiamento è cambiato. Nulla è stato cancellato. Se hai cambiato la scheda, riapri la procedura guidata."
+
 #: ui/views/full_check_view.py
 #, python-brace-format
 msgid "Комплексная проверка · {m} ({d})"
@@ -7624,14 +7775,6 @@ msgstr "Controllo completo · {m} ({d})"
 #, python-brace-format
 msgid "Проверка от {d} не закончена."
 msgstr "Il controllo del {d} non è stato completato."
-
-#: ui/views/full_check_view.py ui/views/maintenance_view.py ui/views/repair_view.py ui/wizards/badblocks_wizard.py
-msgid "Внимание"
-msgstr "Attenzione"
-
-#: ui/views/full_check_view.py ui/views/maintenance_view.py ui/wizards/erase_wizard.py
-msgid "Носитель на этом месте сменился. Ничего не стёрто. Если вы меняли карту — откройте мастер заново."
-msgstr "Il supporto in questo alloggiamento è cambiato. Nulla è stato cancellato. Se hai cambiato la scheda, riapri la procedura guidata."
 
 #: ui/views/full_check_view.py
 msgid "доделываю шаг…"
@@ -10508,6 +10651,10 @@ msgid "Перед проверкой"
 msgstr "Prima del controllo"
 
 #: ui/widgets/full_check_warning.py
+msgid "Сначала скопируйте снимки с карты: проверка займёт свободное место на ней и может стереть ещё восстановимые удалённые файлы."
+msgstr "Copia prima le foto dalla scheda: la verifica occuperà lo spazio libero e può cancellare file eliminati ancora recuperabili."
+
+#: ui/widgets/full_check_warning.py
 msgid "Начать"
 msgstr "Inizia"
 
@@ -10887,10 +11034,6 @@ msgid "Проверка чтением нужна только жёстким д
 msgstr "Il controllo in lettura ha senso solo per i dischi rigidi."
 
 #: ui/widgets/surface_scan_panel.py
-msgid "Для флешек доступна проверка на поддельный объём."
-msgstr "Per le chiavette c’è il controllo della capacità."
-
-#: ui/widgets/surface_scan_panel.py
 msgid "Проверка поверхности нужна только жёстким дискам."
 msgstr "Il controllo della superficie ha senso solo per i dischi rigidi."
 
@@ -10949,10 +11092,6 @@ msgstr "Avvio del controllo…"
 #: ui/widgets/surface_scan_panel.py
 msgid "Обновите служебный модуль программы"
 msgstr "Aggiorni il modulo di servizio del programma"
-
-#: ui/widgets/surface_scan_panel.py
-msgid "Носитель на этом месте сменился — запустите проверку заново."
-msgstr "Il supporto in questa posizione è cambiato — riavvia il controllo."
 
 #: ui/widgets/surface_scan_panel.py
 msgid "Останавливаю проверку…"
@@ -11318,6 +11457,374 @@ msgstr "L’elenco delle zone trovate non è ancora nella mappa del disco: è sa
 #: ui/wizards/badblocks_wizard.py
 msgid "Проверка записью без потери данных"
 msgstr "Test di scrittura senza perdita di dati"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Подготовка"
+msgstr "Preparazione"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Перед спасением"
+msgstr "Prima del salvataggio"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Если карту читает камера или телефон с кабелем — попробуйте скопировать снимки им: так быстрее и надёжнее."
+msgstr "Se una fotocamera o un telefono con cavo legge la scheda, prova a copiare le foto con quello: è più rapido e sicuro."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Карта подключится только для чтения. Сама программа на неё ничего не пишет — ни проверки, ни лечение."
+msgstr "La scheda verrà montata in sola lettura. Il programma non ci scrive nulla: né controlli né riparazione."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Каждый файл читается с карты дважды и сверяется: больная карта может отдать испорченные данные без ошибок."
+msgstr "Ogni file viene letto due volte dalla scheda e confrontato: una scheda malata può restituire dati corrotti senza errori."
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Спасаем: {name}"
+msgstr "Salvataggio di: {name}"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Подключение и папка"
+msgstr "Connessione e cartella"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Подключить карту только для чтения"
+msgstr "Monta la scheda in sola lettura"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Выбрать папку для файлов…"
+msgstr "Scegli una cartella per i file…"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Обычный режим: каждый файл читается с карты дважды порциями по 1 МБ, а если чтения разошлись — в третий раз. Файл с нечитаемым местом пропускается. Начинайте с него: он быстрее и меньше нагружает карту."
+msgstr "Modalità normale: ogni file viene letto due volte dalla scheda a blocchi di 1 MB, e una terza se le letture divergono. Un file con un punto illeggibile viene saltato. Iniziate da questa: è più veloce e affatica meno la scheda."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Щадящий режим — если обычный спас не всё (медленнее)"
+msgstr "Modalità delicata: se quella normale non ha salvato tutto (più lenta)"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Мелкие порции (32 КБ)"
+msgstr "Blocchi piccoli (32 KB)"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Когда ридер зависает или отключается. Помогает, если он сбивается на больших порциях."
+msgstr "Quando il lettore si blocca o si scollega. Aiuta se fallisce con i blocchi grandi."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Больше повторов (до 6)"
+msgstr "Più riletture (fino a 6)"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Когда в отчёте «повреждено — чтения разошлись». Файл сверяется по кускам: кусок принят, если два чтения совпали. Сильнее нагружает карту."
+msgstr "Quando il rapporto indica «Danneggiati — letture divergenti». Il file viene confrontato a pezzi: un pezzo è accettato quando due letture coincidono. Affatica di più la scheda."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Сохранять читаемую часть файла"
+msgstr "Conserva la parte leggibile del file"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Когда файл не читается. Пустые места заполняются нулями, файл отмечается как неполный. Из RAW часто удаётся достать превью."
+msgstr "Quando un file non si legge. I vuoti vengono riempiti con zeri e il file è segnato come incompleto. Dai RAW spesso si può estrarre l’anteprima."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Подключаю карту только для чтения…"
+msgstr "Montaggio della scheda in sola lettura…"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "раздел занят — закройте файлы с карты и попробуйте снова"
+msgstr "la partizione è occupata: chiudere i file sulla scheda e riprovare"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "На карте не нашлось разделов — забирать файлы неоткуда. Попробуйте снять образ."
+msgstr "Nessuna partizione trovata sulla scheda: non c'è nulla da cui copiare. Prova a creare un'immagine."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "На карте не нашлось разделов — забирать файлы неоткуда, спасать нужно через образ."
+msgstr "Nessuna partizione trovata sulla scheda: i file si recuperano solo tramite un'immagine."
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Не удалось подключить раздел только для чтения: {e}. Можно попробовать снова или снять образ — кнопка «Далее»."
+msgstr "Impossibile montare la partizione in sola lettura: {e}. Riprovare oppure creare un'immagine — pulsante «Avanti»."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Раздел карты не подключился для чтения — спасать нужно через образ."
+msgstr "La partizione della scheda non si è montata in lettura: recuperare tramite un'immagine."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Раздел подключился с записью — копирование не начинаю. Отключите карту и попробуйте снова или снимите образ — кнопка «Далее»."
+msgstr "La partizione si è montata in scrittura: la copia non parte. Scollegare la scheda e riprovare, oppure creare un'immagine — pulsante «Avanti»."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Раздел подключился только с записью — спасать нужно через образ."
+msgstr "La partizione si è montata solo in scrittura: recuperare tramite un'immagine."
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Файловая система «{fs}» файлами не открывается безопасно — дальше только через образ."
+msgstr "Il file system «{fs}» non si apre in modo sicuro file per file: solo tramite immagine."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Файловая система карты файлами не открылась — спасать нужно через образ."
+msgstr "Il file system della scheda non si è aperto file per file: salvataggio tramite immagine."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Папка на той же карте — выберите место на другом диске."
+msgstr "La cartella è sulla stessa scheda: scegli un posto su un altro disco."
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Карта подключена только для чтения: {mp}"
+msgstr "Scheda montata in sola lettura: {mp}"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Разделы с непонятной файловой системой пропущены ({fs}) — их спасают через образ."
+msgstr "Le partizioni con file system non riconosciuto sono state saltate ({fs}): vengono recuperate tramite un'immagine."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "В эту папку нельзя писать — выберите другую."
+msgstr "Non è possibile scrivere in questa cartella: sceglierne un'altra."
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Внимание: свободно {free}, на карте занято ~{used} — места может не хватить."
+msgstr "Attenzione: {free} liberi, ~{used} occupati sulla scheda — lo spazio potrebbe non bastare."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Копирование"
+msgstr "Copia"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Продолжить — карта вставлена"
+msgstr "Continua — scheda inserita"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Копирование завершено."
+msgstr "Copia completata."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Читаю метку карты…"
+msgstr "Lettura dell'etichetta della scheda…"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Карту перемонтировали — подготовьте её заново только для чтения."
+msgstr "La scheda è stata rimontata: prepararla di nuovo in sola lettura."
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Папку раздела «{d}» создать нельзя — она занята файлом или ссылкой. Выберите другую папку назначения."
+msgstr "Impossibile creare la cartella della partizione «{d}»: è occupata da un file o da un collegamento. Scegliere un'altra cartella di destinazione."
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Копирую раздел {part}…"
+msgstr "Copio la partizione {part}…"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Копирую файлы…"
+msgstr "Copia dei file…"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "сверяется"
+msgstr "in verifica"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "дочитывается"
+msgstr "in rilettura"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "копируется"
+msgstr "in copia"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "скопирован, ждёт сверки"
+msgstr "copiato, in attesa di verifica"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "спасён"
+msgstr "salvato"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "повреждён"
+msgstr "danneggiato"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "ридер завис"
+msgstr "lettore bloccato"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Файл {name}: {status}"
+msgstr "File {name}: {status}"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Скопировано файлов: {done} из {total}"
+msgstr "File copiati: {done} di {total}"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "не скопировано: {n}"
+msgstr "non copiati: {n}"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Копирование закончено, идёт сверка с картой: {done} из {total}"
+msgstr "Copia terminata, confronto con la scheda: {done} di {total}"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Дочитываю повреждённые файлы: {done} из {total}"
+msgstr "Rilettura dei file danneggiati: {done} di {total}"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Раздел {n} из {total}"
+msgstr "Partizione {n} di {total}"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Ищу файлы на карте… ({n})"
+msgstr "Ricerca dei file sulla scheda… ({n})"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Ридер перестал отвечать на файле «{name}». Вытащите ридер и вставьте снова (можно в другой порт), затем «Продолжить»."
+msgstr "Il lettore ha smesso di rispondere su «{name}». Scollegalo e ricollegalo (anche su un'altra porta), poi «Continua»."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Ищу карту и подключаю её только для чтения…"
+msgstr "Cerco la scheda e la monto in sola lettura…"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Карта не опознана"
+msgstr "Scheda non riconosciuta"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Метку карты прочитать не удалось. Если вставлена та же карта — продолжить? На чужой карте одноимённые файлы получат лишние копии."
+msgstr "Impossibile leggere l'etichetta della scheda. Se è inserita la stessa scheda — continuare? Su un'altra scheda, i file con lo stesso nome riceveranno copie extra."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Подключаю разделы только для чтения…"
+msgstr "Montaggio delle partizioni in sola lettura…"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Это другая карта — продолжать на ней нельзя. Вставьте ту же карту."
+msgstr "Questa è un'altra scheda: non si può continuare su di essa. Inserisci la stessa scheda."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Раздел подключился с записью — копирование не начинаю. Отключите карту и попробуйте снова."
+msgstr "La partizione si è montata in scrittura: non avvio la copia. Scollega la scheda e riprova."
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Не удалось подключить карту только для чтения: {e}"
+msgstr "Impossibile montare la scheda in sola lettura: {e}"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Разделы карты не подключились — вытащите ридер и вставьте снова."
+msgstr "Le partizioni della scheda non si sono montate — scollega il lettore e ricollegalo."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Ридер отключился. Верните карту и нажмите «Продолжить»."
+msgstr "Il lettore si è disconnesso. Reinserisci la scheda e premi «Continua»."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Копирование остановлено."
+msgstr "Copia interrotta."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Не форматируйте карту, пока не просмотрели спасённые снимки: «повреждён» значит — файл прочитался, но два чтения разошлись; нечитаемые места программа не вернёт. Для съёмки эту карту больше не берите — повторите её проверку в другом ридере или порту: если ошибки останутся, носитель заменяют."
+msgstr "Non formattare la scheda finché non hai controllato gli scatti salvati: «danneggiato» significa che il file è stato letto ma due letture differivano; le zone illeggibili non si recuperano. Non usare più questa scheda per fotografare — ripeti il controllo in un altro lettore o porta: se gli errori restano, sostituisci il supporto."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Повторить в щадящем режиме"
+msgstr "Riprova in modalità delicata"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Повтор займётся только повреждёнными и неспасёнными файлами."
+msgstr "Verranno riprovati solo i file danneggiati e non salvati."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Снять образ карты (остались неспасённые файлы)"
+msgstr "Crea un'immagine della scheda (restano file non salvati)"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Образ снимает раздел «Безопасное копирование». Если он не справится — запасной способ OpenSuperClone ставится из «Настроек» и запускается отдельно, в режиме «Direct USB». Там не нажимайте «Disable USB Mass Storage Driver»: система перестанет видеть все USB-диски. Обратно его возвращает пункт «Restore USB Mass Storage Driver»."
+msgstr "L'immagine viene creata dalla vista «Copia dati». Se non ce la fa, la via alternativa OpenSuperClone si installa dalle «Impostazioni» e si avvia a parte, in modalità «Direct USB». Lì non premere «Disable USB Mass Storage Driver»: il sistema smetterà di vedere tutti i dischi USB. Lo ripristina la voce «Restore USB Mass Storage Driver»."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "На карте файлов не нашлось."
+msgstr "Nessun file trovato sulla scheda."
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Спасено файлов: {n}"
+msgstr "File salvati: {n}"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Повреждено — чтения разошлись: {n} ({f})"
+msgstr "Danneggiati — letture divergenti: {n} ({f})"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Сохранено не полностью — внутри пустые места: {n} ({f})"
+msgstr "Salvati in modo incompleto, con vuoti: {n} ({f})"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Исправная копия лежит под другим именем: {n} ({f})"
+msgstr "La copia integra ha un altro nome: {n} ({f})"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Скопировано без сверки: {n}"
+msgstr "Copiati senza verifica: {n}"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Не удалось спасти: {n} ({f})"
+msgstr "Non salvati: {n} ({f})"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Разделы карты не подключились ({n}) — их файлы не спасены."
+msgstr "Le partizioni della scheda non sono state montate ({n}) — i loro file non sono stati salvati."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Всё спасено."
+msgstr "Tutto salvato."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "В папке назначения кончилось место — освободите её и запустите спасение ещё раз."
+msgstr "La cartella di destinazione ha esaurito lo spazio — liberala e riavvia il salvataggio."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Продолжение пошло не на той карте — записи журнала не тронуты. Начните спасение заново."
+msgstr "La prosecuzione è avvenuta su un'altra scheda — il registro non è stato toccato. Ricomincia il salvataggio."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Эта папка уже занята другим спасением — дождитесь его конца или выберите другую папку."
+msgstr "Questa cartella è già occupata da un altro salvataggio — attendi il termine o scegli un'altra cartella."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Часть файлов не прочиталась — осталось снять образ карты и достать их оттуда."
+msgstr "Alcuni file non si sono letti: resta creare un'immagine della scheda e prenderli da lì."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Журнал записался не полностью — часть файлов может потребовать повтора."
+msgstr "Il registro non è stato scritto completamente — alcuni file potrebbero dover essere ripetuti."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Папка для спасённых файлов"
+msgstr "Cartella per i file salvati"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Спасти файлы с карты"
+msgstr "Salva i file dalla scheda"
 
 #: ui/wizards/erase_wizard.py
 msgid "Это системный диск — стирать его нельзя."

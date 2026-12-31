@@ -54,8 +54,10 @@ from core.full_check import (
     StepState,
     StepStatus,
     availability,
+    boot_id,
     estimate_step_seconds,
     fmt_remaining,
+    is_flash,
 )
 from core.benchmark_norms import judge as _bench_judge, transport_class
 from core.full_check_steps import (
@@ -69,7 +71,7 @@ from core.full_check_steps import (
 )
 from core.health_gatekeeper import evaluate as gk_evaluate
 from core.i18n import _
-from core.media_identity import media_capture
+from core.media_identity import media_capture, media_state
 from core.maintenance_manager import CallWorker
 from ui import report_actions
 from ui.theme_helpers import semantic, secondary_button_qss
@@ -111,18 +113,24 @@ def _step_title(key: str) -> str:
     }.get(key, key)
 
 
-def _heavy_explain(key: str, est_text: str) -> str:
+def _heavy_explain(key: str, est_text: str, flash: bool = False) -> str:
     """Пояснение под тяжёлым шагом (тексты раздела 2 плана, дословно)."""
     t = est_text or _("несколько часов")
     if key == "surface":
-        return _("Читает весь диск и ищет медленные и нечитаемые места. "
+        text = _("Читает весь диск и ищет медленные и нечитаемые места. "
                  "Ничего не записывает. Займёт {t}, всё это время "
-                 "диск работает на полную. Для первой проверки достаточно "
-                 "шагов выше.").format(t=t)
+                 "диск работает на полную.").format(t=t)
+        # У флешки шаги выше сам носитель не проверяют.
+        return text if flash else text + " " + _(
+            "Для первой проверки достаточно шагов выше.")
     if key == "selftest_long":
         return _("Диск сам проверяет всю свою поверхность. Займёт {t}. "
                  "Приостановить нельзя: при паузе тест прервётся и потом "
                  "начнётся сначала.").format(t=t)
+    if key == "benchmark" and flash:
+        return _("Измеряет скорость чтения. Ничего не записывает, "
+                 "открывать карту в файловом менеджере не нужно. "
+                 "Спросит пароль администратора.")
     if key == "benchmark":
         return _("Измеряет скорость чтения и записи. Создаёт на диске "
                  "временный файл около 2 ГБ и потом удаляет его. Нужен "
@@ -348,6 +356,7 @@ class BenchmarkStep:
         self._report = None          # benchmark_finished / _aborted
         self._aborted = False
         self._failed = None          # (code, message)
+        self._read_only = False      # флешка/карта: только чтение устройства
         self._raw_mode = False       # целевая ФС кэш-зависима → честный
                                      # замер блочного устройства
 
@@ -364,15 +373,18 @@ class BenchmarkStep:
         self._failed = None
         self._aborted = False
         snap = ctx.snap if ctx.snap is not None else self._get_snap()
-        target = self._pick_dir(snap)
-        if not target:
+        self._read_only = is_flash(snap)
+        target = "" if self._read_only else self._pick_dir(snap)
+        if not target and not self._read_only:
             state.status = StepStatus.ERROR
             state.summary = _("нет раздела с местом для тестового файла")
             return
         try:
-            self._raw_mode = is_cache_bound_fs(target)
+            self._raw_mode = self._read_only or is_cache_bound_fs(target)
         except Exception:
             self._raw_mode = False
+        # Старые карты бывают меньше обычного 1 ГБ тестовой области.
+        extra = {"fio_file_size": "64M"} if self._read_only else {}
         health = str(getattr(snap, "health_status", "") or "")
         decision = gk_evaluate(health, op_name="Benchmark")
         worker = self._worker_cls(
@@ -381,7 +393,7 @@ class BenchmarkStep:
             gatekeeper_decision=decision,
             raw_device=ctx.device if self._raw_mode else None,
             helper_path=self._helper_path if self._raw_mode else None,
-            parent=self._parent)
+            parent=self._parent, **extra)
         # Привязка к воркеру: запоздалые сигналы предыдущего прогона
         # (pause → resume) не должны портить состояние нового — ревью #2.
         worker.benchmark_progress.connect(
@@ -444,6 +456,12 @@ class BenchmarkStep:
                 state.summary = _("замеры завершились ошибкой: {names}").format(
                     names=names)
             return
+        if self._read_only and mbps > 0:
+            # Нормы USB 3 — для дисков: исправная карта медленнее их.
+            state.status = StepStatus.OK
+            state.summary = _("чтение {mbps} МБ/с; обычная скорость зависит "
+                              "от карты и ридера").format(mbps=f"{mbps:.0f}")
+            return
         snap = ctx.snap if ctx.snap is not None else self._get_snap()
         kind = str(getattr(snap, "device_type", "") or "")
         raw_tr = str(getattr(snap, "transport", "") or "")
@@ -496,10 +514,13 @@ class BenchmarkStep:
     def _record_report(self, report: dict) -> None:
         """Тот же формат, что у BenchmarkView._record_report (W5)."""
         device = report.get("device")
+        # Запись не мерили — не пишем в историю «0 МБ/с». Прочие нули
+        # оставляем: чтение медленнее 0,01 МБ/с округляется до нуля.
+        keys = ("read_mbps", "read_iops", "latency_us")
+        if not report.get("write_skipped"):
+            keys += ("write_mbps", "write_iops")
         metrics = {
-            r["label"]: {k: r.get(k) for k in
-                         ("read_mbps", "write_mbps", "read_iops",
-                          "write_iops", "latency_us")}
+            r["label"]: {k: r.get(k) for k in keys}
             for r in report.get("results", [])
             if r.get("label") and not r.get("error")
         }
@@ -609,9 +630,9 @@ class _StepRow(QFrame):
             self.reason_label.setText("")
             self.reason_label.setVisible(False)
 
-    def set_estimate(self, seconds: Optional[int]) -> None:
+    def set_estimate(self, seconds: Optional[int], flash: bool = False) -> None:
         self._est_text = fmt_remaining(seconds) if seconds else ""
-        explain = _heavy_explain(self.key, self._est_text)
+        explain = _heavy_explain(self.key, self._est_text, flash)
         self.explain_label.setText(explain)
         self.explain_label.setVisible(bool(explain))
 
@@ -686,6 +707,7 @@ class FullCheckView(QWidget):
         self._timer: Optional[QTimer] = None
         self._inhibitor = None          # SleepInhibitor — лениво при старте
         self._workers: list = []
+        self._check_marks: dict = {}    # device -> (identity, state, mark) на старте прогона
         self._step_objs: dict = {}
         self._unfinished: Optional[dict] = None   # запись full_check_state
         self._prev_surface_status = None
@@ -946,14 +968,67 @@ class FullCheckView(QWidget):
         except Exception:
             logger.exception("full_check: monitor refresh failed")
 
+    def _start_checked_run(self, start_fn, runner=None) -> None:
+        """Снять метки носителя и только потом стартовать прогон.
+
+        Метки снимаются в воркере (udev/blkid — подпроцессы, в UI-потоке
+        висели бы) и привязываются к этому запуску токеном: запоздалый
+        ответ от прошлого клика чужие метки не перезаписывает.
+        ``runner`` — раннер, для которого снимали метки: пока ответ шёл,
+        его могли заменить (диск A→B→A) — стартовать сироту нельзя.
+        ``media_capture`` → None значит, что носитель сменился посреди
+        съёма — прогон с шагами, пишущими на карту (f3), не стартуем.
+        """
+        device = self._device
+        token = object()
+        self._marks_token = token
+        snap_state = getattr(self._snap, "media_state", "") or ""
+
+        def done(marks):
+            if self._marks_token is not token or self._device != device \
+                    or (runner is not None and self._runner is not runner):
+                return  # более новый запуск/диск/раннер — ответ протух
+            # Двойная сверка: со снимком на старте съёма И с живым sysfs
+            # при доставке — карту могли сменить между ними.
+            live_state = media_state(device)
+            if marks is None or isinstance(marks, Exception) \
+                    or (snap_state and marks[1] != snap_state) \
+                    or (marks[1] and marks[1] != live_state):
+                logger.info("full_check refused: media at %s changed "
+                            "before run", device)
+                QMessageBox.warning(
+                    self, _("Внимание"),
+                    _("Носитель на этом месте сменился. Ничего не стёрто. "
+                      "Если вы меняли карту — откройте мастер заново."))
+                self._refresh()
+                return
+            self._check_marks[device] = marks
+            if runner is not None:
+                # Идентичность носителя — на раннер: snapshot() уносит её
+                # в файл незавершённой проверки (сверка при continue).
+                runner.ctx.media_state = marks[1]
+                runner.ctx.media_mark = marks[2]
+            if start_fn():
+                self._acquire_inhibit()
+            self._refresh()
+
+        self._run_async(lambda: media_capture(device), done)
+
     def _do_record_check(self, device: str, kind: str, result: str,
                          metrics=None, dedupe_key=None) -> bool:
         """F11: прокси к record_check — ленивый импорт, чтобы view без
         истории (тесты/standalone) не тянул глобальное хранилище."""
         try:
             from core.check_recorder import record_check
+            state = mark = None
+            # Метки сняты до старта прогона (_start_checked_run) — без
+            # синхронного съёма тут: udev в UI-потоке недопустим.
+            marks = self._check_marks.get(device)
+            if marks:
+                _ident, state, mark = marks
             return record_check(device, kind, result, metrics=metrics,
-                                dedupe_key=dedupe_key)
+                                dedupe_key=dedupe_key,
+                                media_mark=mark, media_state=state)
         except Exception:
             logger.exception("full_check: record_check failed")
             return False
@@ -1037,21 +1112,78 @@ class FullCheckView(QWidget):
                 not in ("ok", "warn", "fail", "skipped", "unavailable")]
         if not self._confirm_before_run(keys):
             return
-        if runner.restore(rec):
-            self._unfinished = None
-            runner.resume()
-            self._acquire_inhibit()
-        else:
+
+        def go():
+            # «Начать заново» во время съёма меток — восстановление отменено.
+            if self._unfinished is not rec:
+                return False
+            # Прогон карты A не «проходит» под видом карты B: снимок нёс
+            # метку своего носителя — сверяем со свежеснятой.
+            marks = self._check_marks.get(self._device or "")
+            saved_state = rec.get("media_state")
+            saved_mark = rec.get("media_mark")
+            same_boot = bool(rec.get("boot_id")) \
+                and rec["boot_id"] == boot_id()
+            # diskseq обнуляется при перезагрузке: точное <diskseq>-<size>
+            # сравнение имеет смысл только внутри той же загрузки. После
+            # ребута сверяем метку карты (или размер для карт без метки).
+            def _size_of(state):
+                return (state or "").rsplit("-", 1)[-1]
+            media_differs = False
+            if marks is not None:
+                if same_boot:
+                    # diskseq сменился внутри той же загрузки, но метка и
+                    # размер совпали — карту просто переткнули: это тот же
+                    # носитель, прогон продолжается на живом состоянии.
+                    if saved_state and marks[1] != saved_state:
+                        reinsert = (saved_mark
+                                    and marks[2] == saved_mark
+                                    and _size_of(saved_state)
+                                    == _size_of(marks[1]))
+                        media_differs = not reinsert
+                else:
+                    if saved_mark and marks[2] != saved_mark:
+                        media_differs = True
+                    elif not saved_mark and saved_state and marks[1] \
+                            and _size_of(saved_state) != _size_of(marks[1]):
+                        media_differs = True
+            if media_differs:
+                logger.info("full_check restore refused: media at %s "
+                            "changed since run", self._device)
+                QMessageBox.warning(
+                    self, _("Внимание"),
+                    _("Носитель на этом месте сменился. Ничего не стёрто. "
+                      "Если вы меняли карту — откройте мастер заново."))
+                self._on_discard()
+                return False
+            if runner.restore(rec):
+                # Прогон перепривязываем к ЖИВОМУ носителю: старый
+                # diskseq после ребута иначе оставил бы f3 без страховки
+                # (а legacy-снимок без меток — и вовсе None).
+                if marks:
+                    runner.ctx.media_state, runner.ctx.media_mark = \
+                        marks[1], marks[2]
+                self._unfinished = None
+                runner.resume()
+                self._acquire_inhibit()
+                return True
             self._on_discard()          # запись испорчена — продолжать нечего
-        self._refresh()
+            return False
+
+        # Та же обвязка, что у обычного старта: метки снимаются до
+        # продолжения — итог допишется по карте, а подмена носителя за
+        # время паузы не запустит пишущие шаги на чужом носителе.
+        self._start_checked_run(go, runner)
 
     def _on_discard(self) -> None:
+        self._marks_token = None      # отложенное восстановление — отмена
         fcs.clear(self._serial)
         self._unfinished = None
         self._refresh()
 
     def _drop_runner(self) -> None:
         self._runner = None
+        self._marks_token = None      # незавершённый съём меток — протух
         if self._host is not None:
             try:
                 self._host.full_check_runner = None
@@ -1117,7 +1249,9 @@ class FullCheckView(QWidget):
         for key, row in self.step_rows.items():
             av = availability(self._snap, key, self._availability_ctx)
             row.set_availability(av)
-            row.set_estimate(estimate_step_seconds(key, self._snap))
+            row.set_estimate(
+                estimate_step_seconds(key, self._snap),
+                flash=getattr(self._snap, "device_type", "") == "Flash")
             st = self._runner.states.get(key)
             if idle and st is not None:
                 if not av.allowed:
@@ -1130,6 +1264,11 @@ class FullCheckView(QWidget):
             return
         for key, row in self.step_rows.items():
             checked = key in _DEFAULT_CHECKED or key not in _STEP_ORDER
+            # У флешки и карты только чтение поверхности проверяет сам
+            # носитель: без него «Диск в порядке» ничего бы не значило.
+            if key == "surface" and getattr(
+                    self._snap, "device_type", "") == "Flash":
+                checked = True
             row.checkbox.setChecked(checked and row._allowed)
 
     # ------------------------------------------------------------------
@@ -1371,9 +1510,7 @@ class FullCheckView(QWidget):
                 if r.checkbox.isChecked() and r.checkbox.isEnabled()]
         if not keys or not self._confirm_before_run(keys):
             return
-        if runner.start(keys):
-            self._acquire_inhibit()
-        self._refresh()
+        self._start_checked_run(lambda: runner.start(keys), runner)
 
     def _acquire_inhibit(self) -> None:
         """Блокировка сна на время прогона (F8). Сбой — не мешает старту."""
@@ -1409,9 +1546,7 @@ class FullCheckView(QWidget):
         if not self._confirm_before_run([key]):
             return
         runner = self._ensure_runner()
-        if runner.start_only(key):
-            self._acquire_inhibit()
-        self._refresh()
+        self._start_checked_run(lambda: runner.start_only(key), runner)
 
     def _on_pause_resume(self) -> None:
         runner = self._runner

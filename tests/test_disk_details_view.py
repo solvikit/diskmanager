@@ -692,3 +692,180 @@ def test_flash_hides_what_it_cannot_fill():
     view.set_device("/dev/sdx")
     view.set_device("/dev/none")
     assert visible() == everything and view._space_box.isHidden()
+
+
+# ---------------------------------------------------------------------------
+# Кнопка «Проверить ридер и карту» (FLASH_PLAN, итерация 2)
+# ---------------------------------------------------------------------------
+
+def _make_flash_view():
+    from core.device_state_store import DeviceSnapshot, DeviceStateStore
+    from ui.views.disk_details_view import DiskDetailsView
+    store = DeviceStateStore()
+    store._devices["/dev/sdc"] = DeviceSnapshot(
+        path="/dev/sdc", model="CF Card", device_type="Flash",
+        transport="USB", capacity_bytes=16_000_000_000,
+        health_status="Good",
+    )
+    view = DiskDetailsView(store)
+    view.set_device("/dev/sdc")
+    return view
+
+
+class TestReaderProbeButton:
+    def test_button_only_for_flash_media(self):
+        ssd = _make_view()
+        try:
+            assert ssd._btn_reader_probe.isHidden()
+        finally:
+            ssd.deleteLater()
+        flash = _make_flash_view()
+        try:
+            assert not flash._btn_reader_probe.isHidden()
+        finally:
+            flash.deleteLater()
+
+    OK = {"ok": True, "inquiry_ok": True, "ready": True, "sense": "",
+          "capacity_bytes": 32_000_000_000, "read_ok": True}
+
+    def _done(self, path="/dev/sdc", **over):
+        view = _make_flash_view()
+        view._on_reader_probe_done((path, {**self.OK, **over}))
+        return view
+
+    def test_click_shows_progress(self, monkeypatch):
+        """Нажатие сразу видно: блок с ходом проверки и подпись на кнопке."""
+        import core.maintenance_manager as mm
+        monkeypatch.setattr(mm.CallWorker, "start", lambda self: None)
+        view = _make_flash_view()
+        try:
+            view._btn_reader_probe.click()
+            assert not view._probe_box.isHidden() and not view._probe_bar.isHidden()
+            assert "Идёт проверка" in view._btn_reader_probe.text()
+            assert not view._btn_reader_probe.isEnabled()
+            assert "Ответ ридера" in view._probe_steps_lbl.text()
+            view._on_reader_probe_done(("/dev/sdc", dict(self.OK)))
+            assert view._probe_bar.isHidden() and view._btn_reader_probe.isEnabled()
+            assert view._btn_reader_probe.text() == "Проверить ридер и карту"
+        finally:
+            view._reader_probe_worker = None
+            view.deleteLater()
+
+    def test_healthy_medium_lists_steps_without_rescue(self):
+        view = self._done()
+        try:
+            assert "быстрая проверка" in view._probe_title.text()
+            assert view._probe_steps_lbl.text().count("✓") == 4
+            assert "32 GB" in view._probe_steps_lbl.text()
+            assert view._btn_probe_rescue.isHidden()
+        finally:
+            view.deleteLater()
+
+    def test_dead_medium_offers_rescue(self):
+        view = self._done(read_ok=False)
+        emitted = []
+        view.action_requested.connect(lambda *a: emitted.append(a))
+        try:
+            text = view._probe_steps_lbl.text()
+            assert text.count("✓") == 3 and text.count("✗") == 1
+            assert not emitted
+            view._btn_probe_rescue.click()
+            assert emitted == [("rescue_files", "/dev/sdc")]
+        finally:
+            view.deleteLater()
+
+    def test_detached_message_instead_of_reader_dead(self):
+        view = self._done(inquiry_ok=False, ready=False, capacity_bytes=0,
+                          read_ok=None, detached=True)
+        try:
+            assert "отключено во время проверки" in view._probe_title.text()
+            assert "✗" not in view._probe_steps_lbl.text()
+        finally:
+            view.deleteLater()
+
+    def test_failures_are_not_silent(self):
+        view = _make_flash_view()
+        try:
+            view._on_reader_probe_done(
+                ("/dev/sdc", {"ok": False, "error": "helper_timeout"}))
+            assert "helper_timeout" in view._probe_title.text()
+            view._on_reader_probe_done(RuntimeError("boom"))
+            assert "boom" in view._probe_title.text()
+        finally:
+            view.deleteLater()
+
+    def test_stale_path_answer_ignored(self):
+        view = self._done(path="/dev/sda")
+        try:
+            assert view._probe_box.isHidden()
+        finally:
+            view.deleteLater()
+
+    def test_changed_card(self):
+        """Карту сменили: чужой итог не показываем, старый — убираем."""
+        view = _make_flash_view()
+        try:
+            snap = view._store.device("/dev/sdc")
+            snap.media_state = "8-1"
+            view._on_reader_probe_done(("/dev/sdc", {**self.OK, "media_state": "7-1"}))
+            assert "Карту сменили" in view._probe_title.text()
+            assert view._probe_steps_lbl.isHidden()
+            view._on_reader_probe_done(("/dev/sdc", {**self.OK, "media_state": "8-1"}))
+            assert not view._probe_box.isHidden()
+            snap.media_state = "9-1"
+            view._on_device_updated(snap)
+            assert view._probe_box.isHidden()
+        finally:
+            view.deleteLater()
+
+    def test_removed_device(self):
+        """Устройство вынули: старый итог убран, поздний ответ не хвалит карту."""
+        view = self._done()
+        try:
+            view._store.remove_device("/dev/sdc")
+            assert view._probe_box.isHidden()
+            view._on_reader_probe_done(("/dev/sdc", dict(self.OK)))
+            assert "отключено во время проверки" in view._probe_title.text()
+            assert "✓" not in view._probe_steps_lbl.text()
+        finally:
+            view.deleteLater()
+
+
+class TestReaderInfoBox:
+    """Блок «Картридер»: имя ридера и гнёзда (итерация 2а)."""
+
+    def test_reader_info_shown_for_flash(self, monkeypatch):
+        from core import reader_info as ri
+        monkeypatch.setattr(
+            ri, "reader_info",
+            lambda d, sysfs=None: {
+                "vid_pid": "058f:6366", "name": "Generic Card Reader",
+                "port": "1-2",
+                "slots": [{"device": "sdc", "has_card": True},
+                          {"device": "sdd", "has_card": False}]})
+        view = _make_flash_view()
+        try:
+            assert not view._reader_box.isHidden()
+            text = view._reader_lbl.text()
+            assert "Generic Card Reader" in text
+            assert "sdc" in text and "sdd" in text
+        finally:
+            view.deleteLater()
+
+    def test_reader_info_hidden_for_ssd(self):
+        view = _make_view()
+        try:
+            assert view._reader_box.isHidden()
+        finally:
+            view.deleteLater()
+
+    def test_reader_info_failure_safe(self, monkeypatch):
+        from core import reader_info as ri
+        def _boom(*a, **k):
+            raise RuntimeError("sysfs gone")
+        monkeypatch.setattr(ri, "reader_info", _boom)
+        view = _make_flash_view()
+        try:
+            assert view._reader_box.isHidden()
+        finally:
+            view.deleteLater()

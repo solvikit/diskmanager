@@ -142,9 +142,18 @@ Pendrive’y nie zgłaszają swojego stanu zdrowia. To nie jest usterka.
 - **Pełne sprawdzenie** otwiera sprawdzanie. **Sprawdzanie pendrive’a** pokazuje, czy rzeczywista pojemność zgadza się z deklarowaną.
 - System może ostrzec, że na pendrive’ie kończy się miejsce. To normalne: po sprawdzeniu pliki testowe są usuwane.
 - Test prędkości działa dla pendrive’ów.
+- W **Pełnym sprawdzeniu** test szybkości pendrive’a lub karty tylko odczytuje nośnik: niczego nie zapisuje i działa, nawet gdy karta nie jest otwarta w menedżerze plików. Prędkość zapisu mierzy sekcja **Test szybkości**.
 - Karta **Brak danych** oznacza, że dysk jest podłączony, ale nie udało się go odczytać: widać model i rozmiar.
 - **Wymaż dysk…** w sekcji Konserwacja wypełnia pendrive lub kartę zerami. Karta nie ma numeru seryjnego — kreator prosi zamiast tego o wpisanie nazwy dysku (np. sdg) z listy po lewej.
 - Jeśli kartę wyjęto lub podmieniono, otwórz kreator ponownie: przed zapisem program sprawdza, czy w gnieździe jest wciąż ten sam nośnik, i odmawia przy podmianie.
+- Przycisk **Sprawdź czytnik i kartę** w „Szczegółach” ustala, co jest nie tak: czytnik, styk czy sam nośnik. Sprawdzenie tylko odczytuje dane i prosi o hasło.
+- Odpowiedzi sprawdzenia: „czytnik nie odpowiada” — sprawdź czytnik, kabel i port; „brak karty lub styku” — wsuń kartę do końca; „nie inicjalizuje się” — włóż kartę ponownie lub użyj innego czytnika; „nie jest rozpoznawana” — karta nie podaje swojej pojemności; „nośnika nie można odczytać” — nie formatuj go, odzyskaj dane; „sprawdzone obszary dają się odczytać” — szybkie sprawdzenie zaliczone, ale całą kartę bada tylko „Pełne sprawdzenie”. Postęp i wynik każdego kroku widać w szczegółach.
+- Program rozpoznaje kartę po znaczniku jej systemu plików. Jeśli wcześniej znaleziono na niej błędy, po podłączeniu pojawią się powiadomienie i wiersz na karcie; nowe czyste sprawdzenie usuwa ostrzeżenie, ale wpis o błędzie zostaje w historii. Formatowanie zmienia znacznik — karta może nie zostać rozpoznana; kopia wykonana obrazem zachowuje ten sam znacznik.
+- Karta pokazuje też «Ta karta nie została jeszcze sprawdzona» dla nowej karty i ostrzega «Karta lub czytnik sprawiają problemy» przy błędach odczytu lub częstych resetach portu USB w dzienniku systemu.
+- W **Szczegółach** karty blok **Czytnik kart** pokazuje model czytnika i jego gniazda — w którym jest karta, a które jest puste.
+- Przycisk **Ratuj pliki** na karcie i w **Szczegółach** kopiuje pliki z chorej karty: jest podłączana tylko do odczytu, każdy plik czytany jest dwa razy i porównywany. Gdy czytnik się zawiesi — pauza, wypnij go i włóż ponownie; kontynuacja na innej karcie zostanie odrzucona. «Uszkodzony» znaczy, że plik się odczytał, ale odczyty się rozeszły; nieczytelne miejsca nie wrócą — robi się dla nich obraz.
+- Jeśli nie wszystko udało się uratować, kliknij w raporcie **Powtórz w trybie łagodnym**. Ma trzy opcje: małe porcje (czytnik się zawiesza), więcej powtórzeń (odczyty rozbieżne) i zachowanie czytelnej części (pliku nie da się odczytać). Powtarzane są tylko pliki uszkodzone i nieuratowane.
+
 
 ## Kopie zapasowe według harmonogramu
 

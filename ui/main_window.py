@@ -1118,12 +1118,12 @@ class DiskDiagnosticsCenterWindow(QMainWindow):
 
     def _on_diagnostics_action(self, action: str, device_path: str) -> None:
         """Verdict card CTA (U13): check now / backup / what-to-do."""
-        if action == "full_check":
+        if action in ("full_check", "check"):   # обе кнопки подписаны «Комплексная проверка»
             self.open_full_check(device_path or None)
+        elif action == "rescue_files":
+            self._open_rescue_wizard(device_path)
         elif action == "backup":
             self.navigate_to_safe_copy(device_path or None)
-        elif action == "check":
-            self.navigate_to_repair(device_path or None)
         elif action == "help":
             self.navigate_to_section(SEC_HELP)
 
@@ -1146,6 +1146,9 @@ class DiskDiagnosticsCenterWindow(QMainWindow):
         elif action_key == "hw_investigate":
             # W3.3: карточка ControllerFault открывает мастер перезапуска.
             self._open_reset_wizard(device_path)
+        elif action_key == "rescue_files":
+            # «Спасти файлы» с карты (итерация 2б): read-only мастер.
+            self._open_rescue_wizard(device_path)
         else:
             # "monitor" / "monitor_closely" / "check_now" (вторичная кнопка
             # карточки при CTA «резервная копия») — «Проверить сейчас» →
@@ -1179,6 +1182,28 @@ class DiskDiagnosticsCenterWindow(QMainWindow):
         )
         # open(), не exec(): не блокирует цикл событий (и тесты offscreen).
         self._reset_wizard = wiz
+        wiz.open()
+
+    def _open_rescue_wizard(self, device_path: Optional[str]) -> None:
+        """Мастер «Спасти файлы» (итерация 2б) для съёмного носителя."""
+        if not device_path:
+            return
+        from ui.wizards.card_rescue_wizard import CardRescueWizard
+        if CardRescueWizard.is_busy(device_path):
+            _warn_q(self, _("Спасти файлы"),
+                    _("Спасение файлов с этой карты уже идёт."))
+            return
+        snap = self._store.device(device_path)
+        model = (snap.model or "") if snap else ""
+        wiz = CardRescueWizard(device_path, model=model, parent=self)
+        wiz.image_requested.connect(
+            lambda dev: self.navigate_to_safe_copy(dev))
+        wizards = getattr(self, "_rescue_wizards", None)
+        if wizards is None:
+            wizards = self._rescue_wizards = {}
+        wizards[device_path] = wiz
+        wiz.finished.connect(
+            lambda *_a, dev=device_path: self._rescue_wizards.pop(dev, None))
         wiz.open()
 
     def navigate_to_safe_copy(self, device_path: Optional[str] = None) -> None:

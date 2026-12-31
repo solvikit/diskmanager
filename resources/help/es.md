@@ -142,9 +142,18 @@ Las memorias USB no informan de su estado de salud. No es una avería.
 - **Comprobación completa** abre la comprobación. La **Prueba de la memoria USB** muestra si la capacidad real coincide con la declarada.
 - El sistema puede avisar de que a la memoria USB le queda poco espacio. Es normal: los archivos de prueba se eliminan al terminar.
 - La prueba de velocidad funciona con memorias USB.
+- En **Comprobación completa**, la prueba de velocidad de una memoria USB o tarjeta solo la lee: no escribe nada y funciona aunque la tarjeta no esté abierta en el gestor de archivos. La velocidad de escritura se mide en la sección **Prueba de velocidad**.
 - Una tarjeta **Sin datos** significa que el disco está conectado pero no se pudo leer: se muestran el modelo y el tamaño.
 - **Borrar disco…** en Mantenimiento rellena una memoria USB o una tarjeta con ceros. La tarjeta no tiene número de serie — el asistente pide en su lugar escribir el nombre del disco (por ejemplo, sdg) de la lista de la izquierda.
 - Si quitó o cambió la tarjeta, vuelva a abrir el asistente: antes de escribir, el programa comprueba que sigue el mismo medio en su sitio y lo rechaza si cambió.
+- El botón **Comprobar lector y tarjeta** en «Detalles» averigua qué falla: el lector, el contacto o el propio medio. La comprobación solo lee y pide la contraseña.
+- Respuestas de la comprobación: «el lector no responde» — revise el lector, el cable y el puerto; «no hay tarjeta o no hay contacto» — inserte la tarjeta hasta el fondo; «no se inicializa» — vuelva a insertarla o use otro lector; «no se reconoce» — la tarjeta no informa de su capacidad; «el medio no se puede leer» — no lo formatee, recupere los datos; «las zonas comprobadas se leen»: la comprobación rápida ha pasado, pero solo «Comprobación completa» revisa toda la tarjeta. El progreso y el resultado de cada paso se ven en los detalles.
+- El programa reconoce una tarjeta por la marca de su sistema de archivos. Si antes se encontraron errores, al conectarla aparecen una notificación y una línea en la tarjeta; una nueva comprobación correcta retira el aviso, pero el registro del error permanece en el historial. Al formatear cambia la marca — puede que la tarjeta no se reconozca; una copia clonada por imagen conserva la misma marca.
+- La tarjeta también indica «Esta tarjeta aún no se ha comprobado» para una tarjeta nueva y avisa «La tarjeta o el lector fallan» ante errores de lectura o reinicios frecuentes del puerto USB en el registro del sistema.
+- En los **Detalles** de la tarjeta, el bloque **Lector de tarjetas** muestra el modelo del lector y sus ranuras: cuál tiene tarjeta y cuál está vacía.
+- El botón **Rescatar archivos** de la tarjeta y de **Detalles** copia archivos de una tarjeta enferma: se monta en solo lectura, cada archivo se lee dos veces y se compara. Si el lector se cuelga — pausa, desconéctelo y vuelva a conectarlo; en otra tarjeta la continuación se rechaza. «Dañado» significa que el archivo se leyó pero las lecturas difirieron; lo ilegible no se puede recuperar — para eso se crea una imagen.
+- Si no se rescató todo, pulse **Repetir en modo suave** en el informe. Tiene tres opciones: bloques pequeños (el lector se cuelga), más repeticiones (las lecturas difirieron) y conservar la parte legible (el archivo no se lee). Solo se repiten los archivos dañados y no rescatados.
+
 
 ## Copias de seguridad programadas
 

@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: diskmanager\n"
-"PO-Revision-Date: 2026-12-30 19:21+0000\n"
+"PO-Revision-Date: 2026-12-31 21:14+0000\n"
 "Last-Translator: DiskManager contributors\n"
 "Language-Team: community\n"
 "Language: zh_CN\n"
@@ -348,6 +348,11 @@ msgstr "需要注意"
 #: main.py
 msgid "Ошибка контроллера"
 msgstr "控制器错误"
+
+#: main.py
+#, python-brace-format
+msgid "DiskManager: {dev} — карта"
+msgstr "DiskManager: {dev} â 存储卡"
 
 #: main.py
 msgid "DiskManager"
@@ -972,8 +977,8 @@ msgid "Сектора, которые записались и прочитали
 msgstr "写入后能完整读回的扇区。"
 
 #: core/check_explain.py
-msgid "Место, куда данные записались, но прочитать их обратно не вышло — его в заявленном объёме на самом деле нет."
-msgstr "数据写入后读不回来的位置 — 看似存在，其实没有。"
+msgid "Данные записались, но обратно прочитались с ошибкой: это износ, подделка или неисправный ридер."
+msgstr "数据已写入，但读回时出错：介质老化、假冒或读卡器故障。"
 
 #: core/check_explain.py ui/widgets/surface_scan_panel.py ui/wizards/badblocks_wizard.py
 msgid "Проверка остановлена"
@@ -983,18 +988,18 @@ msgstr "检查已停止"
 msgid "Проверку остановили до конца — объём проверен не полностью."
 msgstr "检查提前停止 — 未检查全部容量。"
 
-#: core/check_explain.py
-msgid "Заявленный объём не совпадает с реальным"
-msgstr "标称容量不真实"
+#: core/check_explain.py core/full_check_steps.py
+msgid "Носитель теряет данные"
+msgstr "存储介质正在丢失数据"
 
 #: core/check_explain.py
 #, python-brace-format
-msgid "Часть объёма флешки на самом деле не существует: записанные туда данные теряются ({lost}). Так продают поддельные флешки."
-msgstr "该 U 盘的部分容量并不存在：写入那里的数据会丢失（{lost}）。假冒 U 盘就是这样卖的。"
+msgid "Часть записанных данных прочиталась с ошибкой ({lost}). Так бывает у изношенных и поддельных флешек и карт, а также из-за неисправного ридера."
+msgstr "部分写入的数据读回时出错（{lost}）。老化或假冒的 U 盘和存储卡会这样，读卡器故障也会导致。"
 
 #: core/check_explain.py
-msgid "Не храните на этой флешке важное — файлы могут испортиться молча. Такой носитель лучше не использовать."
-msgstr "不要在此 U 盘上存放重要文件 — 它们可能悄悄损坏。最好不要再使用它。"
+msgid "Не храните на этом носителе важное и не снимайте на него. Скопируйте с него файлы и повторите проверку в другом ридере или порту: если ошибки останутся, замените носитель."
+msgstr "请勿在此介质上存放重要内容，也不要用它拍摄。请先复制其中的文件，再换一个读卡器或端口重新检查：如果仍有错误，请更换介质。"
 
 #: core/check_explain.py
 msgid "Объём честный"
@@ -2852,8 +2857,8 @@ msgid "Длинный самотест"
 msgstr "长自检"
 
 #: core/full_check.py
-msgid "На диске нет смонтированного раздела, куда можно записать тестовый файл."
-msgstr "磁盘上没有可写入测试文件的已挂载分区。"
+msgid "Диск не подключён: некуда записать тестовый файл. Откройте его в файловом менеджере, и проверку можно будет выбрать."
+msgstr "磁盘未挂载，无处写入测试文件。请在文件管理器中打开它，然后即可选择此检查。"
 
 #: core/full_check.py
 #, python-brace-format
@@ -2875,6 +2880,10 @@ msgstr "请先检查数据线或连接。"
 #: core/full_check.py
 msgid "Это системный диск, его нельзя читать целиком, пока система с него работает."
 msgstr "这是系统盘；系统使用期间无法完整读取。"
+
+#: core/full_check.py
+msgid "Флешка или карта не подключена. Откройте её в файловом менеджере, и проверку можно будет выбрать."
+msgstr "U 盘或存储卡未挂载。请在文件管理器中打开它，然后即可选择此检查。"
 
 #: core/full_check.py
 msgid "Диск не умеет проверять себя сам."
@@ -3034,12 +3043,8 @@ msgstr "未能检查 U 盘"
 
 #: core/full_check_steps.py
 #, python-brace-format
-msgid "флешка поддельная: потеряно {lost} данных"
-msgstr "假冒 U 盘：{lost} 数据丢失"
-
-#: core/full_check_steps.py
-msgid "флешка поддельная: данные теряются"
-msgstr "假冒 U 盘：数据会丢失"
+msgid "носитель теряет данные: {lost}. Не храните на нём важное: это износ, подделка или неисправный ридер"
+msgstr "存储介质正在丢失数据：{lost}。请勿存放重要内容：介质老化、假冒或读卡器故障"
 
 #: core/full_check_steps.py
 #, python-brace-format
@@ -3458,6 +3463,19 @@ msgstr "邮件服务器没有响应。请检查服务器地址、端口和网络
 #: core/mail_alerts.py
 msgid "Проверьте адрес почты, логин и пароль: в них есть недопустимые знаки."
 msgstr "请检查邮箱地址、登录名和密码：其中含有无效字符。"
+
+#: core/media_watch.py
+msgid "Карта ещё не проверялась"
+msgstr "此卡尚未检查过"
+
+#: core/media_watch.py
+#, python-brace-format
+msgid "{date} на этой карте найдены ошибки. Не снимайте на неё"
+msgstr "{date}在此卡上发现了错误。请勿在其上录制"
+
+#: core/media_watch.py
+msgid "Карта или ридер сбоят. Сначала скопируйте файлы, затем проверьте карту в другом ридере"
+msgstr "存储卡或读卡器出现故障。请先复制文件，然后在其他读卡器中检查该卡"
 
 #: core/ollama_client.py
 #, python-brace-format
@@ -4551,7 +4569,7 @@ msgstr "< 500 毫秒"
 msgid "> 500 мс"
 msgstr "> 500 毫秒"
 
-#: core/surface_scan.py
+#: core/surface_scan.py ui/wizards/card_rescue_wizard.py
 msgid "не читается"
 msgstr "无法读取"
 
@@ -4914,6 +4932,14 @@ msgstr "DiskManager 帮助"
 msgid "Руководство, подсказки и описание разделов"
 msgstr "说明、提示和各部分介绍"
 
+#: ui/main_window.py ui/views/disk_details_view.py ui/widgets/disk_card.py
+msgid "Спасти файлы"
+msgstr "抢救文件"
+
+#: ui/main_window.py
+msgid "Спасение файлов с этой карты уже идёт."
+msgstr "此卡的文件抢救已在运行。"
+
 #: ui/main_window.py
 msgid "← Восстановление данных"
 msgstr "← 数据恢复"
@@ -4964,7 +4990,7 @@ msgstr "文件系统修复"
 msgid "Загрузка..."
 msgstr "正在加载..."
 
-#: ui/report_actions.py
+#: ui/report_actions.py ui/wizards/card_rescue_wizard.py
 msgid "Отчёт"
 msgstr "报告"
 
@@ -6472,6 +6498,10 @@ msgstr "检查需要 f3 程序 — 请安装 f3 软件包后重试。"
 msgid "На флешке нет свободного места для проверки — освободите место и повторите."
 msgstr "U 盘上没有可用空间 — 请腾出空间后重试。"
 
+#: ui/views/diagnostics_by_type_view.py ui/widgets/surface_scan_panel.py
+msgid "Носитель на этом месте сменился — запустите проверку заново."
+msgstr "此位置的介质已更换 — 请重新开始检查。"
+
 #: ui/views/diagnostics_by_type_view.py
 msgid "Проверка остановлена — тестовые файлы удалены."
 msgstr "检查已停止 — 测试文件已删除。"
@@ -6487,8 +6517,8 @@ msgstr " 丢失：{x}。"
 
 #: ui/views/diagnostics_by_type_view.py
 #, python-brace-format
-msgid "Похоже на подделку: часть данных потерялась.{d} Реальный объём может быть меньше заявленного — не храните на ней важные файлы."
-msgstr "很像假货：部分数据丢失。{d}实际容量可能小于标称 — 请不要在上面存放重要文件。"
+msgid "Носитель теряет данные.{d} Не храните на нём важное: это износ, подделка или неисправный ридер. Повторите проверку в другом ридере или порту."
+msgstr "存储介质正在丢失数据。{d} 请勿存放重要内容：介质老化、假冒或读卡器故障。请换一个读卡器或端口重新检查。"
 
 #: ui/views/diagnostics_by_type_view.py
 msgid "Объём честный — все данные прочитаны без потерь."
@@ -6843,6 +6873,34 @@ msgid "Ошибка загрузки логов:"
 msgstr "加载日志出错："
 
 #: ui/views/disk_details_view.py
+msgid "Ридер не отвечает: проверьте ридер, кабель и порт."
+msgstr "：、。"
+
+#: ui/views/disk_details_view.py
+msgid "Карты в гнезде нет или нет контакта."
+msgstr "。"
+
+#: ui/views/disk_details_view.py
+msgid "Карта не инициализируется: переткните её или попробуйте другой ридер."
+msgstr "：。"
+
+#: ui/views/disk_details_view.py
+msgid "Карта не опознаётся: её объём не читается."
+msgstr "：。"
+
+#: ui/views/disk_details_view.py
+msgid "Носитель не читается: не форматируйте его, восстанавливайте данные."
+msgstr "：，。"
+
+#: ui/views/disk_details_view.py
+msgid "Ридер и карта отвечают, проверенные участки читаются. Это быстрая проверка: остальная часть карты не проверялась — для неё есть «Комплексная проверка»."
+msgstr "读卡器和存储卡均有响应，已检查的区域可以读取。这只是快速检查：卡的其余部分未检查，请使用“全面检查”。"
+
+#: ui/views/disk_details_view.py
+msgid "Результат определить не удалось."
+msgstr "。"
+
+#: ui/views/disk_details_view.py
 msgid "Изменение"
 msgstr "变化"
 
@@ -6867,8 +6925,20 @@ msgid "Проверить диск сейчас"
 msgstr "立即检查磁盘"
 
 #: ui/views/disk_details_view.py
+msgid "Проверить ридер и карту"
+msgstr "检查读卡器和卡"
+
+#: ui/views/disk_details_view.py
+msgid "Проверка ридера и карты"
+msgstr "读卡器和卡检查"
+
+#: ui/views/disk_details_view.py
 msgid "Повреждённые участки"
 msgstr "坏的位置"
+
+#: ui/views/disk_details_view.py
+msgid "Картридер"
+msgstr "读卡器"
 
 #: ui/views/disk_details_view.py
 msgid "Место на диске"
@@ -6888,8 +6958,68 @@ msgstr "技术信息"
 
 #: ui/views/disk_details_view.py
 #, python-brace-format
+msgid "{dev} — карта вставлена"
+msgstr "{dev} — 已插入卡"
+
+#: ui/views/disk_details_view.py
+#, python-brace-format
+msgid "{dev} — пусто"
+msgstr "{dev} — 空"
+
+#: ui/views/disk_details_view.py
+#, python-brace-format
+msgid "Гнёзда: {slots}"
+msgstr "插槽：{slots}"
+
+#: ui/views/disk_details_view.py
+#, python-brace-format
 msgid "{n} ч"
 msgstr "{n} 小时"
+
+#: ui/views/disk_details_view.py
+msgid "Идёт проверка…"
+msgstr "正在检查…"
+
+#: ui/views/disk_details_view.py
+msgid "Идёт проверка, обычно около 10 секунд. Карта только читается, на неё ничего не записывается."
+msgstr "正在检查，通常约需 10 秒。只读取存储卡，不会写入任何内容。"
+
+#: ui/views/disk_details_view.py
+msgid "Ответ ридера"
+msgstr "读卡器响应"
+
+#: ui/views/disk_details_view.py
+msgid "Готовность карты"
+msgstr "存储卡就绪状态"
+
+#: ui/views/disk_details_view.py
+msgid "Объём карты"
+msgstr "存储卡容量"
+
+#: ui/views/disk_details_view.py
+msgid "Чтение начала, середины и конца карты (по 1 МиБ)"
+msgstr "读取存储卡的开头、中间和末尾（各 1 MiB）"
+
+#: ui/views/disk_details_view.py
+msgid "ошибка"
+msgstr "错误"
+
+#: ui/views/disk_details_view.py
+msgid "не проверено"
+msgstr "未检查"
+
+#: ui/views/disk_details_view.py
+#, python-brace-format
+msgid "Проверку выполнить не удалось: {e}"
+msgstr "：{e}"
+
+#: ui/views/disk_details_view.py
+msgid "Карту сменили во время проверки. Запустите её ещё раз."
+msgstr "检查期间更换了存储卡。请重新运行检查。"
+
+#: ui/views/disk_details_view.py
+msgid "Устройство отключено во время проверки."
+msgstr "。"
 
 #: ui/views/disk_details_view.py
 #, python-brace-format
@@ -7477,13 +7607,21 @@ msgstr "操作以错误结束：{err}"
 
 #: ui/views/full_check_view.py
 #, python-brace-format
-msgid "Читает весь диск и ищет медленные и нечитаемые места. Ничего не записывает. Займёт {t}, всё это время диск работает на полную. Для первой проверки достаточно шагов выше."
-msgstr "读取整个磁盘，查找慢的和不可读的位置。不写入任何内容。需 {t}，磁盘满负荷工作。首次检查时上面的步骤就够了。"
+msgid "Читает весь диск и ищет медленные и нечитаемые места. Ничего не записывает. Займёт {t}, всё это время диск работает на полную."
+msgstr "读取整个磁盘，查找慢的和不可读的位置。不写入任何内容。需 {t}，磁盘满负荷工作。"
+
+#: ui/views/full_check_view.py
+msgid "Для первой проверки достаточно шагов выше."
+msgstr "首次检查时上面的步骤就够了。"
 
 #: ui/views/full_check_view.py
 #, python-brace-format
 msgid "Диск сам проверяет всю свою поверхность. Займёт {t}. Приостановить нельзя: при паузе тест прервётся и потом начнётся сначала."
 msgstr "磁盘自行检查整个表面。需 {t}。不能暂停：测试会中断并从头开始。"
+
+#: ui/views/full_check_view.py
+msgid "Измеряет скорость чтения. Ничего не записывает, открывать карту в файловом менеджере не нужно. Спросит пароль администратора."
+msgstr "测量读取速度。不写入任何内容，也无需在文件管理器中打开存储卡。会要求输入管理员密码。"
 
 #: ui/views/full_check_view.py
 msgid "Измеряет скорость чтения и записи. Создаёт на диске временный файл около 2 ГБ и потом удаляет его. Нужен подключённый раздел со свободным местом."
@@ -7547,6 +7685,11 @@ msgstr "出错结束的测试:{names}"
 
 #: ui/views/full_check_view.py
 #, python-brace-format
+msgid "чтение {mbps} МБ/с; обычная скорость зависит от карты и ридера"
+msgstr "读取 {mbps} MB/s；正常速度取决于存储卡和读卡器"
+
+#: ui/views/full_check_view.py
+#, python-brace-format
 msgid "{mbps} МБ/с — {verdict}"
 msgstr "{mbps} MB/s — {verdict}"
 
@@ -7563,7 +7706,7 @@ msgstr "仅启动步骤“{t}”"
 msgid "идёт…"
 msgstr "进行中…"
 
-#: ui/views/full_check_view.py
+#: ui/views/full_check_view.py ui/wizards/card_rescue_wizard.py
 msgid "пауза"
 msgstr "已暂停"
 
@@ -7615,6 +7758,14 @@ msgstr "打开报告"
 msgid "Проверить ещё раз"
 msgstr "重新检查"
 
+#: ui/views/full_check_view.py ui/views/maintenance_view.py ui/views/repair_view.py ui/wizards/badblocks_wizard.py
+msgid "Внимание"
+msgstr "注意"
+
+#: ui/views/full_check_view.py ui/views/maintenance_view.py ui/wizards/erase_wizard.py
+msgid "Носитель на этом месте сменился. Ничего не стёрто. Если вы меняли карту — откройте мастер заново."
+msgstr "此位置的介质已更换。未擦除任何内容。如果您更换了存储卡，请重新打开向导。"
+
 #: ui/views/full_check_view.py
 #, python-brace-format
 msgid "Комплексная проверка · {m} ({d})"
@@ -7624,14 +7775,6 @@ msgstr "全面检查 · {m}（{d}）"
 #, python-brace-format
 msgid "Проверка от {d} не закончена."
 msgstr "{d} 的检查没有完成。"
-
-#: ui/views/full_check_view.py ui/views/maintenance_view.py ui/views/repair_view.py ui/wizards/badblocks_wizard.py
-msgid "Внимание"
-msgstr "注意"
-
-#: ui/views/full_check_view.py ui/views/maintenance_view.py ui/wizards/erase_wizard.py
-msgid "Носитель на этом месте сменился. Ничего не стёрто. Если вы меняли карту — откройте мастер заново."
-msgstr "此位置的介质已更换。未擦除任何内容。如果您更换了存储卡，请重新打开向导。"
 
 #: ui/views/full_check_view.py
 msgid "доделываю шаг…"
@@ -10508,6 +10651,10 @@ msgid "Перед проверкой"
 msgstr "检查之前"
 
 #: ui/widgets/full_check_warning.py
+msgid "Сначала скопируйте снимки с карты: проверка займёт свободное место на ней и может стереть ещё восстановимые удалённые файлы."
+msgstr "请先复制卡上的照片：检查将占用卡的可用空间，并可能删除仍可恢复的已删除文件。"
+
+#: ui/widgets/full_check_warning.py
 msgid "Начать"
 msgstr "开始"
 
@@ -10887,10 +11034,6 @@ msgid "Проверка чтением нужна только жёстким д
 msgstr "读取检查仅对机械硬盘有意义。"
 
 #: ui/widgets/surface_scan_panel.py
-msgid "Для флешек доступна проверка на поддельный объём."
-msgstr "U 盘有容量检查。"
-
-#: ui/widgets/surface_scan_panel.py
 msgid "Проверка поверхности нужна только жёстким дискам."
 msgstr "表面检查仅对机械硬盘有意义。"
 
@@ -10949,10 +11092,6 @@ msgstr "正在启动检查…"
 #: ui/widgets/surface_scan_panel.py
 msgid "Обновите служебный модуль программы"
 msgstr "请更新程序的服务模块"
-
-#: ui/widgets/surface_scan_panel.py
-msgid "Носитель на этом месте сменился — запустите проверку заново."
-msgstr "此位置的介质已更换 — 请重新开始检查。"
 
 #: ui/widgets/surface_scan_panel.py
 msgid "Останавливаю проверку…"
@@ -11318,6 +11457,374 @@ msgstr "找到的位置列表还没有加入磁盘图 — 已保存，下次检�
 #: ui/wizards/badblocks_wizard.py
 msgid "Проверка записью без потери данных"
 msgstr "不丢失数据的写入检查"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Подготовка"
+msgstr "准备"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Перед спасением"
+msgstr "抢救前"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Если карту читает камера или телефон с кабелем — попробуйте скопировать снимки им: так быстрее и надёжнее."
+msgstr "如果相机或带线缆的手机能读卡，请先用它复制照片——更快更可靠。"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Карта подключится только для чтения. Сама программа на неё ничего не пишет — ни проверки, ни лечение."
+msgstr "该卡将以只读方式挂载。程序本身不向其中写入任何内容——不检查，不修复。"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Каждый файл читается с карты дважды и сверяется: больная карта может отдать испорченные данные без ошибок."
+msgstr "每个文件都从卡读取两次并比对：故障卡可能不报错就返回损坏数据。"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Спасаем: {name}"
+msgstr "正在抢救：{name}"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Подключение и папка"
+msgstr "连接与文件夹"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Подключить карту только для чтения"
+msgstr "以只读方式挂载卡"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Выбрать папку для файлов…"
+msgstr "选择文件保存文件夹…"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Обычный режим: каждый файл читается с карты дважды порциями по 1 МБ, а если чтения разошлись — в третий раз. Файл с нечитаемым местом пропускается. Начинайте с него: он быстрее и меньше нагружает карту."
+msgstr "普通模式：每个文件以 1 MB 为单位从卡上读取两次，若结果不一致则读第三次。含有不可读位置的文件会被跳过。请先用此模式：速度更快，对卡的负担更小。"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Щадящий режим — если обычный спас не всё (медленнее)"
+msgstr "温和模式——普通模式未能全部抢救时使用（较慢）"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Мелкие порции (32 КБ)"
+msgstr "小块读取（32 KB）"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Когда ридер зависает или отключается. Помогает, если он сбивается на больших порциях."
+msgstr "读卡器卡住或断开时使用。如果它在读取大块时出错，会有帮助。"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Больше повторов (до 6)"
+msgstr "更多重读（最多 6 次）"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Когда в отчёте «повреждено — чтения разошлись». Файл сверяется по кускам: кусок принят, если два чтения совпали. Сильнее нагружает карту."
+msgstr "报告显示「已损坏——两次读取不一致」时使用。文件按小块比对：两次读取一致的块即被采用。对卡的负担更大。"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Сохранять читаемую часть файла"
+msgstr "保留文件的可读部分"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Когда файл не читается. Пустые места заполняются нулями, файл отмечается как неполный. Из RAW часто удаётся достать превью."
+msgstr "文件无法读取时使用。空缺处用零填充，文件标记为不完整。RAW 文件通常仍可提取预览图。"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Подключаю карту только для чтения…"
+msgstr "正在将卡挂载为只读……"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "раздел занят — закройте файлы с карты и попробуйте снова"
+msgstr "分区正忙 — 关闭卡上的文件并重试"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "На карте не нашлось разделов — забирать файлы неоткуда. Попробуйте снять образ."
+msgstr "卡上没有分区——无处可复制。请尝试制作镜像。"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "На карте не нашлось разделов — забирать файлы неоткуда, спасать нужно через образ."
+msgstr "卡上未找到分区——无从取文件，请通过镜像抢救。"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Не удалось подключить раздел только для чтения: {e}. Можно попробовать снова или снять образ — кнопка «Далее»."
+msgstr "无法以只读方式挂载分区：{e}。可重试，或点“下一步”制作镜像。"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Раздел карты не подключился для чтения — спасать нужно через образ."
+msgstr "卡的分区无法以读取方式挂载——请通过镜像抢救。"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Раздел подключился с записью — копирование не начинаю. Отключите карту и попробуйте снова или снимите образ — кнопка «Далее»."
+msgstr "分区以可写方式挂载——不会开始复制。请拔掉卡重试，或点“下一步”制作镜像。"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Раздел подключился только с записью — спасать нужно через образ."
+msgstr "分区只能以可写方式挂载——请通过镜像抢救。"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Файловая система «{fs}» файлами не открывается безопасно — дальше только через образ."
+msgstr "文件系统「{fs}」无法安全地按文件打开——只能走镜像。"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Файловая система карты файлами не открылась — спасать нужно через образ."
+msgstr "卡的文件系统未能按文件打开——请通过镜像抢救。"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Папка на той же карте — выберите место на другом диске."
+msgstr "该文件夹在同一张卡上——请选择另一块磁盘。"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Карта подключена только для чтения: {mp}"
+msgstr "卡已只读挂载：{mp}"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Разделы с непонятной файловой системой пропущены ({fs}) — их спасают через образ."
+msgstr "具有无法识别的文件系统的分区已跳过（{fs}）——它们通过镜像来抢救。"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "В эту папку нельзя писать — выберите другую."
+msgstr "该文件夹不可写 - 选择另一个文件夹。"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Внимание: свободно {free}, на карте занято ~{used} — места может не хватить."
+msgstr "注意：可用 {free}，卡上已用 ~{used}——空间可能不足。"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Копирование"
+msgstr "复制中"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Продолжить — карта вставлена"
+msgstr "继续——卡已插入"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Копирование завершено."
+msgstr "复制完成。"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Читаю метку карты…"
+msgstr "读取卡标签..."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Карту перемонтировали — подготовьте её заново только для чтения."
+msgstr "该卡已重新安装 - 再次准备只读访问。"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Папку раздела «{d}» создать нельзя — она занята файлом или ссылкой. Выберите другую папку назначения."
+msgstr "无法创建分区文件夹“{d}”——它被文件或链接占用。选择不同的目标文件夹。"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Копирую раздел {part}…"
+msgstr "正在复制分区 {part}..."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Копирую файлы…"
+msgstr "正在复制文件…"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "сверяется"
+msgstr "正在核对"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "дочитывается"
+msgstr "正在重新读取"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "копируется"
+msgstr "复制中"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "скопирован, ждёт сверки"
+msgstr "已复制，待比对"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "спасён"
+msgstr "已抢救"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "повреждён"
+msgstr "已损坏"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "ридер завис"
+msgstr "读卡器无响应"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Файл {name}: {status}"
+msgstr "文件 {name}：{status}"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Скопировано файлов: {done} из {total}"
+msgstr "已复制文件：{done} / {total}"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "не скопировано: {n}"
+msgstr "未复制：{n}"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Копирование закончено, идёт сверка с картой: {done} из {total}"
+msgstr "复制完成，正在与存储卡核对：{done} / {total}"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Дочитываю повреждённые файлы: {done} из {total}"
+msgstr "正在重新读取损坏的文件：{done} / {total}"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Раздел {n} из {total}"
+msgstr "分区 {n} / {total}"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Ищу файлы на карте… ({n})"
+msgstr "正在卡上查找文件... ({n})"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Ридер перестал отвечать на файле «{name}». Вытащите ридер и вставьте снова (можно в другой порт), затем «Продолжить»."
+msgstr "读卡器在「{name}」处停止响应。请拔出读卡器再插入（可换端口），然后点「继续」。"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Ищу карту и подключаю её только для чтения…"
+msgstr "正在寻找该卡并将其挂载为只读……"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Карта не опознана"
+msgstr "卡未识别"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Метку карты прочитать не удалось. Если вставлена та же карта — продолжить? На чужой карте одноимённые файлы получат лишние копии."
+msgstr "无法读取卡标签。如果插入同一张卡 — 继续吗？在不同的卡上，具有相同名称的文件将获得额外的副本。"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Подключаю разделы только для чтения…"
+msgstr "以只读方式挂载分区..."
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Это другая карта — продолжать на ней нельзя. Вставьте ту же карту."
+msgstr "这是另一张卡——无法继续。请插入同一张卡。"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Раздел подключился с записью — копирование не начинаю. Отключите карту и попробуйте снова."
+msgstr "分区以可写方式挂载——不开始复制。请拔出卡重试。"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Не удалось подключить карту только для чтения: {e}"
+msgstr "无法以只读方式挂载卡：{e}"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Разделы карты не подключились — вытащите ридер и вставьте снова."
+msgstr "卡的分区未能挂载——拔出读卡器再重新插入。"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Ридер отключился. Верните карту и нажмите «Продолжить»."
+msgstr "读卡器已断开。请插回卡并按「继续」。"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Копирование остановлено."
+msgstr "。"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Не форматируйте карту, пока не просмотрели спасённые снимки: «повреждён» значит — файл прочитался, но два чтения разошлись; нечитаемые места программа не вернёт. Для съёмки эту карту больше не берите — повторите её проверку в другом ридере или порту: если ошибки останутся, носитель заменяют."
+msgstr "在查看抢救出的照片之前不要格式化此卡：“已损坏”表示文件读出来了，但两次读取不一致；无法读取的区域无法找回。不要再用此卡拍摄——请换一个读卡器或端口重新检查：若错误依旧，请更换介质。"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Повторить в щадящем режиме"
+msgstr "以温和模式重试"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Повтор займётся только повреждёнными и неспасёнными файлами."
+msgstr "只会重试已损坏和未救出的文件。"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Снять образ карты (остались неспасённые файлы)"
+msgstr "制作卡的镜像（仍有未抢救的文件）"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Образ снимает раздел «Безопасное копирование». Если он не справится — запасной способ OpenSuperClone ставится из «Настроек» и запускается отдельно, в режиме «Direct USB». Там не нажимайте «Disable USB Mass Storage Driver»: система перестанет видеть все USB-диски. Обратно его возвращает пункт «Restore USB Mass Storage Driver»."
+msgstr "镜像由「数据复制」视图制作。如果它无法完成，备用方案 OpenSuperClone 会从「设置」安装，并单独以「Direct USB」模式运行。在那里不要点按「Disable USB Mass Storage Driver」：系统将不再看到所有 USB 磁盘。恢复它的是「Restore USB Mass Storage Driver」项。"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "На карте файлов не нашлось."
+msgstr "卡上未找到任何文件。"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Спасено файлов: {n}"
+msgstr "已抢救文件：{n}"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Повреждено — чтения разошлись: {n} ({f})"
+msgstr "已损坏——两次读取不一致：{n}（{f}）"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Сохранено не полностью — внутри пустые места: {n} ({f})"
+msgstr "保存不完整，内部有空缺：{n}（{f}）"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Исправная копия лежит под другим именем: {n} ({f})"
+msgstr "完好的副本使用了其他名称：{n}（{f}）"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Скопировано без сверки: {n}"
+msgstr "未比对即复制：{n}"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Не удалось спасти: {n} ({f})"
+msgstr "未能抢救：{n}（{f}）"
+
+#: ui/wizards/card_rescue_wizard.py
+#, python-brace-format
+msgid "Разделы карты не подключились ({n}) — их файлы не спасены."
+msgstr "卡分区无法挂载 ({n}) — 它们的文件未获救。"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Всё спасено."
+msgstr "全部抢救完成。"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "В папке назначения кончилось место — освободите её и запустите спасение ещё раз."
+msgstr "目标文件夹空间不足——请释放空间后重新运行抢救。"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Продолжение пошло не на той карте — записи журнала не тронуты. Начните спасение заново."
+msgstr "在另一张卡上继续了——日志未受影响。请重新开始抢救。"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Эта папка уже занята другим спасением — дождитесь его конца или выберите другую папку."
+msgstr "此文件夹已被另一项抢救占用——请等待其完成或选择其他文件夹。"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Часть файлов не прочиталась — осталось снять образ карты и достать их оттуда."
+msgstr "部分文件未能读取——请制作卡的镜像并从中取出。"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Журнал записался не полностью — часть файлов может потребовать повтора."
+msgstr "日志未能完整写入——部分文件可能需要重试。"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Папка для спасённых файлов"
+msgstr "已抢救文件的文件夹"
+
+#: ui/wizards/card_rescue_wizard.py
+msgid "Спасти файлы с карты"
+msgstr "从卡中抢救文件"
 
 #: ui/wizards/erase_wizard.py
 msgid "Это системный диск — стирать его нельзя."

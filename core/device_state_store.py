@@ -20,7 +20,7 @@ from typing import Dict, List, Optional
 
 from PyQt6.QtCore import QObject, pyqtSignal
 
-from core.smart_parser import _smart_confirmed_absent
+from core.smart_parser import _has_useful_smart_payload, _smart_confirmed_absent
 
 logger = logging.getLogger(__name__)
 
@@ -97,6 +97,7 @@ class DeviceSnapshot:
     volumes: List[dict] = field(default_factory=list)  # core.mounts.disk_volumes
     selftest_log: Optional[list] = None         # журнал самотестов диска (extract_ata_selftest_log)
     media_state: str = ""                       # <diskseq>-<size> sysfs на момент снимка
+    media_note: Optional[dict] = None             # пометка о карте: {"kind","text"} (итерация 2г)
 
     def get_hardware_fault(self) -> Optional[dict]:
         return self.hardware_fault
@@ -137,6 +138,7 @@ class DeviceStateStore(QObject):
     def __init__(self, parent: Optional[QObject] = None):
         super().__init__(parent)
         self._devices: Dict[str, DeviceSnapshot] = {}
+        self._media_notes: Dict[str, dict] = {}
         self._faults: List[FaultEvent] = []
         self._max_faults = 500
 
@@ -182,6 +184,10 @@ class DeviceStateStore(QObject):
     def publish_snapshot(self, snapshot: DeviceSnapshot) -> None:
         """Publish a new or updated device snapshot."""
         is_new = snapshot.path not in self._devices
+        # Пометка о карте не привязана к SMART-полю цикла — переносим
+        # на свежий снимок, чтобы не терять между опросами.
+        if snapshot.media_note is None:
+            snapshot.media_note = self._media_notes.get(snapshot.path)
         self._devices[snapshot.path] = snapshot
         if is_new:
             logger.debug("DeviceStateStore: added %s", snapshot.path)
@@ -190,14 +196,32 @@ class DeviceStateStore(QObject):
 
     def remove_device(self, path: str) -> None:
         """Remove a device from the store."""
+        self._media_notes.pop(path, None)
         if path in self._devices:
             del self._devices[path]
             logger.debug("DeviceStateStore: removed %s", path)
             self.device_removed.emit(path)
 
+    def set_media_note(self, path: str, note: Optional[dict]) -> None:
+        """Установить/снять пометку о съёмном носителе (карте).
+
+        Переживает публикацию новых снапшотов монитором; снимается
+        при remove_device. ``note`` — {"kind": "warn"|"unchecked",
+        "text": str} или None.
+        """
+        if note:
+            self._media_notes[path] = dict(note)
+        else:
+            self._media_notes.pop(path, None)
+        snap = self._devices.get(path)
+        if snap is not None:
+            snap.media_note = note
+            self.device_updated.emit(snap)
+
     def clear_all(self) -> None:
         """Remove all devices (e.g. on full rescan)."""
         self._devices.clear()
+        self._media_notes.clear()
         self.devices_cleared.emit()
 
     def record_fault(self, event: FaultEvent) -> None:
@@ -355,11 +379,29 @@ class DeviceStateStore(QObject):
             except Exception:
                 health_reason = ""
 
-        # Только прямой ответ «SMART нет»: отказ в доступе и ошибка чтения — это «нет данных»
-        no_smart = (device_type == "Flash" and health_status == "Unknown"
-                    and _smart_confirmed_absent(smart))
+        # Прямой ответ «SMART нет» или картридер ответил от себя (температура,
+        # «SMART есть»), а о здоровье молчит: «Всё хорошо» по одной температуре
+        # моста — неправда. Отказ в доступе и ошибка чтения — это «нет данных».
+        ctl = smart.get("smartctl") or {}
+        messages = str(ctl.get("messages") or "").lower()
+        # «Здоров» без единого показателя — тоже ответ ридера: он не знает карту.
+        # На вопрос о здоровье ответ получен, поэтому сбой прочих команд не важен.
+        passed = (smart.get("smart_status") or {}).get("passed")
+        failed_cmd = (int(ctl.get("exit_status") or 0) & 0b111
+                      or any(w in messages for w in ("fail", "error", "denied")))
+        reader_only = (_has_useful_smart_payload(smart)
+                       and (passed is True
+                            or not smart.get("smart_status") and not failed_cmd)
+                       and not (smart.get("ata_smart_attributes") or {}).get("table"))
+        no_smart = (device_type == "Flash" and (
+            health_status == "Unknown" and _smart_confirmed_absent(smart)
+            or health_status in ("Unknown", "Good") and reader_only))
         if no_smart:
             health_status, health_reason = "NoSmart", "flash_no_smart"
+        elif device_type == "Flash" and health_status == "Unknown":
+            logger.debug("flash %s has no health data: exit_status=%s smart_status=%s "
+                        "smart_support=%s messages=%s", path, ctl.get("exit_status"),
+                        smart.get("smart_status"), smart.get("smart_support"), messages[:300])
 
         # Temperature — reuse the canonical normalizer (handles NVMe log,
         # Kelvin readings and nested {"current": ...} values).

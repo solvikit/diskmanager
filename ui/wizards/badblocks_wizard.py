@@ -981,6 +981,8 @@ class BadblocksWizard(GuidedWizard):
         super().__init__(_("Проверка записью без потери данных"), steps, parent)
         self._device = device
         self._serial = serial
+        self._media_state = media_state
+        self._media_mark = media_mark
         self._run_step = run
         self._result_step = result
         self.run_finished.connect(self._on_run_finished)
@@ -1006,7 +1008,9 @@ class BadblocksWizard(GuidedWizard):
             outcome = "failed" if bad else "passed"
         from core.check_recorder import record_check
         record_check(self._device, "badblocks", outcome,
-                     {"bad_blocks": bad, "exit_code": code})
+                     {"bad_blocks": bad, "exit_code": code},
+                     media_mark=getattr(self, "_media_mark", "") or None,
+                     media_state=getattr(self, "_media_state", "") or None)
 
     # Закрытие мастера гасит фоновый опрос — иначе поток живёт часами.
     # Сама проверка при этом продолжается: она управляется хелпером.

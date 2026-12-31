@@ -703,6 +703,8 @@ class RemapWizard(GuidedWizard):
         providers: Optional[dict[str, Callable]] = None,
         op_mode_mgr=None,
         manual_required: bool = True,
+        media_state: str = "",
+        media_mark: str = "",
         parent: Optional[QWidget] = None,
     ) -> None:
         checks = _ChecksStep({})
@@ -724,6 +726,8 @@ class RemapWizard(GuidedWizard):
         super().__init__(_("Ремонт повреждённых секторов"), steps, parent)
         self._device = device
         self._serial = serial
+        self._media_state = media_state
+        self._media_mark = media_mark
         self._run_step = run
         self._result_step = result
         self._cancel_timer: Optional[QTimer] = None
@@ -790,7 +794,9 @@ class RemapWizard(GuidedWizard):
                 "remapped": remapped,
                 "skipped": skipped,
                 "failed": failed,
-            })
+            },
+            media_mark=getattr(self, "_media_mark", "") or None,
+            media_state=getattr(self, "_media_state", "") or None)
 
     def _request_cancel(self) -> bool:
         """Просьба закрыться. True → закрывать сразу; False → поток ещё жив,

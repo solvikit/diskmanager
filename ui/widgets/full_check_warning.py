@@ -19,7 +19,7 @@ from PyQt6.QtWidgets import (
 )
 
 from core.full_check import (
-    SELFTEST_STEPS, estimate_total_seconds, fmt_remaining,
+    SELFTEST_STEPS, estimate_total_seconds, fmt_remaining, is_flash,
 )
 from core.health_gatekeeper import GatekeeperVerdict, evaluate
 from core.i18n import _
@@ -122,9 +122,17 @@ class FullCheckWarningDialog(QDialog):
             total_seconds=total,
             is_laptop=is_laptop,
             needs_confirm=needs_confirm,
-            needs_admin=bool(step_keys & ({"surface"} | SELFTEST_STEPS)),
+            needs_admin=bool(step_keys & ({"surface"} | SELFTEST_STEPS)
+                             or (is_flash(snap) and "benchmark" in step_keys)),
             inhibitor_available=inhibitor_available,
         )
+
+        if (is_flash(snap)
+                and "flash_f3" in step_keys):
+            self.warning_items.insert(0, _(
+                "Сначала скопируйте снимки с карты: проверка займёт "
+                "свободное место на ней и может стереть ещё "
+                "восстановимые удалённые файлы."))
 
         lay = QVBoxLayout(self)
         lay.addWidget(risk_box(_("Перед проверкой"), self.warning_items,

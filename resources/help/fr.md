@@ -142,9 +142,18 @@ Les clés USB ne communiquent pas leur état de santé. Ce n'est pas une panne.
 - **Contrôle complet** ouvre le contrôle. Le **Contrôle de la clé USB** montre si la capacité réelle correspond à celle annoncée.
 - Le système peut signaler que la clé USB manque de place. C'est normal : les fichiers de test sont supprimés après le contrôle.
 - Le test de vitesse fonctionne pour les clés USB.
+- Dans **Contrôle complet**, le test de vitesse d’une clé USB ou d’une carte ne fait que la lire : rien n’est écrit, et il fonctionne même si la carte n’est pas ouverte dans le gestionnaire de fichiers. La vitesse d’écriture se mesure dans la section **Test de vitesse**.
 - Une carte **Aucune donnée** signifie que le disque est branché mais n'a pas pu être lu : le modèle et la taille sont affichés.
 - **Effacer le disque…** dans Maintenance remplit une clé USB ou une carte mémoire de zéros. Une carte n'a pas de numéro de série — l'assistant demande à la place de saisir le nom du disque (par ex. sdg) dans la liste à gauche.
 - Si vous avez retiré ou changé la carte, rouvrez l'assistant : avant d'écrire, le programme vérifie que le même support est toujours en place et refuse en cas de changement.
+- Le bouton **Vérifier le lecteur et la carte** dans « Détails » détermine ce qui ne va pas : le lecteur, le contact ou le support lui-même. La vérification ne fait que lire et demande le mot de passe.
+- Réponses de la vérification : « le lecteur ne répond pas » — vérifiez le lecteur, le câble et le port ; « pas de carte ou pas de contact » — insérez la carte à fond ; « ne s'initialise pas » — réinsérez-la ou essayez un autre lecteur ; « non reconnue » — la carte ne donne pas sa capacité ; « support illisible » — ne le formatez pas, récupérez les données ; « zones vérifiées lisibles » — le contrôle rapide est réussi, mais seul « Contrôle complet » examine toute la carte. La progression et le résultat de chaque étape s’affichent dans les détails.
+- Le programme reconnaît une carte par la marque de son système de fichiers. Si des erreurs y ont déjà été trouvées, une notification et une ligne sur la carte apparaissent à la connexion ; une nouvelle vérification réussie retire l'avertissement, mais l'enregistrement d'erreur reste dans l'historique. Le formatage change la marque — la carte peut ne pas être reconnue ; une copie clonée par image garde la même marque.
+- La carte indique aussi « Cette carte n'a pas encore été vérifiée » pour une carte neuve et avertit « La carte ou le lecteur défaille » en cas d'erreurs de lecture ou de réinitialisations USB fréquentes dans le journal système.
+- Dans les **Détails** de la carte, le bloc **Lecteur de carte** indique le modèle du lecteur et ses emplacements : lequel contient une carte et lequel est vide.
+- Le bouton **Récupérer les fichiers** sur la carte et dans les **Détails** copie les fichiers d'une carte malade : elle est montée en lecture seule, chaque fichier est lu deux fois et comparé. Si le lecteur se bloque — pause, débranchez-le et rebranchez-le ; la reprise sur une autre carte est refusée. « Endommagé » signifie que le fichier a été lu mais que les lectures ont divergé ; l'illisible ne peut pas être récupéré — une image est créée pour cela.
+- Si tout n’a pas été récupéré, cliquez sur **Réessayer en mode doux** dans le rapport. Trois options : petits blocs (le lecteur se bloque), plus de relectures (lectures divergentes) et conserver la partie lisible (fichier illisible). Seuls les fichiers endommagés et non récupérés sont relus.
+
 
 ## Sauvegardes planifiées
 

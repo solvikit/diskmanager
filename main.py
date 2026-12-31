@@ -1682,14 +1682,230 @@ def main():
     monitor.device_unreadable.connect(on_device_unreadable)
     monitor.devices_discovered.connect(on_devices_list)
 
+    def _probe_discovered_media(devs):
+        for dev in devs or []:
+            if dev.startswith("/dev/"):
+                _media_probe(dev, check_journal=False)
+
+    monitor.devices_discovered.connect(_probe_discovered_media)
+
     # --- DeviceListener (hotplug + Hardware Fallback Mode) ---
     listener = DeviceListener(poll_interval=2.0)
+
+    # Итерация 2г «Предупреждение о больной карте»: по подключении
+    # съёмного носителя узнаём его по метке (media_mark), смотрим историю
+    # проверок и журнал ядра → пометка на карточке + уведомление.
+    # Чтение меток и журнала — только в CallWorker: они ждут подпроцессы
+    # и не должны вешать поток окна.
+    _media_workers: list = []           # keep-alive для CallWorker'ов
+    _media_probing: set = set()         # устройства с идущей оценкой
+    _media_pending: dict = {}           # path -> check_journal: переоценка,
+                                        # запрошенная во время идущей —
+                                        # запустится по её концу, не роняем
+    _media_connect_ts: dict = {}        # path -> когда увидели (начало журнала)
+    _media_removed_ts: dict = {}        # path -> когда исчез носитель —
+                                        # прошлому поколению срез не отдаём
+    _media_alerted: set = set()         # (path, mark, kind) — уже уведомляли
+    _media_fault_seen: set = set()      # (path, fp) — уже уведомили об этих сбоях
+    _media_fault_fp: dict = {}          # path -> {fp, mark, state}: липкое
+                                        # «сбояли» ЭТОГО носителя (по поколе-
+                                        # нию media_state), пока не сбросит
+                                        # чистая проверка или смена носителя
+                                        # (строки уходят из хвоста журнала)
+    _media_eval_gen: dict = {}          # path -> int: поколение оценки —
+                                        # чистая проверка инвалидирует
+                                        # оценки, улетевшие до неё
+
+    def _is_media_card(path: str) -> bool:
+        """Съёмное устройство с носителем (карта вставлена)."""
+        try:
+            base = Path("/sys/block") / Path(path).name
+            return ((base / "removable").read_text().strip() == "1"
+                    and int((base / "size").read_text().strip() or "0") > 0)
+        except (OSError, ValueError):
+            return False
+
+    def _media_worker_done(res):
+        _media_workers[:] = [w for w in _media_workers if w.isRunning()]
+        try:
+            _media_apply_result(res)
+        finally:
+            # Запрошенная во время оценки переоценка не теряется:
+            # запускаем её на свежей базе (после применённого итога).
+            if isinstance(res, dict):
+                pend = _media_pending.pop(res.get("path"), None)
+                if pend is not None:
+                    _media_probe(res["path"], check_journal=pend)
+
+    def _media_apply_result(res):
+        if not isinstance(res, dict) or "path" not in res:
+            return
+        path, note = res["path"], res.get("note")
+        # Протухший ответ: оценка стартовала до чистой проверки или на
+        # этом месте уже другой носитель — её итог не применяем.
+        if res.get("gen") != _media_eval_gen.get(path, 0):
+            return
+        if res.get("state") and res["state"] != _media_live_state(path):
+            return
+        # Липкая пометка — к тому поколению носителя, что сбояло:
+        # замене карты на этом же пути чужое «сбояло» не достаётся.
+        if note and note.get("kind") == "warn" \
+                and note.get("source") == "journal":
+            _media_fault_fp[path] = {
+                "fp": note.get("fp") or "x",
+                "mark": note.get("mark") or "",
+                "state": res.get("state") or "",
+            }
+        try:
+            store.set_media_note(path, note)
+        except Exception as _exc:
+            logger.debug("set_media_note error: %s", _exc)
+        if note and note.get("notify"):
+            key = (path, note.get("mark") or "", note.get("kind"),
+                   note.get("fp") or "")
+            if note.get("source") == "journal" \
+                    and key in _media_fault_seen:
+                return
+            if key in _media_alerted or not notifier.status_change_alerts:
+                return
+            # Письма по картам не отправляем — только трей/notify-send.
+            # Отпечаток эпизода в ключе: новый сбой той же карты — новый
+            # ключ, cooldown старого эпизода его не гасит.
+            sent = notifier.send(
+                _("DiskManager: {dev} — карта").format(dev=path),
+                note["text"],
+                key="media_note:{}:{}:{}".format(
+                    path, note.get("mark"), note.get("fp") or ""),
+                urgency=URGENCY_NORMAL)
+            # Помечаем только реально отправленное — отказ (cooldown,
+            # упавший notify-send) не блокирует повторные попытки.
+            if sent:
+                _media_alerted.add(key)
+                if note.get("source") == "journal":
+                    _media_fault_seen.add(key)
+
+    def _media_live_state(path: str) -> str:
+        """<diskseq>-<size> из sysfs — два чтения файла, можно в UI."""
+        try:
+            from core.media_identity import media_state
+            return media_state(path)
+        except Exception:
+            return ""
+
+    def _media_probe(path: str, *, check_journal: bool = True) -> None:
+        """Оценить носитель по метке/журналу в фоне (не в UI-потоке)."""
+        if not _is_media_card(path):
+            return
+        if path in _media_probing:
+            # Оценка уже идёт — запрос переоценки не роняем: по её концу
+            # _media_worker_done запустит отложенную на свежих данных.
+            _media_pending[path] = bool(
+                _media_pending.get(path) or check_journal)
+            return
+        _media_probing.add(path)
+        state = _media_live_state(path)
+        # Носитель на месте сменился без события удаления — журнал
+        # начинаем отсчитывать заново, иначе припишем чужие строки;
+        # липкая пометка и «уже уведомляли» уходят вместе с носителем.
+        if path not in _media_connect_ts \
+                or _media_connect_ts[path][1] != state:
+            # Poll-детекция отстаёт от вставки на секунды — ошибки на
+            # самом подключении попадают в срез с запасом назад, но не
+            # раньше последнего извлечения (это уже было чужое поколение).
+            cutoff = max(time.time() - 3.0,
+                         _media_removed_ts.get(path, 0.0))
+            _media_connect_ts[path] = (cutoff, state)
+            _media_fault_fp.pop(path, None)
+            _media_fault_seen.difference_update(
+                {k for k in _media_fault_seen if k[0] == path})
+            _media_alerted.difference_update(
+                {k for k in _media_alerted if k[0] == path})
+            _media_eval_gen[path] = _media_eval_gen.get(path, 0) + 1
+        since = _media_connect_ts[path][0]
+        gen = _media_eval_gen.get(path, 0)
+
+        def work():
+            try:
+                from core import media_watch
+                note = media_watch.evaluate_card(
+                    path, history=history_store, since_ts=since,
+                    check_journal=check_journal)
+                # Старые строки сбоя уходят из хвоста journalctl -n 400 —
+                # липкая пометка держится до чистой проверки/смены носителя.
+                # Это НАШ кэш, не чтение журнала — применяем и при
+                # check_journal=False (переоценка после записи итога).
+                ent = _media_fault_fp.get(path)
+                if ent and ent.get("state") == state \
+                        and (note is None or note.get("kind") == "unchecked"):
+                    note = media_watch.journal_warn_note(
+                        mark=ent.get("mark") or "",
+                        fp=ent.get("fp") or "x")
+            except Exception as _exc:
+                logger.debug("media evaluate failed for %s: %s", path, _exc)
+                note = None
+            _media_probing.discard(path)
+            return {"path": path, "state": state, "gen": gen,
+                    "note": note}
+
+        from core.maintenance_manager import CallWorker
+        w = CallWorker(work, parent=None)
+        w.done.connect(_media_worker_done)
+        _media_workers.append(w)
+        w.start()
+
+    def _media_journal_tick():
+        """Периодический просмотр журнала по картам (сбросы USB и т.п.)."""
+        for path in list(store.device_paths()):
+            if _is_media_card(path):
+                _media_probe(path)
+
+    _media_timer = QTimer()
+    _media_timer.timeout.connect(_media_journal_tick)
+    _media_timer.start(60_000)
+
+    # Чистая проверка той же карты снимает пометку — переоцениваем
+    # носитель, когда завершилась любая проверка.
+    try:
+        from core import check_recorder as _check_rec
+        def _after_check(path, kind, result, mark, metrics):
+            # Только квалифицированная чистая проверка ЭТОЙ карты снимает
+            # липкое «сбояли» и сдвигает журнальный срез вперёд — иначе
+            # те же старые строки вернут предупреждение на след. тике.
+            try:
+                from core import media_watch
+                if media_watch.health_outcome(kind, result, metrics) \
+                        == "passed":
+                    ent = _media_fault_fp.get(path)
+                    # Чистая проверка снимает сбои только СВОЕЙ карты:
+                    # метки не сравнимы (не сняты) — доверяем media_state,
+                    # который record_check уже сверил с живым sysfs.
+                    same_media = ent is None or not ent.get("mark") \
+                        or not mark or mark == ent["mark"]
+                    if same_media:
+                        _media_fault_fp.pop(path, None)
+                        _media_connect_ts[path] = (
+                            time.time(), _media_live_state(path))
+                        _media_eval_gen[path] = \
+                            _media_eval_gen.get(path, 0) + 1
+                        # Новая чистая база: те же «счётчики сбоев» из
+                        # след. эпизода — новое уведомление, не дедуп.
+                        _media_fault_seen.difference_update(
+                            {k for k in _media_fault_seen if k[0] == path})
+                        _media_alerted.difference_update(
+                            {k for k in _media_alerted if k[0] == path})
+            except Exception:
+                pass
+            _media_probe(path, check_journal=False)
+        _check_rec.add_recorded_listener(_after_check)
+    except Exception as _exc:
+        logger.debug("check_recorder listener error: %s", _exc)
 
     def on_device_added(dev_path: str):
         logger.info("Hotplug: устройство подключено: %s", dev_path)
         # Re-discover so SmartMonitor picks up the new device on next cycle
         monitor.set_devices(monitor._discover_devices())
         monitor.request_refresh()  # иначе диск появится лишь через interval_seconds
+        _media_probe(dev_path)
 
     def on_device_removed(dev_path: str):
         logger.info("Hotplug: устройство отключено: %s", dev_path)
@@ -1697,6 +1913,16 @@ def main():
         device_reasons.pop(dev_path, None)
         device_meta.pop(dev_path, None)
         device_update_times.pop(dev_path, None)
+        # Пометка и «уже уведомляли» живут ровно одно подключение; время
+        # извлечения — нижняя граница среза следующего носителя.
+        _media_removed_ts[dev_path] = time.time()
+        _media_connect_ts.pop(dev_path, None)
+        _media_fault_fp.pop(dev_path, None)
+        _media_eval_gen[dev_path] = _media_eval_gen.get(dev_path, 0) + 1
+        _media_fault_seen.difference_update(
+            {k for k in _media_fault_seen if k[0] == dev_path})
+        _media_alerted.difference_update(
+            {k for k in _media_alerted if k[0] == dev_path})
         if dev_path in devices_list:
             devices_list.remove(dev_path)
         # Publish removal into DeviceStateStore: сигнал device_removed

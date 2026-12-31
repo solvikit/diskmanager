@@ -374,3 +374,82 @@ class TestTriggerHardwareFallback:
         assert len(reports) == 1
         assert reports[0]["device"] == "/dev/sda"
         assert reports[0]["summary"] == "test fault"
+
+
+def test_media_faults_match_partition_names(monkeypatch):
+    """`Buffer I/O error on dev sdb1` — ошибка раздела той же карты:
+    имя с номером раздела принадлежит устройству (круг 4)."""
+    import core.device_listener as dl
+    lines = [
+        "2025-01-01T10:00:01+00:00 host kernel: Buffer I/O error on dev sdb1, logical block 10",
+        "2025-01-01T10:00:02+00:00 host kernel: Buffer I/O error on dev sdb2, logical block 20",
+        "2025-01-01T10:00:03+00:00 host kernel: Buffer I/O error on dev sdz, logical block 1",
+        "2025-01-01T10:00:04+00:00 host kernel: Buffer I/O error on dev sdbx, logical block 1",
+    ]
+    monkeypatch.setattr(dl, "_run", lambda *a, **k: "\n".join(lines))
+    monkeypatch.setattr(dl, "_media_port_reader", lambda d: "1-3.4")
+    res = dl.collect_media_faults("/dev/sdb", 1700000000.0)
+    errs = res["errors"]
+    assert len(errs) == 2            # sdb1 и sdb2 — наши; sdz и sdbx — нет
+    assert res["warning"] is True
+
+
+def test_media_line_ours_partition_suffix():
+    """Имена разделов: sdb1 — раздел sdb; nvme0n1p2 — раздел nvme0n1;
+    nvme0n10 — ДРУГОЙ контроллер (не совпадает с nvme0n1)."""
+    import core.device_listener as dl
+    f = dl._media_line_ours
+    assert f("err on dev sdb1", "sdb", "")
+    assert f("err on dev sdb15", "sdb", "")
+    assert f("err on dev sdb", "sdb", "")
+    assert f("err on dev mmcblk0p1", "mmcblk0", "")
+    assert f("err on dev nvme0n1p2", "nvme0n1", "")
+    assert not f("err on dev nvme0n10", "nvme0n1", "")
+    assert not f("err on dev mmcblk1", "mmcblk0", "")
+    assert not f("err on dev sdbx", "sdb", "")
+    assert not f("err on dev sdbp", "sdb", "")
+    assert not f("err on dev sdaa1", "sda", "")
+    assert f("err on dev sdaa1", "sdaa", "")
+
+
+def test_no_entries_sentinel_falls_back_to_dmesg(monkeypatch):
+    """«-- No entries --» от journalctl — не данные: запасной dmesg
+    должен отработать (круг 8)."""
+    base = time.time() - 120
+    dmesg = "".join(
+        "{:s} usb 1-2: reset SuperSpeed USB device\n".format(
+            time.strftime("%Y-%m-%dT%H:%M:%S,000000+00:00",
+                          time.localtime(base + i)))
+        for i in range(3))
+
+    def fake_run(cmd):
+        if cmd[0] == "journalctl":
+            return "-- No entries --\n"
+        return dmesg
+
+    from core import device_listener as dl
+    monkeypatch.setattr(dl, "_run", fake_run)
+    monkeypatch.setattr(dl, "_media_port_reader", lambda d: "1-2")
+    res = dl.collect_media_faults("/dev/sdb", since_ts=base - 10)
+    assert res["warning"]
+    assert len(res["reset_ts"]) == 3
+
+
+def test_fractional_cutoff_excludes_earlier_same_second(monkeypatch):
+    """Срез не округляется до секунды: ошибка в 10:00:00.1 при границе
+    10:00:00.9 отсекается — иначе чужой сбой достанется новой карте
+    (круг 10)."""
+    journal = (
+        "2026-12-30T22:00:00.100000+00:00 sdb: I/O error, dev sdb\n"
+        "2026-12-30T22:00:00.950000+00:00 sdb: I/O error, dev sdb\n")
+
+    def fake_run(cmd):
+        return journal if cmd[0] == "journalctl" else ""
+
+    from core import device_listener as dl
+    monkeypatch.setattr(dl, "_run", fake_run)
+    monkeypatch.setattr(dl, "_media_port_reader", lambda d: "")
+    ts = dl._journal_ts("2026-12-30T22:00:00.900000+00:00 x")
+    res = dl.collect_media_faults("/dev/sdb", since_ts=ts)
+    assert len(res["errors"]) == 1
+    assert ".950000" in res["errors"][0]

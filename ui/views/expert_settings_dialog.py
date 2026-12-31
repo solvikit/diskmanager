@@ -32,6 +32,7 @@ from PyQt6.QtCore import Qt, pyqtSignal
 from core.i18n import _
 from core.app_config import AppConfig
 from ui.theme_helpers import themed, semantic, primary_button_qss
+from ui.widgets.folder_dialog import pick_folder
 from ui.widgets.message_box import question as _confirm_q
 from ui.widgets.message_box import information as _info_q, warning as _warn_q
 
@@ -651,7 +652,7 @@ class ExpertSettingsDialog(QDialog):
     # Helpers
     # ------------------------------------------------------------------
     def _browse_log_path(self) -> None:
-        path = QFileDialog.getExistingDirectory(self, _("Выберите папку для логов"))
+        path = pick_folder(self, _("Выберите папку для логов"))
         if path:
             self._log_path.setText(path)
 

@@ -1,5 +1,6 @@
 """Пустое гнездо картридера — не диск; вставленная карта — диск."""
 import ast
+import time
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -74,19 +75,24 @@ def test_monitor_skips_slot_while_card_is_out(tmp_path, monkeypatch):
     assert updated == [str(card)] * 2
 
 
-def _main_handlers(**env):
+def _main_handlers(extra_names=frozenset(), **env):
     """Обработчики вложены в main(), поэтому берём их из исходника."""
     names = {"on_device_added", "on_device_removed", "on_device_status",
-             "on_device_unreadable"}
+             "on_device_unreadable", "_media_apply_result",
+             "_media_worker_done"} | set(extra_names)
     tree = ast.parse((Path(__file__).parents[1] / "main.py").read_text())
     funcs = [n for n in ast.walk(tree)
              if isinstance(n, ast.FunctionDef) and n.name in names]
-    assert {f.name for f in funcs} == names
+    assert {f.name for f in funcs} == names, \
+        "в main() нет: " + repr(names - {f.name for f in funcs})
     base = {name: MagicMock() for name in (
         "logger", "monitor", "store", "time", "recompute_status", "DeviceStateStore",
         "_check_cycle_wear_alert", "_apply_persisted_power_profile_async")}
     base.update(devices_list=[], device_statuses={}, device_reasons={},
-                device_meta={}, device_update_times={})
+                device_meta={}, device_update_times={},
+                _media_connect_ts={}, _media_fault_seen=set(), _media_fault_fp={},
+                _media_eval_gen={}, _media_pending={}, _media_removed_ts={},
+                _media_alerted=set(), _media_probe=MagicMock())
     base.update(env)
     exec(compile(ast.Module(body=funcs, type_ignores=[]), "main.py", "exec"), base)
     return base
@@ -201,7 +207,6 @@ def test_flash_drive_without_smart_is_not_a_problem(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("answer", [
     {},
-    {"smart_support": {"available": True, "enabled": False}},
     {"smart_support_unavailable": True, "smartctl": {"messages": [
         {"string": "Smartctl open device: /dev/sdx failed: Permission denied"}]}},
     {"smart_support_unavailable": True, "smartctl": {"messages": [
@@ -211,6 +216,31 @@ def test_flash_read_failure_stays_no_data(tmp_path, monkeypatch, answer):
     store = _fake_flash(tmp_path, monkeypatch)
     snap = store.snapshot_from_smart_dict("/dev/sdx", answer)
     assert snap.health_status == "Unknown" and snap.smart_enabled
+
+
+@pytest.mark.parametrize("answer", [
+    {"smart_support": {"available": True, "enabled": False}},
+    {"smart_support": {"available": True, "enabled": True}, "temperature": {"current": 38}},
+    {"temperature": {"current": 38}},
+])
+def test_reader_answers_without_health_is_no_smart(tmp_path, monkeypatch, answer):
+    """Ридер отвечает от себя, а о здоровье карты молчит — это не «Нет данных»."""
+    store = _fake_flash(tmp_path, monkeypatch)
+    snap = store.snapshot_from_smart_dict("/dev/sdx", answer)
+    assert snap.health_status == "NoSmart" and snap.health_reason == "flash_no_smart"
+    failed = store.snapshot_from_smart_dict("/dev/sdx", {**answer, "smart_status": {"passed": False}})
+    assert failed.health_status == "Failed"
+    # тот же ответ вместе с ошибкой чтения нормой не считается
+    for ctl in ({"messages": [{"string": "Read SMART Data failed: Input/output error"}]},
+                {"exit_status": 4}):
+        broken = store.snapshot_from_smart_dict("/dev/sdx", {**answer, "smartctl": ctl})
+        assert broken.health_status != "NoSmart"
+    # «здоров» без показателей — ответ самого ридера, даже если прочие команды не удались
+    for ctl in ({}, {"exit_status": 4}):
+        said_ok = store.snapshot_from_smart_dict(
+            "/dev/sdx", {**answer, "smart_support": {"available": True, "enabled": True},
+                         "smart_status": {"passed": True}, "smartctl": ctl})
+        assert said_ok.health_status == "NoSmart"
 
 
 @pytest.mark.parametrize("reader", [{"luns": 2}, {"product": "USB Card Reader"}])
@@ -330,3 +360,245 @@ def test_failure_report_beats_smart_absent(monkeypatch):
     monkeypatch.setattr(sp, "read_smart_via_helper",
                         lambda *a, device_type=None, **k: answers[device_type])
     assert sp.read_smart("/dev/sdx")["smart_status"] == {"passed": False}
+
+
+# ---------------- круг 3: липкая пометка и чистая проверка ------------------
+
+def _media_env(**env):
+    env.setdefault("_media_workers", [])
+    env.setdefault("_media_eval_gen", {})
+    env.setdefault("_media_live_state", lambda p: "5-999")
+    env.setdefault("_media_probe", MagicMock())
+    env.setdefault("notifier", MagicMock())
+    env.setdefault("URGENCY_NORMAL", 1)
+    env.setdefault("time", __import__("time"))
+    return _main_handlers(
+        {"_media_worker_done", "_after_check", "on_device_removed"}, **env)
+
+
+def test_sticky_fault_bound_to_media_generation():
+    """Липкое «сбояли» хранится с поколением носителя (state) и меткой —
+    замене карты на том же пути чужое предупреждение не достаётся."""
+    store = MagicMock()
+    env = _media_env(store=store)
+    res = {"path": "/dev/sdc", "state": "5-999", "gen": 0,
+           "note": {"kind": "warn", "source": "journal", "fp": "1:2",
+                    "mark": "UUID-9", "notify": False, "text": "x"}}
+    env["_media_worker_done"](res)
+    assert env["_media_fault_fp"]["/dev/sdc"] == {
+        "fp": "1:2", "mark": "UUID-9", "state": "5-999"}
+
+
+def test_stale_eval_result_dropped():
+    """Оценка, улетевшая до чистой проверки (gen сменился), не применяется."""
+    store = MagicMock()
+    env = _media_env(store=store)
+    env["_media_eval_gen"]["/dev/sdc"] = 5
+    res = {"path": "/dev/sdc", "state": "5-999", "gen": 4,
+           "note": {"kind": "warn", "source": "journal", "fp": "1:0",
+                    "mark": "", "notify": False, "text": "x"}}
+    env["_media_worker_done"](res)
+    assert "/dev/sdc" not in env["_media_fault_fp"]
+    store.set_media_note.assert_not_called()
+
+
+def test_info_check_does_not_clear_sticky_fault():
+    """Бенчмарк/прерванная проверка не снимают липкое «сбояли» и не
+    двигают журнальный срез — иначе хвост журнала затрёт предупреждение."""
+    env = _media_env()
+    env["_media_fault_fp"]["/dev/sdc"] = {
+        "fp": "1:2", "mark": "M", "state": "5-999"}
+    env["_media_connect_ts"]["/dev/sdc"] = (100.0, "5-999")
+    for kind, result in (("benchmark", "passed"),
+                         ("flash_f3", "aborted"),
+                         ("full_check", "passed")):  # нет metrics.steps
+        env["_after_check"]("/dev/sdc", kind, result, "M", None)
+        assert env["_media_fault_fp"].get("/dev/sdc")
+        assert env["_media_connect_ts"]["/dev/sdc"][0] == 100.0
+
+
+def test_clean_health_check_clears_sticky_fault():
+    """Чистая f3 той же карты: липкое снято, срез журнала сдвинут,
+    оценки старого поколения инвалидированы."""
+    env = _media_env()
+    env["_media_fault_fp"]["/dev/sdc"] = {
+        "fp": "1:2", "mark": "M", "state": "5-999"}
+    env["_media_connect_ts"]["/dev/sdc"] = (100.0, "5-999")
+    env["_after_check"]("/dev/sdc", "flash_f3", "passed", "M", None)
+    assert "/dev/sdc" not in env["_media_fault_fp"]
+    assert env["_media_connect_ts"]["/dev/sdc"][0] > 100.0
+    assert env["_media_eval_gen"]["/dev/sdc"] == 1
+    env["_media_probe"].assert_called()
+
+
+def test_clean_check_of_other_media_keeps_sticky():
+    """Чистая проверка ДРУГОЙ карты (метка не совпала) липкое не снимает."""
+    env = _media_env()
+    env["_media_fault_fp"]["/dev/sdc"] = {
+        "fp": "1:2", "mark": "M", "state": "5-999"}
+    env["_media_connect_ts"]["/dev/sdc"] = (100.0, "5-999")
+    env["_after_check"]("/dev/sdc", "flash_f3", "passed", "OTHER", None)
+    assert env["_media_fault_fp"].get("/dev/sdc")
+    assert env["_media_connect_ts"]["/dev/sdc"][0] == 100.0
+
+
+def test_failed_notification_retried_not_marked():
+    """send() отказало (cooldown) — ключ НЕ помечается «уже уведомляли»:
+    следующая оценка повторит попытку (круг 8)."""
+    from unittest.mock import MagicMock
+    sent = MagicMock(return_value=False)
+    notifier = SimpleNamespace(status_change_alerts=True, send=sent)
+    env = _main_handlers(
+        extra_names={"_media_worker_done"},
+        notifier=notifier, store=MagicMock(),
+        _media_workers=[], _media_probing=set(), _media_pending={},
+        _media_live_state=lambda p: "1-1",
+        URGENCY_NORMAL="normal", _=lambda s: s)
+    done = env["_media_worker_done"]
+    res = {"path": "/dev/sdx", "state": "1-1", "gen": 0,
+           "note": {"kind": "warn", "source": "history", "mark": "M",
+                    "fp": "e1:r0", "text": "t", "notify": True}}
+    done(res)
+    done(dict(res))
+    assert env["_media_alerted"] == set()     # не помечено — будет ретрай
+    assert sent.call_count == 2
+
+
+def test_notification_key_includes_episode_fp():
+    """Ключ notifier'а содержит отпечаток эпизода: новый сбой той же
+    карты не глотается cooldown'ом ключа старого эпизода (круг 8)."""
+    from unittest.mock import MagicMock
+    keys = []
+    notifier = SimpleNamespace(
+        status_change_alerts=True,
+        send=lambda *a, **k: keys.append(k.get("key")) or True)
+    env = _main_handlers(
+        extra_names={"_media_worker_done"},
+        notifier=notifier, store=MagicMock(),
+        _media_workers=[], _media_probing=set(), _media_pending={},
+        _media_live_state=lambda p: "1-1",
+        URGENCY_NORMAL="normal", _=lambda s: s)
+    done = env["_media_worker_done"]
+    for fp in ("e1:r0", "e2:r1"):
+        done({"path": "/dev/sdx", "state": "1-1", "gen": 0,
+              "note": {"kind": "warn", "source": "journal", "mark": "M",
+                       "fp": fp, "text": "t", "notify": True}})
+    assert keys[0] != keys[1]
+    assert "e2:r1" in keys[1]
+
+
+def test_probe_requested_while_running_is_queued():
+    """Переоценка, запрошенная во время идущей, не роняется — по концу
+    воркера запускается заново на свежей базе (круг 8)."""
+    from unittest.mock import MagicMock
+    works = []
+
+    class FakeWorker:
+        def __init__(self, fn, parent=None):
+            works.append(fn)
+            self.done = MagicMock()
+        def isRunning(self): return True
+        def start(self): pass
+
+    import core.maintenance_manager as mm
+    old = mm.CallWorker
+    mm.CallWorker = FakeWorker
+    try:
+        env = _main_handlers(
+            extra_names={"_media_probe", "_media_worker_done"},
+            store=MagicMock(), history_store=None, time=time,
+            _media_workers=[], _media_probing=set(), _media_pending={},
+            _is_media_card=lambda p: True,
+            _media_live_state=lambda p: "1-1",
+            URGENCY_NORMAL="normal", _=lambda s: s)
+        env["_media_probe"]("/dev/sdx")
+        env["_media_probe"]("/dev/sdx")          # вторая — в очередь
+        assert len(works) == 1
+        assert env["_media_pending"].get("/dev/sdx") is True
+        res = works[0]()
+        env["_media_worker_done"](res)           # конец → отложенная оценка
+        assert len(works) == 2
+        assert "/dev/sdx" not in env["_media_pending"]
+    finally:
+        mm.CallWorker = old
+
+
+def test_journal_episode_not_marked_before_send():
+    """Эпизод сбоя помечается «уведомлено» только после реальной
+    отправки: отказ send()/выключенные уведомления не хоронят его
+    навсегда (круг 9)."""
+    from unittest.mock import MagicMock
+    sent = MagicMock(return_value=False)
+    notifier = SimpleNamespace(status_change_alerts=True, send=sent)
+    env = _main_handlers(
+        notifier=notifier, store=MagicMock(),
+        _media_live_state=lambda p: "1-1",
+        URGENCY_NORMAL="normal", _=lambda s: s)
+    done = env["_media_apply_result"]
+    res = {"path": "/dev/sdx", "state": "1-1", "gen": 0,
+           "note": {"kind": "warn", "source": "journal", "mark": "M",
+                    "fp": "e1:r0", "text": "t", "notify": True}}
+    done(res)
+    done(dict(res))
+    assert env["_media_fault_seen"] == set()   # не помечен — ретрай
+    assert sent.call_count == 2
+
+    # Уведомления выключены: эпизод тоже не сгорает — после включения
+    # он всё ещё способен уведомить.
+    notifier.status_change_alerts = False
+    done(dict(res))
+    assert sent.call_count == 2
+    assert env["_media_fault_seen"] == set()
+    notifier.status_change_alerts = True
+    sent.return_value = True
+    done(dict(res))
+    assert sent.call_count == 3
+    assert env["_media_fault_seen"]            # отправлено → помечен
+
+
+def test_probe_cutoff_covers_detection_lag():
+    """Срез журнала начинается за 3 с до обнаружения (poll-задержка) —
+    ошибка вставки не теряется, но ошибки прошлого носителя (до
+    последнего удаления) по-прежнему отсекаются (круг 9)."""
+    from unittest.mock import MagicMock
+    t0 = 1_000_000.0
+    now = [t0]
+    fake_time = SimpleNamespace(time=lambda: now[0])
+    works = []
+
+    class FakeWorker:
+        def __init__(self, fn, parent=None):
+            works.append(fn)
+            self.done = MagicMock()
+        def isRunning(self): return False
+        def start(self): pass
+
+    import core.maintenance_manager as mm
+    old = mm.CallWorker
+    mm.CallWorker = FakeWorker
+    try:
+        env = _main_handlers(
+            extra_names={"_media_probe", "on_device_removed"},
+            store=MagicMock(), history_store=None, time=fake_time,
+            _media_workers=[], _media_probing=set(), _media_pending={},
+            _media_removed_ts={}, _media_live_state=lambda p: "1-1",
+            _is_media_card=lambda p: True,
+            URGENCY_NORMAL="normal", _=lambda s: s)
+        # карта извлекалась в t0-4; новую обнаружили в t0+2 (poll-лаг)
+        now[0] = t0 - 4.0
+        env["on_device_removed"]("/dev/sdx")     # метка rm=t0-4
+        now[0] = t0 + 2.0
+        env["_media_probe"]("/dev/sdx")
+        since = env["_media_connect_ts"]["/dev/sdx"][0]
+        assert since == t0 - 1.0                 # с лаг-запасом назад
+        # а извлечение внутри лаг-окна зажимает срез — прошлое поколение
+        # своих ошибок новой карте не отдаёт
+        env["_media_connect_ts"].pop("/dev/sdx")
+        env["_media_probing"].discard("/dev/sdx")
+        now[0] = t0 - 1.0
+        env["on_device_removed"]("/dev/sdx")     # rm=t0-1
+        now[0] = t0 + 2.0
+        env["_media_probe"]("/dev/sdx")
+        assert env["_media_connect_ts"]["/dev/sdx"][0] == t0 - 1.0
+    finally:
+        mm.CallWorker = old

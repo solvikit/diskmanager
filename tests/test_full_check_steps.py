@@ -717,7 +717,7 @@ class TestFlashF3Step:
 
     def test_genuine_flash_ok(self):
         calls = {}
-        def run_check(device, progress=None, cancel_event=None):
+        def run_check(device, progress=None, cancel_event=None, **_kw):
             calls["device"] = device
             calls["cancel_event"] = cancel_event
             return {"ok": True, "fake": False,
@@ -740,7 +740,17 @@ class TestFlashF3Step:
         state = make_state("flash_f3")
         st.start(make_ctx(), state)
         assert state.status == StepStatus.FAIL
-        assert "поддел" in state.summary.lower()
+        assert "теряет данные" in state.summary.lower()
+
+    def test_worn_card_is_not_called_fake(self):
+        """Порчу даёт и настоящая изношенная карта: причину не утверждаем."""
+        st = self._step(lambda *a, **k: {"ok": True, "fake": True,
+                                         "lost_h": "3.50 KB"})
+        state = make_state("flash_f3")
+        st.start(make_ctx(), state)
+        assert "3.50 KB" in state.summary
+        assert "поддельная" not in state.summary
+        assert "износ" in state.summary and "ридер" in state.summary
 
     def test_unknown_verdict_warn(self):
         st = self._step(lambda *a, **k: {"ok": True, "fake": None})
@@ -765,7 +775,7 @@ class TestFlashF3Step:
 
     def test_cancel_sets_event(self):
         ev_holder = {}
-        def run_check(device, progress=None, cancel_event=None):
+        def run_check(device, progress=None, cancel_event=None, **_kw):
             ev_holder["ev"] = cancel_event
             return {"ok": False, "error": "cancelled"}
         st = self._step(run_check)
@@ -778,7 +788,7 @@ class TestFlashF3Step:
 
     def test_pause_sets_event(self):
         ev_holder = {}
-        st = self._step(lambda d, progress=None, cancel_event=None:
+        st = self._step(lambda d, progress=None, cancel_event=None, **_kw:
                         ev_holder.setdefault("ev", cancel_event)
                         or {"ok": True, "fake": False})
         ctx, state = make_ctx(), make_state("flash_f3")
@@ -789,7 +799,7 @@ class TestFlashF3Step:
 
     def test_progress_updates_state(self):
         prog_cb = {}
-        def run_check(device, progress=None, cancel_event=None):
+        def run_check(device, progress=None, cancel_event=None, **_kw):
             prog_cb["fn"] = progress
             # эмулируем долгую проверку — результат позже
             return _Pending()

@@ -84,9 +84,33 @@ def get_mount_points(device: str) -> List[MountEntry]:
     entries = _query_lsblk(device)
     if entries is None:
         entries = _query_findmnt(device)
-    if entries is None:
+    if not entries:
+        # Пусто у lsblk/findmnt — не обязательно «не подключено»:
+        # точечный запрос по целому диску его разделы не находит.
+        # /proc/mounts сопоставляет разделы по имени; промах в
+        # сторону «занято» для проверок безопаснее.
         entries = _query_proc_mounts(device)
 
+    return entries or []
+
+
+def get_mount_details(device: str) -> List[MountEntry]:
+    """Как get_mount_points, но источник обязан давать fstype/options.
+
+    lsblk-парсер заполняет только имя и точку — для проверок «подключён
+    ли ro» и «какая ФС» он бесполезен. Порядок: findmnt → /proc/mounts →
+    lsblk (последний — лишь чтобы вернуть хоть что-то).
+    """
+    entries = _query_findmnt(device)
+    if not entries:
+        # Пустой ответ findmnt — не обязательно «не подключено»:
+        # --source по целому диску его разделы не находит. Дальше —
+        # /proc/mounts: он сопоставляет разделы по имени.
+        entries = _query_proc_mounts(device)
+    if not entries:
+        # /proc/mounts недоступен или пуст — последний шанс у lsblk
+        # (имя и точка без опций, но лучше, чем «не подключено»).
+        entries = _query_lsblk(device)
     return entries or []
 
 
@@ -95,13 +119,19 @@ def udisksctl(action: str, partition: str) -> bool:
     return not udisksctl_error(action, partition)
 
 
-def udisksctl_error(action: str, partition: str) -> str:
-    """То же, но возвращает текст ошибки; пустая строка — получилось."""
+def udisksctl_error(action: str, partition: str,
+                    options: str = "") -> str:
+    """То же, но возвращает текст ошибки; пустая строка — получилось.
+
+    ``options`` — ``-o`` для mount (например ``"ro"`` для спасения файлов).
+    """
     try:
         # Раздел из /etc/fstab требует пароль — оставляем время его ввести.
+        cmd = ["udisksctl", action, "-b", partition]
+        if options:
+            cmd += ["-o", options]
         proc = subprocess.run(
-            ["udisksctl", action, "-b", partition],
-            capture_output=True, text=True, timeout=180, check=False)
+            cmd, capture_output=True, text=True, timeout=180, check=False)
     except (OSError, subprocess.TimeoutExpired) as exc:
         error = str(exc)
     else:
@@ -223,7 +253,7 @@ def _query_findmnt(device: str) -> Optional[List[MountEntry]]:
     entries: List[MountEntry] = []
     for fs in data.get("filesystems", []):
         mp = fs.get("target", "")
-        src = fs.get("source", device)
+        src = fs.get("source", device).split("[")[0]
         fstype = fs.get("fstype", "")
         opts = fs.get("options", "")
         if mp:
@@ -256,6 +286,7 @@ def _query_proc_mounts(device: str) -> Optional[List[MountEntry]]:
         if len(parts) < 3:
             continue
         src, mp, fstype = parts[0], parts[1], parts[2]
+        src = src.split("[")[0]           # btrfs: /dev/sdXN[/subvol]
         opts = parts[3] if len(parts) > 3 else ""
         # Match exact device or its partitions:
         #   sda  -> sda1, sda2, ...        (suffix is digits)

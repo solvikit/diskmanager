@@ -36,6 +36,7 @@ def test_usb_flash_without_discard_has_no_trim(tmp_path):
     _fake_block(tmp_path, "sdc", usb=True, rotational="0", removable="1", discard="0")
     caps = detect("/dev/sdc", "Unknown", sysfs=tmp_path)
     assert caps.kind == "usb_flash"
+    assert caps.surface_scan.available and not caps.remap.available
     assert not caps.trim.available and caps.trim.reason == "no_discard"
 
 

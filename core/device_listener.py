@@ -22,6 +22,7 @@ Signals:
 
 from __future__ import annotations
 
+import datetime
 import logging
 import re
 import subprocess
@@ -44,9 +45,15 @@ _KERNEL_FAULT_RE = re.compile(
     r"|hard resetting link|exception Emask"
     r"|error: { UNC }|ata\d+\.\d+: failed to IDENTIFY"
     r"|nvme.*: I/O \d+ QID \d+ timeout"
+    r"|reset \w+-?[Ss]peed USB device"
     r"|blk_update_request: I/O error)",
     re.IGNORECASE,
 )
+
+# Сбросы USB-порта — отдельный шаблон: такие строки привязаны к порту
+# (usb 1-3: ...), а не к имени диска, поэтому их нельзя относить
+# «к любому диску» запасным путём collect_kernel_errors.
+_USB_RESET_RE = re.compile(r"reset \w+-?[Ss]peed USB device", re.IGNORECASE)
 
 # PCIe link width/speed degradation patterns from lspci -vvv
 _LNKSTA_RE = re.compile(r"LnkSta:\s+Speed\s+([\w./]+),\s+Width\s+x(\d+)", re.IGNORECASE)
@@ -122,12 +129,129 @@ def collect_kernel_errors(device: str, lines: int = 100) -> List[str]:
     for line in output.splitlines():
         if _KERNEL_FAULT_RE.search(line) and dev_name in line:
             matched.append(line.strip())
-    # Also include lines without device name if they match fault patterns
+    # Also include lines without device name if they match fault patterns.
+    # Строки сброса USB привязаны к порту, а не к диску — безымянному
+    # пути их не отдаём, иначе USB-сбросы «обвинят» любой диск.
     if not matched:
         for line in output.splitlines():
-            if _KERNEL_FAULT_RE.search(line):
+            if _KERNEL_FAULT_RE.search(line) and not _USB_RESET_RE.search(line):
                 matched.append(line.strip())
     return matched[:20]  # cap at 20 lines
+
+
+def _media_port_reader(device: str) -> str:
+    """USB-порт диска («1-3») — точка инъекции для тестов."""
+    from core.media_identity import usb_port_of
+    return usb_port_of(device)
+
+
+_JOURNAL_TS_RE = re.compile(
+    r"^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?"
+    r"(?:[+-]\d{2}:?\d{2}|Z)?)")
+
+
+def _journal_ts(line: str) -> Optional[float]:
+    """Время строки ``-o short-iso`` журнала как epoch (или None).
+
+    Смещение (+00:00, +05:00, Z) обязательно в разборе — без него
+    fromisoformat считает метку локальным временем, и на машине не в
+    UTC фильтр ``since_ts`` вообще отбрасывал бы все строки.
+    """
+    m = _JOURNAL_TS_RE.match(line)
+    if not m:
+        return None
+    try:
+        return datetime.datetime.fromisoformat(m.group(1)).timestamp()
+    except ValueError:
+        return None
+
+
+_USB_LINE_PORT_RE = re.compile(r"usb (\d+-\d+(?:\.\d+)*)")
+
+
+def _media_line_ours(line: str, dev_name: str, port: str) -> bool:
+    """Строка журнала относится к карте: имя диска или её USB-порт.
+
+    Строки сброса (``usb 1-3.4: reset …``) имени диска не содержат —
+    привязка по порту. Свои — точный порт ридера и его предки (сброс
+    хаба роняет карту), но не потомки и не соседи за общим хабом:
+    ``usb 1-3.2:`` карте на ``1-3.4`` не принадлежит.
+    """
+    # Имя диска или его раздела: sdb1 — раздел sdb, nvme0n1p2/mmcblk0p1 —
+    # разделы nvme0n1/mmcblk0. После цифры в имени раздел добавляет «pN»,
+    # после буквы — просто номер; nvme0n10 карте nvme0n1 не принадлежит.
+    suffix = r"(?:p\d+)?\b" if dev_name[-1:].isdigit() else r"(?:\d+)?\b"
+    if re.search(r"\b" + re.escape(dev_name) + suffix, line):
+        return True
+    if port:
+        m = _USB_LINE_PORT_RE.search(line)
+        if m:
+            seen = m.group(1)
+            return seen == port or port.startswith(seen + ".")
+    return False
+
+
+def collect_media_faults(device: str, since_ts: float,
+                         lines: int = 400) -> Dict[str, Any]:
+    """Сбои карты в журнале ядра после её подключения (итерация 2г).
+
+    Только строки позже ``since_ts`` — до подключения в журнале могли
+    остаться ошибки прошлой карты в том же порту. Запасной путь
+    collect_kernel_errors («любые ошибки без имени») тут не используется:
+    чужие диски карту не обвиняют.
+
+    Порог предупреждения: любая ошибка чтения/записи ИЛИ >=3 сбросов
+    USB-порта за 60 с (одиночный сброс бывает и при обычном подключении).
+
+    Возвращает ``{"port", "errors": [строки], "reset_ts": [ts,...],
+    "warning": bool}``.
+    """
+    dev_name = Path(device).name
+    port = _media_port_reader(device)
+    since_ts = float(since_ts)
+    entries: List[tuple] = []  # (ts, line)
+
+    # short-iso-precise: микросекунды — ошибка в той же секунде, но до
+    # среза (прошлое поколение носителя), новой карте не приписывается.
+    output = _run(["journalctl", "-k", "--since", f"@{int(since_ts)}",
+                   "-n", str(lines), "--no-pager",
+                   "-o", "short-iso-precise"])
+    for line in output.splitlines():
+        ts = _journal_ts(line)
+        if ts is not None and ts >= since_ts:
+            entries.append((ts, line))
+
+    # «-- No entries --» — sentinel journalctl: ответ непустой, но строк
+    # нет — запасной путь всё равно нужен.
+    if not entries:
+        # Запасной путь — dmesg с абсолютным временем.
+        output = _run(["dmesg", "--time-format", "iso"])
+        for line in output.splitlines():
+            ts = _journal_ts(line)
+            if ts is not None and ts >= since_ts:
+                entries.append((ts, line))
+
+    errors: List[str] = []
+    resets: List[float] = []
+    for ts, line in entries:
+        if not (_KERNEL_FAULT_RE.search(line) or _USB_RESET_RE.search(line)):
+            continue
+        if not _media_line_ours(line, dev_name, port):
+            continue
+        if _USB_RESET_RE.search(line):
+            resets.append(ts)
+        else:
+            errors.append(line.strip())
+
+    warning = bool(errors)
+    resets.sort()
+    for i in range(len(resets) - 2):
+        if resets[i + 2] - resets[i] <= 60.0:
+            warning = True
+            break
+
+    return {"port": port, "errors": errors[:20], "reset_ts": resets[-20:],
+            "warning": warning}
 
 
 def collect_sysfs_state(device: str) -> Optional[str]:

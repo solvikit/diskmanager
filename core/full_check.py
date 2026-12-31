@@ -20,6 +20,21 @@ from core.i18n import _
 
 logger = logging.getLogger(__name__)
 
+_BOOT_ID: Optional[str] = None
+
+
+def boot_id() -> str:
+    """ID текущей загрузки: diskseq в media_state имеет смысл только
+    внутри одной загрузки — через ребут сверять его нельзя."""
+    global _BOOT_ID
+    if _BOOT_ID is None:
+        try:
+            _BOOT_ID = Path("/proc/sys/kernel/random/boot_id") \
+                .read_text().strip()
+        except OSError:
+            _BOOT_ID = ""
+    return _BOOT_ID
+
 
 class StepStatus(str, Enum):
     PENDING = "pending"          # выбран, ждёт
@@ -182,10 +197,31 @@ class FullCheckRunner:
             self._stopped_by_user = True
         self._set_state(RunState.STOPPED if stopped else RunState.FINISHED)
         self._save_state()
-        # «Только этот» (start_only) — не полная проверка, в историю
-        # full_check не пишем (запись шага сам делает, если надо).
-        if self._record is not None and not self._single:
-            record_result(self, self._record)
+        # «Только этот» (start_only) — не полная проверка: вместо
+        # суммарной строки full_check пишем итог самого шага, если он
+        # говорит о носителе (поддельная карта должна запомниться).
+        if self._record is not None:
+            if not self._single:
+                record_result(self, self._record)
+            else:
+                for key in self._selected & _SINGLE_STEP_RECORDABLE:
+                    st = self.states[key]
+                    result = {"ok": "passed", "warn": "warning",
+                              "fail": "failed"}.get(st.status.value)
+                    # f3 с warn — «не удалось определить» (fake=None):
+                    # информационный итог, не «карта с ошибками».
+                    if key == "flash_f3" and result == "warning":
+                        result = "info"
+                    if result:
+                        try:
+                            self._record(
+                                self.ctx.device, key, result,
+                                metrics=dict(st.metrics),
+                                dedupe_key="{}:{}:{}".format(
+                                    key, self.ctx.device, self.started_at))
+                        except Exception:
+                            logger.exception(
+                                "full_check: single-step record failed")
 
     # -- события ------------------------------------------------------------
 
@@ -407,6 +443,14 @@ class FullCheckRunner:
                     # ищет сам среди результатов новее этого времени.
                     st.resume["since"] = rec["started_at"]
         self._selected = selected
+        # Идентичность носителя прогона — в снимок и при восстановлении:
+        # прогон пишется под серийником ридера, а карта к тому моменту
+        # может оказаться другой — сравниваем при continue. Снимок без
+        # меток (до 2г) НЕ затирает свежеснятые — иначе возобновлённый f3
+        # потерял бы проверку подмены носителя.
+        if snapshot.get("media_state") or snapshot.get("media_mark"):
+            self.ctx.media_state = snapshot.get("media_state")
+            self.ctx.media_mark = snapshot.get("media_mark")
         self._single = bool(snapshot.get("single"))
         self._stopped_by_user = False
         self.started_at = snapshot.get("started_at")
@@ -458,6 +502,9 @@ class FullCheckRunner:
             "started_at": self.started_at,
             "state": self.state.value,
             "selected": sorted(self._selected),
+            "media_state": getattr(self.ctx, "media_state", None),
+            "media_mark": getattr(self.ctx, "media_mark", None),
+            "boot_id": boot_id(),
             "single": self._single,
             "active_s": self.active_seconds(),
             "steps": {
@@ -485,8 +532,8 @@ LIGHT_STEPS = frozenset({"smart", "error_log", "kernel_log", "latency", "prognos
 #: Тяжёлые шаги — читают/пишут весь диск или долго его гоняют.
 HEAVY_STEPS = frozenset({"surface", "selftest_long", "benchmark", "flash_f3"})
 
-#: Флешке без SMART эти шаги не показываются.
-_NO_SMART_HIDDEN = frozenset({"smart", "error_log", "selftest_short", "surface",
+#: Флешке и карте без данных SMART эти шаги не показываются.
+_NO_SMART_HIDDEN = frozenset({"smart", "error_log", "selftest_short",
                               "selftest_long", "prognosis"})
 
 #: Шаги встроенного самотеста диска.
@@ -496,7 +543,8 @@ SELFTEST_STEPS = frozenset({"selftest_short", "selftest_long"})
 BENCHMARK_FREE_GB = 2.0
 
 #: Скорости чтения поверхности для оценки, байт/с (десятичные МБ/с: 1 ТБ HDD → ~8333 с).
-_SURFACE_SPEED_BPS = {"hdd": 120_000_000, "ssd": 400_000_000, "nvme": 400_000_000}
+_SURFACE_SPEED_BPS = {"hdd": 120_000_000, "ssd": 400_000_000, "nvme": 400_000_000,
+                      "flash": 40_000_000}  # [ASSUMED] карта через ридер
 _SURFACE_SPEED_DEFAULT = _SURFACE_SPEED_BPS["hdd"]
 
 #: Скорость f3write/f3read для оценки flash_f3, байт/с.
@@ -594,8 +642,9 @@ def _default_benchmark_target(snap: Any) -> tuple[bool, str]:
     except Exception:
         mounts = []
     if not mounts:
-        return False, _("На диске нет смонтированного раздела, "
-                        "куда можно записать тестовый файл.")
+        return False, _("Диск не подключён: некуда записать тестовый файл. "
+                        "Откройте его в файловом менеджере, и проверку "
+                        "можно будет выбрать.")
     last_err = ""
     for entry in mounts:
         ok, err = validate_target_path(entry.mountpoint,
@@ -607,6 +656,18 @@ def _default_benchmark_target(snap: Any) -> tuple[bool, str]:
     return False, last_err or _(
         "Нет раздела со свободным местом не меньше {gb:.0f} ГБ."
     ).format(gb=BENCHMARK_FREE_GB)
+
+
+def _default_is_mounted(snap: Any) -> bool:
+    try:
+        return bool(mount_guard.get_mount_points(snap.path))
+    except Exception:
+        return False
+
+
+def is_flash(snap: Any) -> bool:
+    """Флешка или карта: скорость на ней меряем только чтением."""
+    return getattr(snap, "device_type", "") == "Flash"
 
 
 def _default_gatekeeper(health_status: str, op_name: str):
@@ -625,6 +686,7 @@ class AvailabilityContext:
     is_removable: Callable[[Any], bool] = _default_is_removable
     supports_selftest: Callable[[Any], bool] = _default_supports_selftest
     benchmark_target: Callable[[Any], tuple] = _default_benchmark_target
+    is_mounted: Callable[[Any], bool] = _default_is_mounted
     gatekeeper: Callable[[str, str], Any] = _default_gatekeeper
 
 
@@ -644,7 +706,10 @@ def availability(snap: Any, step_key: str,
 
     # 2. Лёгкие шаги — всегда (кроме недоступных флешке без SMART).
     health = getattr(snap, "health_status", "") or ""
-    if health == "NoSmart" and step_key in _NO_SMART_HIDDEN:
+    # Картридер часто отвечает невнятно: статус Unknown вместо NoSmart.
+    flash_no_data = (health == "Unknown"
+                     and getattr(snap, "device_type", "") == "Flash")
+    if (health == "NoSmart" or flash_no_data) and step_key in _NO_SMART_HIDDEN:
         return Availability(False, hidden=True)
     if step_key in LIGHT_STEPS:
         return Availability(True)
@@ -666,11 +731,19 @@ def availability(snap: Any, step_key: str,
                      "пока система с него работает."))
 
     # 6. f3 — только для съёмных флешек; на остальных дисках шаг скрыт.
-    if step_key == "flash_f3" and not ctx.is_removable(snap):
-        return Availability(False, hidden=True)
+    #    Пишет файлы, поэтому флешка должна быть подключена.
+    if step_key == "flash_f3":
+        if not ctx.is_removable(snap):
+            return Availability(False, hidden=True)
+        if not ctx.is_mounted(snap):
+            return Availability(
+                False, _("Флешка или карта не подключена. Откройте её "
+                         "в файловом менеджере, и проверку можно будет "
+                         "выбрать."))
 
-    # 7. benchmark — нужен смонтированный раздел со свободным местом.
-    if step_key == "benchmark":
+    # 7. benchmark — нужен смонтированный раздел со свободным местом;
+    #    флешку и карту меряем чтением устройства, раздел не нужен.
+    if step_key == "benchmark" and not is_flash(snap):
         ok, err = ctx.benchmark_target(snap)
         if not ok:
             return Availability(False, err)
@@ -733,7 +806,8 @@ def estimate_step_seconds(key: str, snap: Any) -> Optional[int]:
     неизвестен.
     """
     fixed = {"smart": 15, "error_log": 5, "kernel_log": 5, "prognosis": 5,
-             "latency": 10, "benchmark": 300}
+             "latency": 10,
+             "benchmark": 120 if is_flash(snap) else 300}
     if key in fixed:
         return fixed[key]
     if key == "selftest_short":
@@ -789,6 +863,10 @@ def fmt_remaining(seconds: float) -> str:
 # ---------------------------------------------------------------------------
 # F11: итог прогона в историю проверок (план F раздел 5.3)
 # ---------------------------------------------------------------------------
+
+# Одиночные шаги, чей итог пишется в историю (start_only): только те,
+# что реально испытывают носитель.
+_SINGLE_STEP_RECORDABLE = {"flash_f3"}
 
 _VERDICT_TO_RESULT = {
     "ok": "passed",

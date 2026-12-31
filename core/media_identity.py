@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
 from typing import Callable, Optional
@@ -156,3 +157,28 @@ def media_capture(device: str, sysfs: Path = _SYS_BLOCK,
     if media_state(device, sysfs) != state:
         return None
     return ident, state, mark
+
+
+_USB_PORT_RE = re.compile(r"^\d+-\d+(\.\d+)*$")
+
+
+def usb_port_of(device: str, sysfs: Path = _SYS_BLOCK) -> str:
+    """USB-порт устройства из пути sysfs: ``1-3`` или «» для не-USB.
+
+    /sys/block/<dev> — симлинк в дерево устройств; у USB-накопителя
+    в пути есть шаги ``usb<N>/<bus>-<port>`` перед ``<port>:<cfg>.<if>``.
+    Строки журнала ядра о сбросах (``usb 1-3: reset …``) привязаны
+    именно к этому порту, а не к имени диска — нужно для того, чтобы
+    отнести сброс к карте, вставленной в этот порт (итерация 2г).
+    """
+    base = sysfs / Path(device).name
+    try:
+        parts = base.resolve().parts
+    except OSError:
+        return ""
+    port = ""
+    for part in parts:
+        # Берём самый глубокий порт: ридер за хабом — «1-3.4», а не «1-3».
+        if _USB_PORT_RE.match(part):
+            port = part
+    return port

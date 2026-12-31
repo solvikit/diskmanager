@@ -142,9 +142,18 @@ Pen drives não informam o próprio estado de saúde. Isso não é defeito.
 - **Verificação completa** abre a verificação. A **Verificação do pen drive** mostra se a capacidade real corresponde à anunciada.
 - O sistema pode avisar que o pen drive está ficando sem espaço. Isso é normal: os arquivos de teste são apagados após a verificação.
 - O teste de velocidade funciona em pen drives.
+- Na **Verificação completa**, o teste de velocidade de um pen drive ou cartão apenas o lê: nada é gravado, e funciona mesmo que o cartão não esteja aberto no gerenciador de arquivos. A velocidade de gravação é medida na seção **Teste de velocidade**.
 - Um cartão **Sem dados** significa que o disco está conectado, mas não pôde ser lido: aparecem o modelo e o tamanho.
 - **Apagar disco…** em Manutenção preenche um pen drive ou cartão com zeros. O cartão não tem número de série — em vez disso, o assistente pede para digitar o nome do disco (por exemplo, sdg) da lista à esquerda.
 - Se você removeu ou trocou o cartão, reabra o assistente: antes de escrever, o programa confere se a mesma mídia ainda está no lugar e recusa se ela mudou.
+- O botão **Verificar leitor e cartão** em «Detalhes» descobre o que está errado: o leitor, o contato ou a própria mídia. A verificação apenas lê os dados e pede a senha.
+- Respostas da verificação: «o leitor não responde» — verifique o leitor, o cabo e a porta; «sem cartão ou sem contato» — insira o cartão até o fim; «não inicializa» — reinsira o cartão ou use outro leitor; «não reconhecido» — o cartão não informa sua capacidade; «a mídia não pode ser lida» — não a formate, recupere os dados; “áreas verificadas são lidas” — a verificação rápida passou, mas só “Verificação completa” examina o cartão inteiro. O andamento e o resultado de cada etapa aparecem nos detalhes.
+- O programa reconhece um cartão pela marca do seu sistema de arquivos. Se erros já foram encontrados nele, uma notificação e uma linha no cartão aparecem ao conectar; uma nova verificação sem erros remove o aviso, mas o registro do erro permanece no histórico. Formatar muda a marca — o cartão pode não ser reconhecido; uma cópia clonada por imagem mantém a mesma marca.
+- O cartão também mostra «Este cartão ainda não foi verificado» para um cartão novo e avisa «O cartão ou o leitor está falhando» em caso de erros de leitura ou resets frequentes da porta USB no registro do sistema.
+- Nos **Detalhes** do cartão, o bloco **Leitor de cartões** mostra o modelo do leitor e seus slots — qual tem cartão e qual está vazio.
+- O botão **Resgatar arquivos** no cartão e em **Detalhes** copia arquivos de um cartão defeituoso: ele é montado somente leitura, cada arquivo é lido duas vezes e comparado. Se o leitor travar — pausa, desconecte e reconecte; continuar em outro cartão é recusado. «Danificado» significa que o arquivo foi lido, mas as leituras divergiram; o ilegível não volta — uma imagem é criada para isso.
+- Se nem tudo foi resgatado, clique em **Repetir no modo suave** no relatório. Há três opções: blocos pequenos (o leitor trava), mais releituras (as leituras divergiram) e manter a parte legível (o arquivo não é lido). Só os arquivos danificados e não resgatados são repetidos.
+
 
 ## Backup agendado
 

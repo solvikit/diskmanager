@@ -142,9 +142,18 @@ Flash disky nehlásí svůj zdravotní stav. To není závada.
 - **Kompletní kontrola** otevře kontrolu. **Kontrola flash paměti** ukáže, zda skutečná kapacita odpovídá udávané.
 - Systém může upozornit, že na flash disku dochází místo. To je normální: testovací soubory se po kontrole smažou.
 - Test rychlosti u flash disků funguje.
+- V **Kompletní kontrole** test rychlosti flash disk nebo kartu pouze čte: nic nezapisuje a funguje, i když karta není otevřená ve správci souborů. Rychlost zápisu měří část **Test rychlosti**.
 - Karta **Žádná data** znamená, že disk je připojen, ale nepodařilo se ho přečíst: zobrazí se model a velikost.
 - **Vymazat disk…** v části Údržba zaplní flash disk nebo paměťovou kartu nulami. Karta nemá sériové číslo — průvodce místo něj chce zadat název disku (např. sdg) ze seznamu vlevo.
 - Pokud jste kartu vyjmuli nebo vyměnili, otevřete průvodce znovu: před zápisem program ověří, že na místě je stále stejné médium, a při výměně odmítne.
+- Tlačítko **Zkontrolovat čtečku a kartu** v „Podrobnostech“ zjistí, co je špatně: čtečka, kontakt nebo samotné médium. Kontrola data pouze čte a vyžaduje heslo.
+- Odpovědi testu: „čtečka neodpovídá“ — zkontrolujte čtečku, kabel a port; „žádná karta nebo kontakt“ — zasuňte kartu až na doraz; „neinicializuje se“ — znovu vložte kartu nebo použijte jinou čtečku; „není rozpoznána“ — karta nehlásí svou kapacitu; „médium nelze číst“ — neformátujte jej, obnovte data; „zkontrolovaná místa jdou přečíst“ — rychlá kontrola prošla, celou kartu ale projde jen „Kompletní kontrola“. Průběh a výsledek každého kroku jsou vidět v podrobnostech.
+- Program pozná kartu podle značky jejího souborového systému. Pokud na ní byly dříve nalezeny chyby, při připojení se objeví oznámení a řádek na kartě; nová čistá kontrola varování zruší, ale záznam o chybě zůstane v historii. Formátování značku změní — kartu nemusí poznat; kopie vytvořená obrazem má stejnou značku.
+- Karta také ukazuje «Tato karta ještě nebyla zkontrolována» u nové karty a varuje «Karta nebo čtečka selhávají» při chybách čtení nebo častých resetech USB portu v systémovém protokolu.
+- V **Podrobnostech** karty blok **Čtečka karet** zobrazuje model čtečky a její sloty — ve kterém je karta a který je prázdný.
+- Tlačítko **Zachránit soubory** na kartě a v **Podrobnostech** kopíruje soubory z vadné karty: připojí se pouze pro čtení, každý soubor se čte dvakrát a porovnává. Když čtečka zamrzne — pauza, vytáhněte ji a znovu zasuňte; pokračování na jiné kartě se odmítne. „Poškozený“ znamená, že se soubor přečetl, ale čtení se lišila; nečitelné se nevrátí — pro to se vytvoří obraz.
+- Pokud se nezachránilo vše, klikněte ve zprávě na **Zopakovat v šetrném režimu**. Má tři volby: malé bloky (čtečka zamrzá), více opakování (čtení se rozešla) a ponechání čitelné části (soubor nelze přečíst). Opakují se jen poškozené a nezachráněné soubory.
+
 
 ## Zálohování podle plánu
 

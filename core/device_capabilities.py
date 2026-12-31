@@ -86,9 +86,8 @@ def detect(device: str, device_type: str, *, sysfs: Path = SYSFS) -> DeviceCapab
         power_management=cap(kind == "hdd" and usb is False,
                              "usb_bridge" if usb is True else "unknown_transport" if usb is None
                              else "not_hdd"),
-        surface_scan=cap(kind == "hdd",
-                         "not_needed_ssd" if kind in ("ssd", "nvme") else "use_f3" if kind == "usb_flash"
-                         else "unknown_type"),
+        surface_scan=cap(kind in ("hdd", "usb_flash"),
+                         "not_needed_ssd" if kind in ("ssd", "nvme") else "unknown_type"),
         remap=cap(kind == "hdd" and usb is False,
                   "usb_bridge" if usb is True else "unknown_transport" if usb is None else "not_hdd"),
         controller_reset=cap(kind in ("hdd", "ssd", "nvme") and usb is False,

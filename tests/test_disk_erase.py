@@ -197,7 +197,7 @@ class _Proc:
 @pytest.fixture
 def wizard(monkeypatch):
     saved = []
-    monkeypatch.setattr(W, "record_check", lambda *a: saved.append(a))
+    monkeypatch.setattr(W, "record_check", lambda *a, **k: saved.append(a))
     monkeypatch.setattr(W.SleepInhibitor, "acquire", lambda self, why: True)
 
     def make(lines=(), rc=0, **providers):
