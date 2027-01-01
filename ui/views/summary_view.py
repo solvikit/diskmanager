@@ -25,6 +25,7 @@ from core import mdstat
 from core.device_state_store import DeviceSnapshot, DeviceStateStore
 from core.freshness import age_seconds, fmt_age, is_stale
 from core.i18n import _
+from core.reader_info import connected_readers
 from ui.theme_helpers import themed
 from ui.widgets.disk_card import DiskCard
 
@@ -44,6 +45,10 @@ def _ru_plural(n: int, one: str, few: str, many: str) -> str:
     if 2 <= n10 <= 4 and not 12 <= n100 <= 14:
         return few
     return many
+
+
+def _media_warns(snap: DeviceSnapshot) -> bool:
+    return (snap.media_note or {}).get("kind") == "warn"
 
 
 class SummaryView(QWidget):
@@ -127,6 +132,14 @@ class SummaryView(QWidget):
         self._scroll.setWidget(self._grid_host)
         root.addWidget(self._scroll, stretch=1)
 
+        # Пустые гнёзда карточек не имеют — ридер без карты виден только здесь.
+        self._reader_line = QLabel()
+        self._reader_line.setObjectName("summaryReaderLine")
+        self._reader_line.setWordWrap(True)
+        self._reader_line.setStyleSheet(themed("font-size: 11px; color: #7f8c8d;"))
+        self._reader_line.hide()
+        root.addWidget(self._reader_line)
+
     # ------------------------------------------------------------------
     # Grid
     # ------------------------------------------------------------------
@@ -147,12 +160,16 @@ class SummaryView(QWidget):
         # пересчитать колонки по реальной ширине.
         self._relayout()
 
+    def _ordered(self) -> list[DeviceSnapshot]:
+        """Диски по порядку; карты с предупреждением — первыми."""
+        return sorted(self._store.all_devices(), key=lambda s: not _media_warns(s))
+
     def _rebuild(self) -> None:
         for card in self._cards:
             self._grid.removeWidget(card)
             card.deleteLater()
         self._cards = []
-        for snap in self._store.all_devices():
+        for snap in self._ordered():
             card = DiskCard(snap, interval_s=self._interval_s,
                             parent=self._grid_host)
             card.setFixedWidth(GRID_CARD_WIDTH_PX)
@@ -163,6 +180,7 @@ class SummaryView(QWidget):
         self._mark_primary_button()
         self._refresh_status_line()
         self._refresh_raid_line()
+        self._refresh_reader_line()
 
     def _relayout(self) -> None:
         if not hasattr(self, "_grid"):
@@ -204,7 +222,7 @@ class SummaryView(QWidget):
     def _needs_action(self, snap: DeviceSnapshot) -> bool:
         if is_stale(snap.last_updated_ts, self._interval_s):
             return True
-        return snap.health_status not in ("Good", "NoSmart")
+        return _media_warns(snap) or snap.health_status not in ("Good", "NoSmart")
 
     def status_line_text(self) -> str:
         return self._status_line.text()
@@ -291,6 +309,20 @@ class SummaryView(QWidget):
             "\n".join(self._raid_phrase(a) for a in arrays))
         self._raid_line.show()
 
+    def _refresh_reader_line(self) -> None:
+        try:
+            readers = connected_readers()
+        except OSError:
+            logger.warning("connected_readers failed", exc_info=True)
+            readers = []
+        self._reader_line.setText("\n".join(
+            _("Картридер: {name} · гнёзд: {total}, с картой: {used}").format(
+                name=r["maker"] or r["name"] or r["vid_pid"],
+                total=len(r["slots"]),
+                used=sum(s["has_card"] for s in r["slots"]))
+            for r in readers))
+        self._reader_line.setVisible(bool(readers))
+
     # ------------------------------------------------------------------
     # Store signal handlers
     # ------------------------------------------------------------------
@@ -302,13 +334,14 @@ class SummaryView(QWidget):
         self._rebuild()
 
     def _on_device_updated(self, snap: DeviceSnapshot) -> None:
+        if ([c.device_path() for c in self._cards]
+                != [s.path for s in self._ordered()]):
+            self._rebuild()
+            return
         for card in self._cards:
             if card.device_path() == snap.path:
                 card.update_snapshot(snap)
                 break
-        else:
-            self._rebuild()
-            return
         self._mark_primary_button()
         self._refresh_status_line()
 
@@ -319,3 +352,4 @@ class SummaryView(QWidget):
                 card.update_snapshot(snap)
         self._refresh_status_line()
         self._refresh_raid_line()
+        self._refresh_reader_line()

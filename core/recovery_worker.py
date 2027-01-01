@@ -26,6 +26,7 @@ from core.recovery_manager import (
     RecoveryRequest,
     RecoveryState,
     RecoverySummary,
+    mapfile_totals,
 )
 from core.privileged_helper import (
     recovery_pause_via_helper,
@@ -44,18 +45,13 @@ _START_WAIT_S = 10.0
 # How long to wait after stop before declaring it done (seconds)
 _STOP_POLL_S = 15.0
 
-# ddrescue stdout progress line pattern
-# Example: "   3.50 GB / 500.11 GB     0.70%   3.50 GB/s  0 B  0 / 0  0.00 B/s  0:00:01"
-_DDRESCUE_PROGRESS_RE = re.compile(
-    r"(?P<rescued>[\d.]+\s*\w+)\s*/\s*(?P<total>[\d.]+\s*\w+)"
-    r"\s+(?P<pct>[\d.]+)%"
-    r"\s+(?P<cur_rate>[\d.]+\s*\w+/s)"
-    r"\s+(?P<bad_bytes>[\d.]+\s*\w*)"
-    r"\s+(?P<bad_areas>\d+)\s*/\s*(?P<read_errors>\d+)"
-    r"\s+(?P<avg_rate>[\d.]+\s*\w+/s)"
-    r"(?:\s+(?P<remaining>[\d:]+))?",
-    re.IGNORECASE,
-)
+# ddrescue каждую секунду печатает блок «имя: значение» на шести строках;
+# строка «pct rescued» — последняя из нужных нам.
+_DDRESCUE_FIELD_RE = re.compile(
+    r"(bad-sector|current rate|average rate|pct rescued|rescued|bad areas|"
+    r"read errors|remaining time):\s*([^,]+)")
+_DDRESCUE_TOTAL_RE = re.compile(r"About to copy\s+([\d.]+\s*[a-zA-Z]*B)ytes")
+_TIME_UNITS = {"d": 86400, "h": 3600, "m": 60, "s": 1}
 
 
 # ---------------------------------------------------------------------------
@@ -83,51 +79,58 @@ def _parse_rate_bps(value: str) -> float:
 
 
 def _parse_remaining(value: Optional[str]) -> Optional[int]:
-    """Parse 'H:MM:SS' or 'MM:SS' to seconds."""
-    if not value:
+    """Parse ddrescue time like '1h  2m' or '17m' to seconds; 'n/a' -> None."""
+    parts = re.findall(r"(\d+)\s*([dhms])\b", value or "")
+    if not parts:
         return None
-    parts = value.strip().split(":")
-    try:
-        if len(parts) == 3:
-            return int(parts[0]) * 3600 + int(parts[1]) * 60 + int(parts[2])
-        if len(parts) == 2:
-            return int(parts[0]) * 60 + int(parts[1])
-    except ValueError:
-        pass
-    return None
+    return sum(int(num) * _TIME_UNITS[unit] for num, unit in parts)
 
 
-def parse_ddrescue_progress_line(
-    line: str, phase: RecoveryState
-) -> Optional[RecoveryProgress]:
-    """Parse a single ddrescue status line into RecoveryProgress. Returns None if no match."""
-    m = _DDRESCUE_PROGRESS_RE.search(line)
-    if not m:
-        return None
-    try:
-        rescued = _parse_bytes(m.group("rescued"))
-        pct = float(m.group("pct"))
-        cur_rate = _parse_rate_bps(m.group("cur_rate"))
-        bad_bytes = _parse_bytes(m.group("bad_bytes")) if m.group("bad_bytes") else 0
-        bad_areas = int(m.group("bad_areas"))
-        read_errors = int(m.group("read_errors"))
-        avg_rate = _parse_rate_bps(m.group("avg_rate"))
-        remaining = _parse_remaining(m.group("remaining"))
-        return RecoveryProgress(
-            state=phase,
-            percent=pct,
-            rescued_bytes=rescued,
-            bad_sector_bytes=bad_bytes,
-            bad_areas=bad_areas,
-            read_errors=read_errors,
-            current_rate_bps=cur_rate,
-            average_rate_bps=avg_rate,
-            remaining_seconds=remaining,
-            active_phase=phase.value,
-        )
-    except (ValueError, AttributeError) as exc:
-        logger.debug("Progress parse error: %s | line: %s", exc, line)
-        return None
+class DdrescueLogParser:
+    """Собирает ход копирования из журнала ddrescue.
+
+    Журнал читается кусками, и кусок может оборваться посреди строки или
+    блока — остаток и уже прочитанные поля ждут следующего вызова.
+    """
+
+    def __init__(self, phase: RecoveryState):
+        self._phase = phase
+        self._tail = ""
+        self._fields: dict[str, str] = {}
+        self._total = 0
+
+    def feed(self, text: str) -> Optional[RecoveryProgress]:
+        """Последнее состояние из этого куска; None — полного блока нет."""
+        *lines, self._tail = (self._tail + text).split("\n")
+        last = None
+        for line in lines:
+            total = _DDRESCUE_TOTAL_RE.search(line)
+            if total:
+                self._total = _parse_bytes(total.group(1))
+            self._fields.update(_DDRESCUE_FIELD_RE.findall(line))
+            if "pct rescued:" in line:
+                last = self._progress() or last
+        return last
+
+    def _progress(self) -> Optional[RecoveryProgress]:
+        get = self._fields.get
+        try:
+            return RecoveryProgress(
+                state=self._phase,
+                percent=float(get("pct rescued", "").strip().rstrip("%")),
+                rescued_bytes=_parse_bytes(get("rescued", "")),
+                bad_sector_bytes=_parse_bytes(get("bad-sector", "")),
+                bad_areas=int(get("bad areas", "0")),
+                read_errors=int(get("read errors", "0")),
+                current_rate_bps=_parse_rate_bps(get("current rate", "")),
+                average_rate_bps=_parse_rate_bps(get("average rate", "")),
+                remaining_seconds=_parse_remaining(get("remaining time")),
+                active_phase=self._phase.value,
+                total_bytes=self._total,
+            )
+        except ValueError as exc:
+            logger.debug("Progress parse error: %s | %s", exc, self._fields)
+            return None
 
 
 # ---------------------------------------------------------------------------
@@ -180,6 +183,7 @@ class RecoveryWorker(QThread):
         self._resume_requested = False
         self._stop_requested = False
         self._last_progress: Optional[RecoveryProgress] = None
+        self._log_offset = 0
         self._started_at = datetime.now(timezone.utc).isoformat()
 
     # ------------------------------------------------------------------
@@ -240,6 +244,13 @@ class RecoveryWorker(QThread):
             self.state_changed.emit(phase)
             logger.info("Recovery phase start: %s", phase.value)
 
+            # Журнал общий для всех запусков: старые записи не перечитываем.
+            self._last_progress = None
+            try:
+                self._log_offset = req.log_path.stat().st_size
+            except OSError:
+                self._log_offset = 0
+
             # Launch via helper — pass profile for ddrescue arg selection
             result = recovery_start_via_helper(
                 req.source_device,
@@ -252,6 +263,8 @@ class RecoveryWorker(QThread):
                 max_retries=req.max_retries,
                 expected_destination_serial=req.expected_dst_serial,
                 expected_source_serial=req.expected_src_serial or None,
+                expected_source_state=req.expected_src_state or None,
+                expected_destination_state=req.expected_dst_state or None,
                 expected_image_dev=req.expected_image_dev,
                 expected_image_ino=req.expected_image_ino,
                 helper_path=self._helper_path,
@@ -264,6 +277,10 @@ class RecoveryWorker(QThread):
                 msg = _("Не удалось запустить копирование: {err}").format(err=err)
                 if details:
                     msg += f" — {details}"
+                if str(err).endswith("_media_changed"):
+                    msg = _("Диск {dev} отключали или заменили. Нажмите «Обновить "
+                            "данные», проверьте выбор и запустите копирование "
+                            "заново.").format(dev=result.get("device", ""))
                 logger.error(msg)
                 self.error_occurred.emit(msg)
                 self.state_changed.emit(RecoveryState.FAILED)
@@ -282,15 +299,16 @@ class RecoveryWorker(QThread):
             # Poll logfile + status until process exits or pause/stop
             completed_phase = self._poll_phase(phase)
 
-            if self._stop_requested:
-                break
-
             # Collect last progress values
             if self._last_progress is not None:
                 rescued_bytes = self._last_progress.rescued_bytes
                 bad_sector_bytes = self._last_progress.bad_sector_bytes
                 bad_areas = self._last_progress.bad_areas
-                read_errors = self._last_progress.read_errors
+                # ddrescue считает ошибки заново при каждом запуске.
+                read_errors += self._last_progress.read_errors
+
+            if self._stop_requested:
+                break
 
             if self._pause_requested:
                 self.state_changed.emit(RecoveryState.PAUSED)
@@ -312,6 +330,15 @@ class RecoveryWorker(QThread):
                 return
 
             phase_idx += 1
+
+        # Итог — по mapfile: там точные байты и все непрочитанные участки, а
+        # на экран ddrescue выводит округлённое и только часть из них.
+        totals = mapfile_totals(str(req.mapfile_path))
+        if totals is not None:
+            rescued_bytes, bad_sector_bytes, bad_areas, untried = totals
+            if untried and not self._stop_requested:
+                bad_sector_bytes += untried
+                bad_areas += 1
 
         # Build summary
         finished_at = datetime.now(timezone.utc).isoformat()
@@ -358,6 +385,23 @@ class RecoveryWorker(QThread):
     # Internal: poll logfile + status
     # ------------------------------------------------------------------
 
+    def _read_log(self, parser: DdrescueLogParser) -> None:
+        """Дочитать журнал с прошлого места и показать последнее состояние."""
+        try:
+            with open(self._req.log_path, "rb") as fh:
+                fh.seek(self._log_offset)
+                data = fh.read()
+        except FileNotFoundError:
+            return
+        except OSError as exc:
+            logger.warning("Logfile read error: %s", exc)
+            return
+        self._log_offset += len(data)
+        progress = parser.feed(data.decode("ascii", errors="replace"))
+        if progress is not None:
+            self._last_progress = progress
+            self.progress_updated.emit(progress)
+
     def _poll_phase(self, phase: RecoveryState) -> bool:
         """Poll logfile for progress and helper-status for process liveness.
 
@@ -365,7 +409,7 @@ class RecoveryWorker(QThread):
         Exits early if pause or stop is requested.
         """
         log_path = self._req.log_path
-        log_offset = 0  # byte offset into logfile (avoid re-parsing old lines)
+        parser = DdrescueLogParser(phase)
 
         # Wait briefly for logfile to appear
         deadline = time.monotonic() + _START_WAIT_S
@@ -378,24 +422,7 @@ class RecoveryWorker(QThread):
             if self._pause_requested or self._stop_requested:
                 return True
 
-            # Read new lines from logfile
-            try:
-                if log_path.exists():
-                    with open(log_path, "r", encoding="utf-8", errors="replace") as fh:
-                        fh.seek(log_offset)
-                        new_lines = fh.readlines()
-                        log_offset = fh.tell()
-                    for line in new_lines:
-                        line = line.rstrip()
-                        if not line:
-                            continue
-                        logger.debug("ddrescue[%s]: %s", phase.value, line)
-                        progress = parse_ddrescue_progress_line(line, phase)
-                        if progress is not None:
-                            self._last_progress = progress
-                            self.progress_updated.emit(progress)
-            except OSError as exc:
-                logger.warning("Logfile read error: %s", exc)
+            self._read_log(parser)
 
             # Check if helper process is still running
             status = recovery_status_via_helper(
@@ -419,20 +446,7 @@ class RecoveryWorker(QThread):
 
             if not status.get("running", True):
                 # Process exited — read any remaining log lines
-                try:
-                    if log_path.exists():
-                        with open(log_path, "r", encoding="utf-8", errors="replace") as fh:
-                            fh.seek(log_offset)
-                            for line in fh:
-                                line = line.rstrip()
-                                if not line:
-                                    continue
-                                progress = parse_ddrescue_progress_line(line, phase)
-                                if progress is not None:
-                                    self._last_progress = progress
-                                    self.progress_updated.emit(progress)
-                except OSError:
-                    pass
+                self._read_log(parser)
                 exit_code = status.get("exit_code")
                 if exit_code != 0:
                     # Missing exit_code means the process vanished without a

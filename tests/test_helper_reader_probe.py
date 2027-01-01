@@ -275,8 +275,10 @@ def test_probe_error_maps_to_unknown_verdict():
                                "probe_error": "exec_failed"}) == "unknown"
 
 
-def test_media_swap_mid_probe_flags_detached(tmp_path, monkeypatch):
-    """Карту заменили между командами пробы — результат помечается detached."""
+@pytest.mark.parametrize("size, detached", [("7815171", False), ("0", True), ("999", True)])
+def test_media_state_change_mid_probe(tmp_path, monkeypatch, size, detached):
+    """Другой объём — карту вынули или заменили. Тот же объём с новым diskseq
+    даёт и сбоящий ридер: проба идёт до конца и сообщает об обрыве связи."""
     sysfs = _sysfs(tmp_path)
     monkeypatch.setattr(_HELPER, "_SYSFS_BLOCK_DIR", sysfs)
     monkeypatch.setattr(os, "open", lambda p, f, *a, **k: 1)
@@ -287,8 +289,8 @@ def test_media_swap_mid_probe_flags_detached(tmp_path, monkeypatch):
     def popen(argv, **kw):
         tool = Path(argv[0]).name
         if tool == "sg_turs":
-            # Карту вынули/заменили после INQUIRY: diskseq вырос.
             (sysfs / "sdc" / "diskseq").write_text("8")
+            (sysfs / "sdc" / "size").write_text(size)
         out = _READCAP_OUT if tool == "sg_readcap" else ""
 
         class P:
@@ -305,7 +307,10 @@ def test_media_swap_mid_probe_flags_detached(tmp_path, monkeypatch):
     monkeypatch.setattr(subprocess, "Popen", popen)
     rc, payload = _capture_emit(
         _HELPER._cmd_reader_probe, "/dev/sdc", _log())
-    assert payload["detached"] is True
+    assert payload["detached"] is detached
+    assert payload["link_lost"] is not detached
+    if not detached:
+        assert payload["ready"] and payload["capacity_bytes"]
 
 
 def test_readcap_timeout_is_probe_error_not_geometry_fail(tmp_path, monkeypatch):
@@ -389,7 +394,8 @@ def test_probe_aligns_reads_to_logical_block_size(tmp_path, monkeypatch):
     capacity = _HELPER._readcap_capacity(out)
     logical = _HELPER._readcap_block_size(out)
     assert _HELPER._read_spots_direct("/dev/sdc", capacity, logical) is True
-    assert len(seen) == 3
+    assert len(seen) == 6               # каждое место — дважды
+    assert len(set(seen)) == 3
 
 
 def test_native_mmc_transport_is_inconclusive(tmp_path, monkeypatch):
@@ -592,3 +598,209 @@ def test_probe_run_does_not_wait_for_unkillable_child(monkeypatch):
     rc, out, err = _HELPER._probe_run(["sg_inq", "/dev/sdc"], 5, _log())
     assert time.monotonic() - t0 < 5
     assert rc is None and err
+
+
+def _cbw(tag, op):
+    return ("ffff 1 S Bo:4:002:2 -115 31 = 55534243 "
+            + tag.to_bytes(4, "little").hex() + " 00100000 80000a" + f"{op:02x}" + " 00" * 15)
+
+
+def _csw(tag, status=0):
+    return ("ffff 2 C Bi:4:002:1 0 13 = 55534253 "
+            + tag.to_bytes(4, "little").hex() + " 00000000 " + f"{status:02x}")
+
+
+def _sense(key):
+    return f"ffff 2 C Bi:4:002:1 0 18 = 7000{key:02x}00 0000000a 00000000 28000000 0000"
+
+
+@pytest.mark.parametrize("lines,hung,expected", [
+    ([_cbw(5, 0x28), _csw(5)], False, {"reads": 1, "good": 1}),
+    ([_cbw(5, 0x28), _csw(4), _cbw(6, 0x28), _csw(4)], False,
+     {"reads": 2, "wrong_tag": 2}),
+    # Отказ карты (MEDIUM ERROR) — и «носитель сменился» после сброса.
+    ([_cbw(5, 0x28), _csw(5, 1), _cbw(6, 0x03), _sense(3), _csw(6)], False,
+     {"reads": 1, "media_errors": 1}),
+    ([_cbw(5, 0x28), _csw(5, 1), _cbw(6, 0x03), _sense(6), _csw(6)], False,
+     {"reads": 1}),
+    # Ошибка без чтения (пустое гнездо отвечает на опрос) не считается.
+    ([_cbw(5, 0x00), _csw(5, 1), _cbw(6, 0x03), _sense(3), _csw(6)], False, {}),
+    ([_cbw(5, 0x28)], True, {"reads": 1, "no_reply": 1}),
+    (["мусор", "ffff 1 S Co:4:001:0 s 23 03 0004 0004 0000 0"], False, {}),
+])
+def test_usb_link_stats(lines, hung, expected):
+    zero = {"reads": 0, "good": 0, "wrong_tag": 0, "media_errors": 0, "no_reply": 0}
+    assert _HELPER._usb_link_stats("\n".join(lines), hung) == {**zero, **expected}
+
+
+def test_trace_takes_only_the_storage_interface(tmp_path, monkeypatch):
+    """У составного ридера второй интерфейс ведёт свой счёт номеров."""
+    usb = tmp_path / "4-4"
+    for intf, eps in (("4-4:1.0", ("ep_02", "ep_81")), ("4-4:1.1", ("ep_04", "ep_83"))):
+        for ep in eps:
+            (usb / intf / ep).mkdir(parents=True)
+        (usb / intf / "bInterfaceNumber").write_text("00")
+    node = usb / "4-4:1.0" / "host9" / "9:0:0:0"
+    node.mkdir(parents=True)
+    (usb / "idVendor").write_text("05e3")
+    (tmp_path / "block" / "sdc").mkdir(parents=True)
+    (tmp_path / "block" / "sdc" / "device").symlink_to(node)
+    monkeypatch.setattr(_HELPER, "_SYSFS_BLOCK_DIR", tmp_path / "block")
+    pats = _HELPER._usb_trace_patterns("/dev/sdc", 4, 2)
+    assert pats == ["-e", ":4:002:2 ", "-e", ":4:002:1 "]
+
+
+def test_unstable_read_is_not_ok(monkeypatch):
+    """Одно место прочиталось по-разному без ошибки — это не «исправно»."""
+    n = iter(range(100))
+
+    def preadv(fd, bufs, off):
+        bufs[0][0] = next(n)
+        return len(bufs[0])
+    monkeypatch.setattr(os, "open", lambda p, f, *a, **k: 1)
+    monkeypatch.setattr(os, "close", lambda fd: None)
+    monkeypatch.setattr(os, "preadv", preadv)
+    assert _HELPER._read_spots_direct("/dev/sdc", 64 << 20) == "differs"
+
+
+class TestReaderBypass:
+    SIZE = "63045360"
+
+    def _env(self, tmp_path, monkeypatch, *, driver="usb-storage", read_ok=True,
+             mounts=(), refs_ok=True, before=None, claims=()):
+        usb = tmp_path / "usb" / "4-4"
+        blk = usb / "4-4:1.0" / "host9" / "target9:0:0" / "9:0:0:0" / "block" / "sdc"
+        blk.mkdir(parents=True)
+        for name, val in (("idVendor", "05e3"), ("idProduct", "0732"), ("authorized", "1")):
+            (usb / name).write_text(val)
+        (usb / "4-4:1.0" / "bInterfaceNumber").write_text("00")
+        (tmp_path / driver).mkdir()
+        (usb / "4-4:1.0" / "driver").symlink_to(tmp_path / driver)
+        (blk / "size").write_text(self.SIZE)
+        (blk / "ro").write_text("1")
+        (blk / "device").symlink_to(blk.parent.parent)
+        sysfs = tmp_path / "block"
+        sysfs.mkdir()
+        (sysfs / "sdc").symlink_to(blk)
+        rules, log = tmp_path / "rules", []
+        if before:
+            rules.mkdir()
+            (rules / "61-diskmanager-reader-05e3-0732.rules").write_text(before)
+
+        class Drv:                       # new_id/remove_id ядра
+            ids: list = []
+
+            def __init__(self, name=""):
+                self.name = name
+
+            def __truediv__(self, name):
+                return Drv(name)
+
+            def read_text(self):
+                return "\n".join(Drv.ids)
+
+            def write_text(self, val):
+                log.append((self.name, val))
+                if self.name == "remove_id":
+                    Drv.ids.pop()
+                elif refs_ok:
+                    Drv.ids.append("05e3 0732")
+                else:
+                    raise OSError(errno.ENODEV, "no ref")
+        Drv.ids = ["05e3 0732"] if before else []
+        monkeypatch.setattr(_HELPER, "_USB_STORAGE_DRV", Drv())
+        monkeypatch.setattr(_HELPER, "_READER_RULES_DIR", rules)
+        monkeypatch.setattr(_HELPER, "_SYSFS_BLOCK_DIR", sysfs)
+        monkeypatch.setattr(_HELPER, "_RECOVERY_DIR", tmp_path / "locks")
+        monkeypatch.setattr(_HELPER, "_ensure_recovery_dir",
+                            lambda: (tmp_path / "locks").mkdir(exist_ok=True))
+        monkeypatch.setattr(_HELPER, "_get_mounts_for_device", lambda d: list(mounts))
+        monkeypatch.setattr(_HELPER, "_probe_read_bytes", lambda *a: read_ok)
+        monkeypatch.setattr(_HELPER.time, "sleep", lambda s: None)
+        monkeypatch.setattr(_HELPER.subprocess, "run", lambda argv, **k: log.append(argv[:2]))
+        answers = iter(claims)           # отказы захвата по порядку вызовов
+
+        def claim(devs):
+            err = next(answers, None)
+            log.append(("claim", (usb / "authorized").read_text()))
+            return ([], err, devs[0]) if err else ([991], None, None)
+        monkeypatch.setattr(_HELPER, "_excl_claim_devices", claim)
+        monkeypatch.setattr(_HELPER, "_close_fds", lambda fds: fds and log.append(
+            ("close", (usb / "authorized").read_text())))
+        self.rule = rules / "61-diskmanager-reader-05e3-0732.rules"
+        self.usb, self.log, self.drv = usb, log, Drv
+        return _capture_emit(_HELPER._cmd_reader_bypass, "/dev/sdc", self.SIZE, _log())
+
+    def test_success_keeps_flag_and_read_only_rule(self, tmp_path, monkeypatch):
+        rc, out = self._env(tmp_path, monkeypatch)
+        assert (rc, out) == (0, {"ok": True, "device": "/dev/sdc"})
+        assert self.drv.ids == ["05e3 0732"]
+        assert "--setro" in self.rule.read_text()
+        assert "UDISKS_IGNORE" not in self.rule.read_text()
+        assert _HELPER._reader_bypassed("/dev/sdc")     # проба скажет об обходе
+        disk = self.rule.read_text().splitlines()[1]
+        assert '"disk", ATTR{queue/max_sectors_kb}="120"' in disk and "05e3" in disk
+        assert (self.usb / "authorized").read_text() == "1"
+
+    @pytest.mark.parametrize("read_ok", [False, None, "differs"])
+    def test_failed_check_rolls_back(self, tmp_path, monkeypatch, read_ok):
+        rc, out = self._env(tmp_path, monkeypatch, read_ok=read_ok)
+        assert rc == 3 and out["error"] == "bypass_failed"
+        assert self.drv.ids == [] and not self.rule.exists()
+        assert not _HELPER._reader_bypassed("/dev/sdc")
+        assert (self.usb / "authorized").read_text() == "1"
+
+    def test_mounted_card_is_refused_untouched(self, tmp_path, monkeypatch):
+        rc, out = self._env(tmp_path, monkeypatch, mounts=["/media/x"])
+        assert out["error"] == "device_mounted"
+        assert not self.rule.exists()
+        assert not [x for x in self.log if x[0] in ("new_id", "remove_id")]
+
+    def test_refusal_keeps_working_bypass_read_only(self, tmp_path, monkeypatch):
+        """Обход уже включён: отказ не должен открыть карту на запись."""
+        rc, out = self._env(tmp_path, monkeypatch, mounts=["/media/x"], before="ro-rule")
+        assert out["error"] == "device_mounted"
+        assert self.rule.read_text() == "ro-rule" and self.drv.ids == ["05e3 0732"]
+
+    def test_disks_are_claimed_until_disconnect(self, tmp_path, monkeypatch):
+        self._env(tmp_path, monkeypatch)
+        assert [x for x in self.log if x[0] in ("claim", "close")] == [
+            ("claim", "1"), ("close", "0")]
+
+    def test_mount_between_check_and_reset_is_refused(self, tmp_path, monkeypatch):
+        rc, out = self._env(tmp_path, monkeypatch, claims=["device_mounted"])
+        assert out["error"] == "device_mounted" and not self.rule.exists()
+        assert not [x for x in self.log if x[0] in ("new_id", "remove_id", "close")]
+
+    def test_mount_before_rollback_keeps_read_only(self, tmp_path, monkeypatch):
+        """Карту успели подключить — ридер не сбрасываем, защиту не снимаем."""
+        self._env(tmp_path, monkeypatch, read_ok=False, claims=[None, "device_mounted"])
+        assert "--setro" in self.rule.read_text()
+        assert len([x for x in self.log if x[0] == "close"]) == 1
+
+    def test_failed_retry_keeps_existing_bypass(self, tmp_path, monkeypatch):
+        """Флаг и правило общие для одинаковых ридеров: неудача на втором
+        не должна открыть на запись карты в первом."""
+        rc, out = self._env(tmp_path, monkeypatch, read_ok=False, before="ro-rule")
+        assert out["error"] == "bypass_failed"
+        assert self.rule.read_text() == "ro-rule" and self.drv.ids == ["05e3 0732"]
+
+    def test_second_bypass_waits_for_first(self, tmp_path, monkeypatch):
+        (tmp_path / "locks").mkdir()
+        monkeypatch.setattr(_HELPER, "_RECOVERY_DIR", tmp_path / "locks")
+        monkeypatch.setattr(_HELPER, "_ensure_recovery_dir", lambda: None)
+        fds, err, _dev = _HELPER._try_op_lock_devices([_HELPER._READER_BYPASS_LOCK])
+        assert not err
+        try:
+            rc, out = self._env(tmp_path, monkeypatch)
+        finally:
+            _HELPER._release_op_locks(fds)
+        assert out["error"] == "device_busy" and not self.rule.exists()
+
+    def test_old_kernel_and_foreign_driver(self, tmp_path, monkeypatch):
+        rc, out = self._env(tmp_path, monkeypatch, refs_ok=False)
+        assert out["error"] == "unsupported_kernel" and not self.rule.exists()
+
+    def test_uas_reader_is_refused(self, tmp_path, monkeypatch):
+        rc, out = self._env(tmp_path, monkeypatch, driver="uas")
+        assert out["error"] == "unsupported_reader" and not self.log

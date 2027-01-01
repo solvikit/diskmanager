@@ -477,6 +477,8 @@ def recovery_start_via_helper(
     expected_source_model: Optional[str] = None,
     expected_destination_serial: Optional[str] = None,
     expected_destination_model: Optional[str] = None,
+    expected_source_state: Optional[str] = None,
+    expected_destination_state: Optional[str] = None,
     expected_image_dev: Optional[int] = None,
     expected_image_ino: Optional[int] = None,
     helper_path: Optional[str] = None,
@@ -518,6 +520,8 @@ def recovery_start_via_helper(
         ("--expect-source-model", expected_source_model),
         ("--expect-destination-serial", expected_destination_serial),
         ("--expect-destination-model", expected_destination_model),
+        ("--expect-source-state", expected_source_state),
+        ("--expect-destination-state", expected_destination_state),
         ("--expect-image-dev", expected_image_dev),
         ("--expect-image-ino", expected_image_ino),
     ):
@@ -556,6 +560,8 @@ def recovery_resume_via_helper(
     expected_source_model: Optional[str] = None,
     expected_destination_serial: Optional[str] = None,
     expected_destination_model: Optional[str] = None,
+    expected_source_state: Optional[str] = None,
+    expected_destination_state: Optional[str] = None,
     expected_image_dev: Optional[int] = None,
     expected_image_ino: Optional[int] = None,
     helper_path: Optional[str] = None,
@@ -596,6 +602,8 @@ def recovery_resume_via_helper(
         ("--expect-source-model", expected_source_model),
         ("--expect-destination-serial", expected_destination_serial),
         ("--expect-destination-model", expected_destination_model),
+        ("--expect-source-state", expected_source_state),
+        ("--expect-destination-state", expected_destination_state),
         ("--expect-image-dev", expected_image_dev),
         ("--expect-image-ino", expected_image_ino),
     ):
@@ -950,6 +958,18 @@ def reader_probe_via_helper(device: str, *, helper_path: Optional[str] = None, l
     # 4 вызова sg_* по 15 с + повтор unit-attention + чтение + диалог pkexec.
     cmd = ["pkexec", str(helper), "reader-probe", "--device", device]
     return _run_helper_cmd(cmd, timeout=180, log=log)
+
+
+def reader_bypass_via_helper(device: str, size: str, *, helper_path: Optional[str] = None, logger_in: Optional[logging.Logger] = None) -> Dict[str, Any]:
+    """Обойти ошибку ридера «чужой номер ответа»; size — секторы из media_state."""
+    log = logger_in or logger
+    if not shutil.which("pkexec"):
+        return {"error": "pkexec_not_found", "device": device}
+    helper = _resolve_helper_path(helper_path)
+    if not helper.exists():
+        return {"error": "helper_not_found", "device": device, "helper": str(helper)}
+    cmd = ["pkexec", str(helper), "reader-bypass", "--device", device, "--size", size]
+    return _run_helper_cmd(cmd, timeout=PKEXEC_AUTH_TIMEOUT_SECONDS + 120, log=log)
 
 
 def fstrim_via_helper(mountpoint: str, *, helper_path: Optional[str] = None, logger_in: Optional[logging.Logger] = None) -> Dict[str, Any]:

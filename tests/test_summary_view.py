@@ -103,7 +103,8 @@ def test_card_shows_verdict_title_and_button(status, title, cta):
         assert title in texts, f"{status}: нет заголовка {title!r} в {texts}"
         buttons = [b for b in card.findChildren(QPushButton)
                    if b.objectName() not in
-                   ("diskCardDetailsBtn", "diskCardCheckBtn", "cardMediaCheckBtn", "cardRescueBtn")]
+                   ("diskCardDetailsBtn", "diskCardCheckBtn", "cardMediaCheckBtn", "cardRescueBtn",
+                    "cardImageBtn")]
         assert len(buttons) == 1
         assert buttons[0].text() == cta
         assert buttons[0].accessibleName()
@@ -137,7 +138,8 @@ def test_card_button_emits_action_requested(status):
         if EXPECTED_PRIMARY_ACTION[status] == "check_now":
             cta = [b for b in card.findChildren(QPushButton)
                    if b.objectName() not in
-                   ("diskCardDetailsBtn", "diskCardCheckBtn", "cardMediaCheckBtn", "cardRescueBtn")][0]
+                   ("diskCardDetailsBtn", "diskCardCheckBtn", "cardMediaCheckBtn", "cardRescueBtn",
+                    "cardImageBtn")][0]
             cta.click()
             assert got[-1] == ("/dev/sda", EXPECTED_ACTION[status])
     finally:
@@ -293,7 +295,8 @@ def test_view_forwards_card_action():
         assert got == [("/dev/sda", "check_now")]
         cta = [b for b in card.findChildren(QPushButton)
                if b.objectName() not in
-               ("diskCardDetailsBtn", "diskCardCheckBtn", "cardMediaCheckBtn", "cardRescueBtn")][0]
+               ("diskCardDetailsBtn", "diskCardCheckBtn", "cardMediaCheckBtn", "cardRescueBtn",
+                    "cardImageBtn")][0]
         cta.click()
         assert got[-1] == ("/dev/sda", "prepare_replacement")
     finally:
@@ -395,3 +398,47 @@ def test_main_window_start_monitor_action():
     finally:
         win.close()
         win.deleteLater()
+
+
+def test_card_with_warning_goes_first_and_needs_action():
+    """Сбоящую карту не надо искать под прокруткой."""
+    from core.device_state_store import DeviceStateStore
+    from ui.views.summary_view import SummaryView
+
+    store = DeviceStateStore()
+    for path in ("/dev/nvme0n1", "/dev/sda"):
+        store.publish_snapshot(_snap(path))
+    store.publish_snapshot(_snap("/dev/sdg", status="NoSmart"))
+    view = SummaryView(store)
+    try:
+        def order():
+            return [c.device_path() for c in view._cards]
+
+        assert order() == ["/dev/nvme0n1", "/dev/sda", "/dev/sdg"]
+        before = view.status_line_text()
+        store.set_media_note("/dev/sdg", {"kind": "warn", "text": "сбоит"})
+        assert order() == ["/dev/sdg", "/dev/nvme0n1", "/dev/sda"]
+        assert view.status_line_text() != before
+        store.set_media_note("/dev/sdg", None)
+        assert order() == ["/dev/nvme0n1", "/dev/sda", "/dev/sdg"]
+    finally:
+        view.deleteLater()
+
+
+def test_reader_line_shows_empty_reader(monkeypatch):
+    """Ридер без карты виден строкой внизу «Сводки»; нет ридеров — строки нет."""
+    from core.device_state_store import DeviceStateStore
+    from ui.views import summary_view as sv
+
+    readers = [{"maker": "Genesys Logic, Inc.", "name": "USB Storage", "vid_pid": "",
+                "slots": [{"device": "sdb", "has_card": False},
+                          {"device": "sdc", "has_card": False}]}]
+    monkeypatch.setattr(sv, "connected_readers", lambda: readers)
+    view = sv.SummaryView(DeviceStateStore())
+    text = view._reader_line.text()
+    assert "Genesys Logic, Inc." in text and "гнёзд: 2, с картой: 0" in text
+    assert not view._reader_line.isHidden()
+    readers.clear()
+    view._on_tick()
+    assert view._reader_line.isHidden()
+    view.deleteLater()

@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: diskmanager\n"
-"PO-Revision-Date: 2027-01-01 11:01+0000\n"
+"PO-Revision-Date: 2027-01-01 22:10+0000\n"
 "Last-Translator: DiskManager contributors\n"
 "Language-Team: community\n"
 "Language: en\n"
@@ -348,6 +348,14 @@ msgstr "needs attention"
 #: main.py
 msgid "Ошибка контроллера"
 msgstr "Controller error"
+
+#: main.py core/check_report.py ui/widgets/disk_card.py ui/widgets/report_view.py modules/notifications.py
+msgid "Подробности"
+msgstr "Details"
+
+#: main.py ui/views/disk_details_view.py
+msgid "Проверить ридер и карту"
+msgstr "Check reader and card"
 
 #: main.py
 #, python-brace-format
@@ -1906,10 +1914,6 @@ msgstr "What it means"
 #: core/check_report.py ui/views/diagnostics_view.py ui/views/disk_details_view.py ui/widgets/disk_card.py ui/widgets/report_view.py ui/wizards/reset_wizard.py
 msgid "Что делать"
 msgstr "What to do"
-
-#: core/check_report.py ui/widgets/disk_card.py ui/widgets/report_view.py
-msgid "Подробности"
-msgstr "Details"
 
 #: core/check_report.py
 msgid "отчёт сформирован программой, ссылки отсутствуют"
@@ -3795,6 +3799,11 @@ msgstr ""
 #, python-brace-format
 msgid "Не удалось запустить копирование: {err}"
 msgstr "Could not start copying: {err}"
+
+#: core/recovery_worker.py ui/views/safe_copy_view.py
+#, python-brace-format
+msgid "Диск {dev} отключали или заменили. Нажмите «Обновить данные», проверьте выбор и запустите копирование заново."
+msgstr "Disk {dev} was disconnected or replaced. Click “Refresh data”, check your selection and start copying again."
 
 #: core/recovery_worker.py
 msgid "Копирование остановлено вручную. Mapfile сохранён — возобновление возможно."
@@ -6636,6 +6645,10 @@ msgid "Диск недавно записал ошибку в свой журн�
 msgstr "The disk recently wrote an error to its log"
 
 #: ui/views/diagnostics_view.py
+msgid "Данные ещё читаются…"
+msgstr "Data is still being read…"
+
+#: ui/views/diagnostics_view.py
 msgid "Для флешек это нормально: они не сообщают о своём здоровье. Исправность покажет проверка."
 msgstr "This is normal for flash drives: they do not report their health. A check will show whether the drive works properly."
 
@@ -6909,8 +6922,8 @@ msgid "Ридер не отвечает: проверьте ридер, кабе
 msgstr "The reader is not responding: check the reader, cable and port."
 
 #: ui/views/disk_details_view.py
-msgid "Карты в гнезде нет или нет контакта."
-msgstr "There is no card in the slot or no contact."
+msgid "Карты в гнезде нет или нет контакта. Если карта вставлена, отключите ридер от USB на несколько секунд и проверьте снова."
+msgstr "There is no card in the slot, or no contact. If a card is inserted, unplug the reader from USB for a few seconds and check again."
 
 #: ui/views/disk_details_view.py
 msgid "Карта не инициализируется: переткните её или попробуйте другой ридер."
@@ -6929,8 +6942,48 @@ msgid "Ридер и карта отвечают, проверенные уча�
 msgstr "The reader and the card respond, and the checked areas can be read. This is a quick check: the rest of the card was not checked — use “Full check” for that."
 
 #: ui/views/disk_details_view.py
+msgid "Связь с картой обрывается: во время проверки она пропадала и появлялась снова. Если вы не вынимали карту, сбоит ридер или контакт. Скопируйте файлы через другой ридер."
+msgstr "The connection to the card keeps dropping: it disappeared and came back during the check. If you did not remove the card, the reader or the contact is faulty. Copy the files using another reader."
+
+#: ui/views/disk_details_view.py
+msgid "Ошибка в самом ридере: он читает данные, но отвечает с чужим номером, и система их отбрасывает. Эта ошибка не от карты. Её можно обойти или взять другой ридер."
+msgstr "The fault is in the reader itself: it reads the data but replies with the wrong number, so the system discards it. The card does not cause this error. You can work around it or use another reader."
+
+#: ui/views/disk_details_view.py
+msgid "В ридере ошибка, но обход уже включён: карта читается. До перезагрузки компьютера карты в этом ридере доступны только для чтения. Скопируйте файлы и замените ридер."
+msgstr "The reader has a fault, but the workaround is already on: the card can be read. Until the computer restarts, cards in this reader are read-only. Copy your files and replace the reader."
+
+#: ui/views/disk_details_view.py
+msgid "Ридер замолкает при чтении: команда ушла, ответа нет. Отключите ридер на несколько секунд, затем попробуйте другой порт или другой ридер."
+msgstr "The reader goes silent while reading: the command was sent, no reply came. Unplug the reader for a few seconds, then try another port or another reader."
+
+#: ui/views/disk_details_view.py
+msgid "Одно и то же место карты прочиталось по-разному. Копируйте через «Спасти файлы»: там каждый файл сверяется. Затем проверьте карту в другом ридере."
+msgstr "The same spot on the card read differently each time. Copy with “Rescue files”: it compares every file. Then check the card in another reader."
+
+#: ui/views/disk_details_view.py
 msgid "Результат определить не удалось."
 msgstr "The result could not be determined."
+
+#: ui/views/disk_details_view.py
+msgid "Сначала отключите карту в файловом менеджере."
+msgstr "First unmount the card in the file manager."
+
+#: ui/views/disk_details_view.py
+msgid "Карта занята другой операцией."
+msgstr "The card is busy with another operation."
+
+#: ui/views/disk_details_view.py
+msgid "Карту сменили во время проверки. Запустите её ещё раз."
+msgstr "The card was changed during the check. Run it again."
+
+#: ui/views/disk_details_view.py
+msgid "Ядро системы не умеет обходить эту ошибку. Возьмите другой ридер."
+msgstr "The system kernel cannot work around this error. Use another reader."
+
+#: ui/views/disk_details_view.py
+msgid "Обход не помог, ридер работает как раньше. Возьмите другой ридер."
+msgstr "The workaround did not help, the reader works as before. Use another reader."
 
 #: ui/views/disk_details_view.py
 msgid "Изменение"
@@ -6957,12 +7010,12 @@ msgid "Проверить диск сейчас"
 msgstr "Check the drive now"
 
 #: ui/views/disk_details_view.py
-msgid "Проверить ридер и карту"
-msgstr "Check reader and card"
-
-#: ui/views/disk_details_view.py
 msgid "Проверка ридера и карты"
 msgstr "Reader and card check"
+
+#: ui/views/disk_details_view.py
+msgid "Обойти ошибку ридера"
+msgstr "Work around the reader fault"
 
 #: ui/views/disk_details_view.py
 msgid "Повреждённые участки"
@@ -7000,8 +7053,17 @@ msgstr "{dev} — empty"
 
 #: ui/views/disk_details_view.py
 #, python-brace-format
+msgid "Производитель по коду USB: {maker}. Марка на корпусе может быть другой"
+msgstr "Manufacturer by USB ID: {maker}. The brand on the case may differ"
+
+#: ui/views/disk_details_view.py
+#, python-brace-format
 msgid "Гнёзда: {slots}"
 msgstr "Slots: {slots}"
+
+#: ui/views/disk_details_view.py
+msgid "Производитель карты: неизвестен, USB-ридеры обычно не передают его. Смотрите надпись на карте"
+msgstr "Card manufacturer: unknown, USB readers usually do not report it. Check the label on the card"
 
 #: ui/views/disk_details_view.py
 #, python-brace-format
@@ -7042,16 +7104,31 @@ msgstr "not checked"
 
 #: ui/views/disk_details_view.py
 #, python-brace-format
+msgid "Обмен с ридером: чтений {n}, верных ответов {g}, с чужим номером {w}, ошибок карты {m}, без ответа {s}"
+msgstr "Reader replies: {n} reads, {g} correct, {w} with a wrong number, {m} card errors, {s} without a reply"
+
+#: ui/views/disk_details_view.py
+#, python-brace-format
 msgid "Проверку выполнить не удалось: {e}"
 msgstr "The check could not be performed: {e}"
 
 #: ui/views/disk_details_view.py
-msgid "Карту сменили во время проверки. Запустите её ещё раз."
-msgstr "The card was changed during the check. Run it again."
-
-#: ui/views/disk_details_view.py
 msgid "Устройство отключено во время проверки."
 msgstr "The device was disconnected during the check."
+
+#: ui/views/disk_details_view.py
+msgid "Включаю обход. Ридер на несколько секунд отключится и вернётся сам."
+msgstr "Turning on the workaround. The reader will disconnect for a few seconds and come back by itself."
+
+#: ui/views/disk_details_view.py
+#, python-brace-format
+msgid "Обход включён, карта {dev} читается. До перезагрузки компьютера карты в этом ридере доступны только для чтения. Скопируйте файлы и замените ридер."
+msgstr "The workaround is on, card {dev} can be read. Until the computer restarts, cards in this reader are read-only. Copy your files and replace the reader."
+
+#: ui/views/disk_details_view.py
+#, python-brace-format
+msgid "Включить обход не удалось: {e}"
+msgstr "Could not turn on the workaround: {e}"
 
 #: ui/views/disk_details_view.py
 #, python-brace-format
@@ -8802,8 +8879,12 @@ msgid "Исправляет ошибки записи. Пишет на диск 
 msgstr "Fixes write errors. Writes to the disk — only after a copy"
 
 #: ui/views/recovery_hub_view.py
-msgid "Выберите, что нужно спасти. Все варианты, кроме последнего, ничего не пишут на повреждённый диск."
-msgstr "Choose what to rescue. All options except the last one write nothing to the damaged disk."
+msgid "Снять образ карты или флешки"
+msgstr "Create an image of the card or flash drive"
+
+#: ui/views/recovery_hub_view.py
+msgid "Полная копия в один файл на другом диске, начиная с целых участков"
+msgstr "A full copy into one file on another disk, starting with the healthy areas"
 
 #: ui/views/recovery_hub_view.py ui/widgets/disk_selector.py
 msgid "Диск:"
@@ -8845,6 +8926,14 @@ msgstr "stopped"
 #: ui/views/recovery_hub_view.py
 msgid "Показать отчёт"
 msgstr "Show report"
+
+#: ui/views/recovery_hub_view.py
+msgid "Выберите, что нужно спасти. Ни один вариант не пишет на карту."
+msgstr "Choose what to rescue. None of the options write to the card."
+
+#: ui/views/recovery_hub_view.py
+msgid "Выберите, что нужно спасти. Все варианты, кроме последнего, ничего не пишут на повреждённый диск."
+msgstr "Choose what to rescue. All options except the last one write nothing to the damaged disk."
 
 #: ui/views/recovery_hub_view.py
 msgid "Неполная запись сессии — возобновление невозможно."
@@ -8903,6 +8992,11 @@ msgstr "There is now a different disk at {dev} (expected S/N {exp}) — resuming
 #: ui/views/recovery_hub_view.py
 msgid "Серийный номер устройства не сохранён в записи — убедитесь, что подключены те же диски."
 msgstr "The device serial number was not saved in the record — make sure the same disks are connected."
+
+#: ui/views/recovery_hub_view.py
+#, python-brace-format
+msgid "Диск {dev} отключали, и проверить, что он тот же, нельзя: картридер называет один номер для всех карт. Если вставлена другая карта, копия испортится, а данные на диске назначения пропадут."
+msgstr "Disk {dev} was disconnected, and there is no way to check that it is the same one: a card reader reports one number for every card. If a different card is inserted, the copy will be corrupted and data on the destination disk will be lost."
 
 #: ui/views/recovery_hub_view.py
 msgid "Идентичность файла-образа не сохранена в записи — убедитесь, что это тот же файл, с которым делалась копия."
@@ -9752,6 +9846,11 @@ msgid "✅ Тест завершён: {t}"
 msgstr "✅ Test finished: {t}"
 
 #: ui/views/safe_copy_view.py
+#, python-brace-format
+msgid "Не удалось отключить {part}. Закройте окна и программы, которые его используют, и повторите."
+msgstr "Could not unmount {part}. Close the windows and programs that use it and try again."
+
+#: ui/views/safe_copy_view.py
 msgid "Фаза 1: Быстрое копирование"
 msgstr "Phase 1: Fast copy"
 
@@ -9792,8 +9891,20 @@ msgid "Шаг 2 из 3 — Куда сохранить"
 msgstr "Step 2 of 3 — Where to save"
 
 #: ui/views/safe_copy_view.py
-msgid "Назначение (другой диск или файл образа):"
-msgstr "Destination (another disk or an image file):"
+msgid "Сохранить в файл (на дисках ничего не стирается)"
+msgstr "Save to a file (nothing is erased on your disks)"
+
+#: ui/views/safe_copy_view.py
+msgid "Сделать другой диск точной копией (он будет стёрт целиком)"
+msgstr "Make another disk an exact copy (it will be erased completely)"
+
+#: ui/views/safe_copy_view.py
+msgid "Файл образа…"
+msgstr "Image file…"
+
+#: ui/views/safe_copy_view.py
+msgid "Выбрать, в какой файл сохранить копию"
+msgstr "Choose the file to save the copy to"
 
 #: ui/views/safe_copy_view.py
 msgid "Профиль:"
@@ -9818,10 +9929,6 @@ msgstr "Step 3 of 3 — Confirm and start"
 #: ui/views/safe_copy_view.py
 msgid "⚠  <b>ВНИМАНИЕ — ДЕСТРУКТИВНАЯ ОПЕРАЦИЯ</b><br>Источник может деградировать или полностью отказать в процессе копирования.<br>Операция доступна только в <b>Ручном режиме</b> и требует подтверждения."
 msgstr "⚠  <b>WARNING — DESTRUCTIVE OPERATION</b><br>The source may degrade or fail completely while copying.<br>The operation is available only in <b>Manual mode</b> and requires confirmation."
-
-#: ui/views/safe_copy_view.py
-msgid "Я понимаю, что источник может деградировать, а данные на назначении будут уничтожены"
-msgstr "I understand that the source may degrade and the data on the destination will be destroyed"
 
 #: ui/views/safe_copy_view.py
 msgid "Введите слово"
@@ -9897,9 +10004,50 @@ msgid "мало места: нужно {size}"
 msgstr "not enough space: {size} needed"
 
 #: ui/views/safe_copy_view.py
+msgid "FAT32 не хранит файлы больше 4 ГБ"
+msgstr "FAT32 cannot store files larger than 4 GB"
+
+#: ui/views/safe_copy_view.py
+msgid "Домашняя папка"
+msgstr "Home folder"
+
+#: ui/views/safe_copy_view.py
+#, python-brace-format
+msgid "{name} — свободно {size}"
+msgstr "{name} — {size} free"
+
+#: ui/views/safe_copy_view.py ui/wizards/image_rescue_wizard.py
+msgid "Файл образа"
+msgstr "Image file"
+
+#: ui/views/safe_copy_view.py ui/wizards/image_rescue_wizard.py
+msgid "Образы дисков (*.img *.dd *.raw *.ima);;Все файлы (*)"
+msgstr "Disk images (*.img *.dd *.raw *.ima);;All files (*)"
+
+#: ui/views/safe_copy_view.py
 #, python-brace-format
 msgid "Ожидается: {t}"
 msgstr "Expected: {t}"
+
+#: ui/views/safe_copy_view.py
+msgid "На какой диск положить файл:"
+msgstr "Which disk to put the file on:"
+
+#: ui/views/safe_copy_view.py
+msgid "Какой диск стереть и сделать копией:"
+msgstr "Which disk to erase and turn into a copy:"
+
+#: ui/views/safe_copy_view.py
+msgid "Выберите из списка"
+msgstr "Choose from the list"
+
+#: ui/views/safe_copy_view.py
+msgid "Я понимаю, что источник может деградировать, а данные на назначении будут уничтожены"
+msgstr "I understand that the source may degrade and the data on the destination will be destroyed"
+
+#: ui/views/safe_copy_view.py
+msgid "Источник и место для файла выбраны верно"
+msgstr "The source and the file location are correct"
 
 #: ui/views/safe_copy_view.py
 msgid "Источник и назначение совпадают"
@@ -9912,6 +10060,10 @@ msgstr "The image will be written to the file:"
 #: ui/views/safe_copy_view.py
 msgid "данные на дисках не изменятся."
 msgstr "data on the disks will not change."
+
+#: ui/views/safe_copy_view.py
+msgid "Такой файл уже есть и будет заменён:"
+msgstr "This file already exists and will be replaced:"
 
 #: ui/views/safe_copy_view.py
 msgid "Все данные на диске назначения будут безвозвратно уничтожены:"
@@ -9957,6 +10109,29 @@ msgstr "Select a source and a destination."
 #: ui/views/safe_copy_view.py
 msgid "Источник и назначение должны быть разными."
 msgstr "The source and destination must be different."
+
+#: ui/views/safe_copy_view.py
+msgid "Диск открыт в системе"
+msgstr "The disk is open in the system"
+
+#: ui/views/safe_copy_view.py
+#, python-brace-format
+msgid ""
+"Перед копированием его нужно отключить. Файлы на нём не изменятся, вынимать его не надо.\n"
+"\n"
+"{places}\n"
+"\n"
+"Отключить и продолжить?"
+msgstr ""
+"It must be unmounted before copying. The files on it will not change, and you should not remove it.\n"
+"\n"
+"{places}\n"
+"\n"
+"Unmount and continue?"
+
+#: ui/views/safe_copy_view.py
+msgid "Диск изменился"
+msgstr "The disk has changed"
 
 #: ui/views/safe_copy_view.py
 msgid "Ошибка precheck"
@@ -10012,6 +10187,10 @@ msgstr ""
 "There is now a different disk at {dev} (expected S/N {exp}, found {got}).\n"
 "\n"
 "Select the destination and confirm copying again."
+
+#: ui/views/safe_copy_view.py
+msgid "Файл с таким именем только что появился. Он не тронут, копирование не начато: выберите другое имя."
+msgstr "A file with this name has just appeared. It was left untouched and copying has not started: choose another name."
 
 #: ui/views/safe_copy_view.py
 msgid "Остановить recovery?"
@@ -10327,6 +10506,11 @@ msgstr "RAID array {name}: not working"
 #, python-brace-format
 msgid "RAID-массив {name}: в порядке"
 msgstr "RAID array {name}: fine"
+
+#: ui/views/summary_view.py
+#, python-brace-format
+msgid "Картридер: {name} · гнёзд: {total}, с картой: {used}"
+msgstr "Card reader: {name} · slots: {total}, with a card: {used}"
 
 #: ui/views/technical_info_view.py
 msgid "Структура блочного устройства (lsblk)"
@@ -10664,6 +10848,10 @@ msgstr "Start monitoring"
 #, python-brace-format
 msgid "занято {used} из {total} GB, свободно {free}"
 msgstr "{used} of {total} GB used, {free} free"
+
+#: ui/widgets/disk_card.py
+msgid "Снять образ"
+msgstr "Create image"
 
 #: ui/widgets/disk_card.py
 msgid "Действие для диска"
@@ -12083,14 +12271,6 @@ msgstr "Also search for deleted files (slower)"
 #: ui/wizards/image_rescue_wizard.py
 msgid "Поиск удалённых может занять места до трёх размеров карты. Если оно кончится, поиск остановится, найденное останется."
 msgstr "A search for deleted files can take up to three times the size of the card. If space runs out, the search stops and everything found is kept."
-
-#: ui/wizards/image_rescue_wizard.py
-msgid "Файл образа"
-msgstr "Image file"
-
-#: ui/wizards/image_rescue_wizard.py
-msgid "Образы дисков (*.img *.dd *.raw *.ima);;Все файлы (*)"
-msgstr "Disk images (*.img *.dd *.raw *.ima);;All files (*)"
 
 #: ui/wizards/image_rescue_wizard.py
 msgid "Поиск"

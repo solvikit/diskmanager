@@ -1,5 +1,5 @@
 """Tests for core.recovery_manager — state machine, precheck, dataclasses.
-Also covers parse_ddrescue_progress_line and recovery helper client functions.
+Also covers DdrescueLogParser and recovery helper client functions.
 
 Run: venv/bin/python3 -m pytest tests/test_recovery_manager.py -v
 """
@@ -31,7 +31,8 @@ from core.recovery_worker import (
     _parse_bytes,
     _parse_rate_bps,
     _parse_remaining,
-    parse_ddrescue_progress_line,
+    DdrescueLogParser,
+    RecoveryWorker,
 )
 
 
@@ -471,63 +472,125 @@ class TestParseRateBps:
 
 
 class TestParseRemaining:
-    def test_hms(self):
-        assert _parse_remaining("1:02:03") == 3723
-
-    def test_ms(self):
-        assert _parse_remaining("5:30") == 330
-
-    def test_none_input(self):
-        assert _parse_remaining(None) is None
-
-    def test_invalid_returns_none(self):
-        assert _parse_remaining("abc") is None
+    @pytest.mark.parametrize("text,seconds", [
+        ("17m", 1020), ("1m  3s", 63), ("2h  5m", 7500), ("1d  2h", 93600),
+        ("0s", 0), ("n/a", None), ("", None), (None, None),
+    ])
+    def test_ddrescue_times(self, text, seconds):
+        assert _parse_remaining(text) == seconds
 
 
-class TestParseDdrescueProgressLine:
-    # Typical ddrescue --verbose status line
-    _SAMPLE = (
-        "   3.50 GB / 500.11 GB     0.70%   3.50 GB/s  0 B  0 / 0  0.00 B/s  0:00:01"
+# Настоящий вывод ddrescue 1.27 (копирование карты 32 ГБ через USB-ридер).
+_LOG_HEAD = (
+    "GNU ddrescue 1.27\n"
+    "About to copy 32279 MBytes from '/dev/sdc' to '/proc/self/fd/5'\n"
+    "    Starting positions: infile = 0 B,  outfile = 0 B\n"
+    "    Copy block size: 128 sectors       Initial skip size: 640 sectors\n"
+    "Sector size: 512 Bytes\n\nPress Ctrl-C to interrupt\n\n\n\n\n\n\n"
+)
+
+
+def _status_block(rescued="2669 MB", pct="8.27", bad="0 B", areas=0, errors=0,
+                  left="11m"):
+    return (
+        "\r" + "\x1b[A" * 6 +
+        "     ipos:    2669 MB, non-trimmed:        0 B,  current rate:  43974 kB/s\n"
+        f"     opos:    2669 MB, non-scraped:        0 B,  average rate:  42375 kB/s\n"
+        f"non-tried:   29609 MB,  bad-sector:   {bad:>8},    error rate:       0 B/s\n"
+        f"  rescued:   {rescued:>8},   bad areas: {areas:>8},        run time:      1m  3s\n"
+        f"pct rescued:   {pct:>5}%, read errors: {errors:>8},  remaining time: {left:>11}\n"
+        "                              time since last successful read:          0s\n"
+        "\rCopying non-tried blocks... Pass 1 (forwards)"
     )
 
-    def test_parses_percent(self):
-        p = parse_ddrescue_progress_line(self._SAMPLE, RecoveryState.FAST_COPY)
-        assert p is not None
-        assert abs(p.percent - 0.70) < 0.01
 
-    def test_parses_rescued_bytes(self):
-        p = parse_ddrescue_progress_line(self._SAMPLE, RecoveryState.FAST_COPY)
-        assert p is not None
-        assert p.rescued_bytes == 3_500_000_000
+class TestDdrescueLogParser:
+    def test_real_output(self):
+        p = DdrescueLogParser(RecoveryState.FAST_COPY).feed(_LOG_HEAD + _status_block())
+        assert p.percent == 8.27
+        assert p.rescued_bytes == 2_669_000_000
+        assert p.total_bytes == 32_279_000_000
+        assert p.current_rate_bps == 43_974_000
+        assert p.average_rate_bps == 42_375_000
+        assert p.remaining_seconds == 660
+        assert (p.bad_sector_bytes, p.bad_areas, p.read_errors) == (0, 0, 0)
+        assert p.state is RecoveryState.FAST_COPY
 
-    def test_parses_bad_areas_zero(self):
-        p = parse_ddrescue_progress_line(self._SAMPLE, RecoveryState.FAST_COPY)
-        assert p is not None
-        assert p.bad_areas == 0
-        assert p.read_errors == 0
+    def test_bad_sectors(self):
+        p = DdrescueLogParser(RecoveryState.SCRAPING).feed(
+            _status_block(bad="4096 B", areas=3, errors=12, left="n/a"))
+        assert (p.bad_sector_bytes, p.bad_areas, p.read_errors) == (4096, 3, 12)
+        assert p.remaining_seconds is None
 
-    def test_parses_remaining_seconds(self):
-        p = parse_ddrescue_progress_line(self._SAMPLE, RecoveryState.FAST_COPY)
-        assert p is not None
-        assert p.remaining_seconds == 1
+    def test_returns_latest_block(self):
+        p = DdrescueLogParser(RecoveryState.FAST_COPY).feed(
+            _status_block() + _status_block(rescued="3 GB", pct="9.30"))
+        assert p.percent == 9.30
 
-    def test_active_phase_matches_arg(self):
-        p = parse_ddrescue_progress_line(self._SAMPLE, RecoveryState.SCRAPING)
-        assert p is not None
-        assert p.active_phase == "SCRAPING"
-        assert p.state is RecoveryState.SCRAPING
+    @pytest.mark.parametrize("step", [1, 7, 100])
+    def test_log_read_in_pieces(self, step):
+        text = _LOG_HEAD + _status_block() + _status_block(rescued="3 GB", pct="9.30")
+        parser = DdrescueLogParser(RecoveryState.FAST_COPY)
+        seen = [parser.feed(text[i:i + step]) for i in range(0, len(text), step)]
+        seen = [p for p in seen if p is not None]
+        assert [(p.percent, p.rescued_bytes) for p in seen] == [
+            (8.27, 2_669_000_000), (9.30, 3_000_000_000)]
 
-    def test_returns_none_for_non_progress_line(self):
-        assert parse_ddrescue_progress_line("GNU ddrescue 1.27", RecoveryState.FAST_COPY) is None
-        assert parse_ddrescue_progress_line("", RecoveryState.FAST_COPY) is None
+    def test_no_status_yet(self):
+        parser = DdrescueLogParser(RecoveryState.FAST_COPY)
+        assert parser.feed(_LOG_HEAD) is None
+        assert parser.feed("") is None
 
-    def test_parses_with_bad_sectors(self):
-        line = "  10.00 GB / 500.00 GB     2.00%   1.00 GB/s  4096 B  3 / 12  0.50 GB/s  0:08:00"
-        p = parse_ddrescue_progress_line(line, RecoveryState.SCRAPING)
-        assert p is not None
-        assert p.bad_areas == 3
-        assert p.read_errors == 12
-        assert p.bad_sector_bytes == 4096
+
+class TestWorkerSummary:
+    """Итог берётся из mapfile: непрочитанное не должно стать «успешно»."""
+
+    def _run(self, tmp_path, monkeypatch, rows, old_log=""):
+        import core.recovery_worker as rw
+        req = RecoveryRequest(
+            source_device="/dev/sdx", destination_target=str(tmp_path / "a.img"),
+            mapfile_path=tmp_path / "a.map", log_path=tmp_path / "a.log",
+            tool=RecoveryTool.DDRESCUE)
+        req.log_path.write_text(old_log, encoding="utf-8")
+
+        def start(*_a, **_k):
+            with open(req.log_path, "a", encoding="utf-8") as fh:
+                fh.write(_LOG_HEAD + _status_block(errors=2))
+            req.mapfile_path.write_text(
+                "# Mapfile. Created by GNU ddrescue version 1.27\n"
+                "# current_pos  current_status  current_pass\n"
+                "0x00003000     +               1\n"
+                "#      pos        size  status\n" + rows, encoding="utf-8")
+            return {"ok": True, "pid": 1, "session_id": "s"}
+
+        monkeypatch.setattr(rw, "recovery_start_via_helper", start)
+        monkeypatch.setattr(rw, "recovery_status_via_helper",
+                            lambda **_k: {"running": False, "exit_code": 0})
+        worker = RecoveryWorker(req)
+        done, seen = [], []
+        worker.finished_with_summary.connect(done.append)
+        worker.progress_updated.connect(seen.append)
+        worker.run()
+        return done[0], seen
+
+    def test_all_read(self, tmp_path, monkeypatch):
+        s, seen = self._run(tmp_path, monkeypatch, "0x00000000  0x00003000  +\n")
+        assert (s.result, s.rescued_bytes, s.bad_sector_bytes) == ("success", 0x3000, 0)
+        assert seen and seen[-1].percent == 8.27
+        assert s.read_errors == 6          # три запуска по две ошибки
+
+    @pytest.mark.parametrize("status", ["-", "*", "/", "?"])
+    def test_unread_part_is_not_success(self, tmp_path, monkeypatch, status):
+        s, _seen = self._run(
+            tmp_path, monkeypatch,
+            f"0x00000000  0x00002000  +\n0x00002000  0x00001000  {status}\n")
+        assert (s.result, s.rescued_bytes, s.bad_sector_bytes, s.bad_areas) == (
+            "partial", 0x2000, 0x1000, 1)
+
+    def test_old_log_records_are_skipped(self, tmp_path, monkeypatch):
+        _s, seen = self._run(tmp_path, monkeypatch, "0x00000000  0x00003000  +\n",
+                             old_log=_status_block(pct="77.00"))
+        assert {p.percent for p in seen} == {8.27}
 
 
 # ---------------------------------------------------------------------------

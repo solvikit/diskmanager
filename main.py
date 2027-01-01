@@ -901,6 +901,8 @@ def main():
     install_dialog_icon_filter(app)
     # Wayland app_id → diskmanager.desktop: KDE берёт иконку и имя панели из ярлыка
     app.setDesktopFileName("diskmanager")
+    # Без имени трей подписывает уведомления именем файла — «main.py».
+    app.setApplicationName("DiskManager")
     app.setWindowIcon(QIcon(str(Path(__file__).parent / "resources" / "diskmanager.svg")))
     app.setQuitOnLastWindowClosed(False)
     _setup_qt_language(app)
@@ -1290,6 +1292,13 @@ def main():
             win.raise_()
             win.activateWindow()
 
+    def open_media_details(device_path):
+        """Нажатие на уведомление о карте — её «Подробности»."""
+        from ui.main_window import SEC_SUMMARY
+        open_diag_window(section=SEC_SUMMARY)
+        if store.device(device_path) is not None:    # карту могли уже вынуть
+            _diag_window[0]._show_disk_details(device_path)
+
     def open_safe_copy(device_path=None):
         win = _get_or_create_diag_window()
         win.navigate_to_safe_copy(device_path)
@@ -1607,7 +1616,8 @@ def main():
         if not monitor._is_present(dev_path):
             return
         snap = known = store.device(dev_path)
-        if not known or known.error_message:    # прежние показания не затираем
+        # прежние показания не затираем
+        if not known or known.error_message or known.health_reason == "reading":
             snap = DeviceStateStore.unreadable_snapshot(
                 dev_path, ts=time.monotonic())
         device_statuses.setdefault(dev_path, "unknown")
@@ -1682,9 +1692,18 @@ def main():
     monitor.device_unreadable.connect(on_device_unreadable)
     monitor.devices_discovered.connect(on_devices_list)
 
+    def _show_new_media(path: str) -> None:
+        """Карточка карты — сразу: сбоящий ридер держит опрос до минуты."""
+        if _is_media_card(path) and store.device(path) is None:
+            snap = DeviceStateStore.unreadable_snapshot(
+                path, ts=time.monotonic())
+            snap.error_message, snap.health_reason = "", "reading"
+            store.publish_snapshot(snap)
+
     def _probe_discovered_media(devs):
         for dev in devs or []:
             if dev.startswith("/dev/"):
+                _show_new_media(dev)
                 _media_probe(dev, check_journal=False)
 
     monitor.devices_discovered.connect(_probe_discovered_media)
@@ -1705,8 +1724,9 @@ def main():
     _media_connect_ts: dict = {}        # path -> когда увидели (начало журнала)
     _media_removed_ts: dict = {}        # path -> когда исчез носитель —
                                         # прошлому поколению срез не отдаём
-    _media_alerted: set = set()         # (path, mark, kind) — уже уведомляли
-    _media_fault_seen: set = set()      # (path, fp) — уже уведомили об этих сбоях
+    _media_alerted: dict = {}           # (path, source) -> mark: уже уведомили.
+                                        # Сбрасывают чистая проверка, извле-
+                                        # чение и карта с другой меткой
     _media_fault_fp: dict = {}          # path -> {fp, mark, state}: липкое
                                         # «сбояли» ЭТОГО носителя (по поколе-
                                         # нию media_state), пока не сбросит
@@ -1745,7 +1765,12 @@ def main():
         # этом месте уже другой носитель — её итог не применяем.
         if res.get("gen") != _media_eval_gen.get(path, 0):
             return
-        if res.get("state") and res["state"] != _media_live_state(path):
+        # Сбоящий ридер меняет diskseq каждые секунды: его предупреждение
+        # из журнала годится, пока объём карты прежний.
+        live, state = _media_live_state(path), res.get("state")
+        if state and state != live and not (
+                (note or {}).get("source") == "journal"
+                and _same_size(state, live)):
             return
         # Липкая пометка — к тому поколению носителя, что сбояло:
         # замене карты на этом же пути чужое «сбояло» не достаётся.
@@ -1754,35 +1779,45 @@ def main():
             _media_fault_fp[path] = {
                 "fp": note.get("fp") or "x",
                 "mark": note.get("mark") or "",
-                "state": res.get("state") or "",
+                "state": state or "",
             }
         try:
             store.set_media_note(path, note)
         except Exception as _exc:
             logger.debug("set_media_note error: %s", _exc)
+        # На этом месте уже другая карта — о прежней забываем. Пустая метка —
+        # не прочиталась, а не другая карта.
+        mark = (note or {}).get("mark") or ""
+        for k in [k for k, known in _media_alerted.items()
+                  if k[0] == path and mark and known and known != mark]:
+            del _media_alerted[k]
         if note and note.get("notify"):
-            key = (path, note.get("mark") or "", note.get("kind"),
-                   note.get("fp") or "")
-            if note.get("source") == "journal" \
-                    and key in _media_fault_seen:
+            key = (path, note.get("source"))
+            # Отпечаток журнала тут не годится: пока ридер сбоит, он новый
+            # каждую минуту.
+            if key in _media_alerted:
+                _media_alerted[key] = _media_alerted[key] or mark
                 return
-            if key in _media_alerted or not notifier.status_change_alerts:
+            if not notifier.status_change_alerts:
                 return
             # Письма по картам не отправляем — только трей/notify-send.
-            # Отпечаток эпизода в ключе: новый сбой той же карты — новый
-            # ключ, cooldown старого эпизода его не гасит.
+            # Повторы гасит _media_alerted, поэтому пауза notifier'а не нужна.
+            where = " → ".join((_("Сводка"), _("Подробности"),
+                                _("Проверить ридер и карту")))
             sent = notifier.send(
                 _("DiskManager: {dev} — карта").format(dev=path),
-                note["text"],
-                key="media_note:{}:{}:{}".format(
-                    path, note.get("mark"), note.get("fp") or ""),
-                urgency=URGENCY_NORMAL)
-            # Помечаем только реально отправленное — отказ (cooldown,
-            # упавший notify-send) не блокирует повторные попытки.
+                f"{note['text']}\n{where}",
+                key="media_note:{}:{}".format(*key),
+                urgency=URGENCY_NORMAL, cooldown_override=0,
+                on_click=lambda: open_media_details(path))
+            # Помечаем только реально отправленное — отказ
+            # не блокирует повторные попытки.
             if sent:
-                _media_alerted.add(key)
-                if note.get("source") == "journal":
-                    _media_fault_seen.add(key)
+                _media_alerted[key] = mark
+
+    def _same_size(a: str, b: str) -> bool:
+        """Два ``<diskseq>-<объём>`` с одним объёмом."""
+        return bool(a and b) and a.partition("-")[2] == b.partition("-")[2]
 
     def _media_live_state(path: str) -> str:
         """<diskseq>-<size> из sysfs — два чтения файла, можно в UI."""
@@ -1805,8 +1840,9 @@ def main():
         _media_probing.add(path)
         state = _media_live_state(path)
         # Носитель на месте сменился без события удаления — журнал
-        # начинаем отсчитывать заново, иначе припишем чужие строки;
-        # липкая пометка и «уже уведомляли» уходят вместе с носителем.
+        # начинаем отсчитывать заново, иначе припишем чужие строки. Липкая
+        # пометка и «уже уведомляли» остаются: state меняется и от сбоя
+        # ридера, а другую карту выдаст объём или метка (см. work).
         if path not in _media_connect_ts \
                 or _media_connect_ts[path][1] != state:
             # Poll-детекция отстаёт от вставки на секунды — ошибки на
@@ -1815,11 +1851,6 @@ def main():
             cutoff = max(time.time() - 3.0,
                          _media_removed_ts.get(path, 0.0))
             _media_connect_ts[path] = (cutoff, state)
-            _media_fault_fp.pop(path, None)
-            _media_fault_seen.difference_update(
-                {k for k in _media_fault_seen if k[0] == path})
-            _media_alerted.difference_update(
-                {k for k in _media_alerted if k[0] == path})
             _media_eval_gen[path] = _media_eval_gen.get(path, 0) + 1
         since = _media_connect_ts[path][0]
         gen = _media_eval_gen.get(path, 0)
@@ -1835,8 +1866,12 @@ def main():
                 # Это НАШ кэш, не чтение журнала — применяем и при
                 # check_journal=False (переоценка после записи итога).
                 ent = _media_fault_fp.get(path)
-                if ent and ent.get("state") == state \
-                        and (note is None or note.get("kind") == "unchecked"):
+                if ent and ent.get("state") != state:
+                    now = media_watch._mark_reader(path)
+                    if not _same_size(ent.get("state"), state) or (
+                            now and ent.get("mark") and now != ent["mark"]):
+                        ent = None
+                if ent and (note is None or note.get("kind") == "unchecked"):
                     note = media_watch.journal_warn_note(
                         mark=ent.get("mark") or "",
                         fp=ent.get("fp") or "x")
@@ -1887,12 +1922,9 @@ def main():
                             time.time(), _media_live_state(path))
                         _media_eval_gen[path] = \
                             _media_eval_gen.get(path, 0) + 1
-                        # Новая чистая база: те же «счётчики сбоев» из
-                        # след. эпизода — новое уведомление, не дедуп.
-                        _media_fault_seen.difference_update(
-                            {k for k in _media_fault_seen if k[0] == path})
-                        _media_alerted.difference_update(
-                            {k for k in _media_alerted if k[0] == path})
+                        # Сбой после чистой проверки — новое уведомление.
+                        for k in [k for k in _media_alerted if k[0] == path]:
+                            del _media_alerted[k]
             except Exception:
                 pass
             _media_probe(path, check_journal=False)
@@ -1905,6 +1937,7 @@ def main():
         # Re-discover so SmartMonitor picks up the new device on next cycle
         monitor.set_devices(monitor._discover_devices())
         monitor.request_refresh()  # иначе диск появится лишь через interval_seconds
+        _show_new_media(dev_path)
         _media_probe(dev_path)
 
     def on_device_removed(dev_path: str):
@@ -1919,10 +1952,8 @@ def main():
         _media_connect_ts.pop(dev_path, None)
         _media_fault_fp.pop(dev_path, None)
         _media_eval_gen[dev_path] = _media_eval_gen.get(dev_path, 0) + 1
-        _media_fault_seen.difference_update(
-            {k for k in _media_fault_seen if k[0] == dev_path})
-        _media_alerted.difference_update(
-            {k for k in _media_alerted if k[0] == dev_path})
+        for k in [k for k in _media_alerted if k[0] == dev_path]:
+            del _media_alerted[k]
         if dev_path in devices_list:
             devices_list.remove(dev_path)
         # Publish removal into DeviceStateStore: сигнал device_removed

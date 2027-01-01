@@ -722,3 +722,19 @@ def test_snapshot_carries_media_state(tmp_path, monkeypatch):
     (d / "size").write_text("15728640")
     snap = DeviceStateStore.snapshot_from_smart_dict("/dev/sdz", {})
     assert snap.media_state == "12-15728640"
+
+
+def test_flash_without_trim_hides_trim_block(monkeypatch):
+    """Карта без TRIM: блока нет совсем. С поддержкой — виден."""
+    import dataclasses
+
+    caps = _caps("usb_flash", via_usb=True)
+    for trim in (False, True):
+        view = _make_view(monkeypatch,
+                          dataclasses.replace(caps, trim=_cap(trim, "no_discard")),
+                          device_type="Flash", transport="USB")
+        try:
+            assert all(box.isHidden() is not trim for box in view._trim_boxes)
+            assert view._trim_reason.isHidden()
+        finally:
+            _cleanup(view)

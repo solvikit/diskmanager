@@ -658,6 +658,10 @@ def test_disk_card_rescue_btn_flash_only(qapp):
     flash.action_requested.connect(lambda p, a: got.append((p, a)))
     btn.click()
     assert got == [("/dev/sdb", "rescue_files")]
+    image = flash.findChild(QPushButton, "cardImageBtn")
+    assert not image.isHidden()
+    image.click()
+    assert got[-1] == ("/dev/sdb", "backup_now")
     flash.deleteLater()
 
     hdd = DiskCard(DeviceSnapshot(
@@ -665,6 +669,7 @@ def test_disk_card_rescue_btn_flash_only(qapp):
         health_status="Good"))
     btn2 = hdd.findChild(QPushButton, "cardRescueBtn")
     assert btn2 is not None and btn2.isHidden()
+    assert hdd.findChild(QPushButton, "cardImageBtn").isHidden()
     hdd.deleteLater()
 
 

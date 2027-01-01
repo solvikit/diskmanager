@@ -226,6 +226,7 @@ class DiskCard(QFrame):
             self._media_lbl.setStyleSheet(
                 f"font-size: 11px; color: {color}; padding-left: 8px;")
         self._rescue_btn.setVisible(snap.device_type == "Flash")
+        self._image_btn.setVisible(snap.device_type == "Flash")
 
         self._cta.setText(cta)
         backup_cta = self._action_key in (
@@ -363,6 +364,14 @@ class DiskCard(QFrame):
         )
         self._rescue_btn.hide()
         left_col.addWidget(self._rescue_btn)
+        self._image_btn = QPushButton(_("Снять образ"))
+        self._image_btn.setObjectName("cardImageBtn")
+        self._image_btn.setStyleSheet(secondary_button_qss(font_size=11))
+        self._image_btn.clicked.connect(
+            lambda: self.action_requested.emit(self._path, "backup_now")
+        )
+        self._image_btn.hide()
+        left_col.addWidget(self._image_btn)
         # Последней: «Подробности» на всех карточках стоят внизу, в одном месте.
         left_col.addWidget(self._details_btn)
         btn_row.addLayout(left_col)

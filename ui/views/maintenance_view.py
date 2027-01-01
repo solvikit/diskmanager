@@ -415,8 +415,10 @@ class MaintenanceView(QWidget):
         self._usb_banner.setVisible(bool(caps and caps.via_usb))
         self._power_box.setVisible(is_hdd)
         self._surface_box.setVisible(is_hdd)
+        # Флешке и карте без поддержки TRIM показывать нечего; у SSD остаётся причина.
+        show_trim = is_flash and (kind != "usb_flash" or caps.trim.available)
         for box in self._trim_boxes:
-            box.setVisible(is_flash)
+            box.setVisible(show_trim)
         self._trim_reason.setVisible(False)
         self._fw_box.setVisible(kind in ("ssd", "nvme"))
 
@@ -442,7 +444,7 @@ class MaintenanceView(QWidget):
         # он показывает совет переподключить кабель.
         self._btn_reset.setEnabled(
             caps.controller_reset.available or caps.via_usb)
-        if is_flash:
+        if show_trim:
             self._apply_capability(
                 caps.trim,
                 [self._mp_box, self._ctrl_box, self._auto_box],

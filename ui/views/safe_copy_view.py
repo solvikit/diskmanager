@@ -14,17 +14,21 @@ Implements TODO 8.5 Recovery UI:
 from __future__ import annotations
 
 import logging
+import re
+import shutil
 import textwrap
 import threading
+from datetime import date
 from typing import Optional
 from pathlib import Path
 import time
 
-from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal, pyqtSlot
+from PyQt6.QtCore import Qt, QStorageInfo, QThread, QTimer, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QColor, QFont
 from PyQt6.QtWidgets import (
     QCheckBox,
     QComboBox,
+    QFileDialog,
     QFrame,
     QGroupBox,
     QHBoxLayout,
@@ -33,6 +37,7 @@ from PyQt6.QtWidgets import (
     QMessageBox,
     QProgressBar,
     QPushButton,
+    QRadioButton,
     QScrollArea,
     QSpinBox,
     QSizePolicy,
@@ -45,9 +50,11 @@ from ui.theme_helpers import themed, primary_button_qss
 from core.device_state_store import DeviceStateStore, DeviceSnapshot
 from core.health_gatekeeper import health_label
 from core.i18n import _
-from core.mount_guard import get_mount_points
+from core.media_identity import connection_id, media_mark, media_state
+from core.mount_guard import get_mount_points, udisksctl_error
 from core.privileged_helper import recovery_precheck_via_helper
 from core.recovery_manager import (
+    _get_device_meta,
     RecoveryManager,
     RecoveryRequest,
     RecoveryState,
@@ -63,6 +70,7 @@ from core.recovery_tuning import (
     get_all_profiles,
     get_profile_info,
 )
+from ui.widgets.folder_dialog import writable_mounts
 from ui.widgets.message_box import question as _confirm_q
 from ui.widgets.message_box import critical as _crit_q, warning as _warn_q
 
@@ -74,14 +82,24 @@ class _PrecheckWorker(QThread):
 
     finished = pyqtSignal(dict)   # raw helper result dict
 
-    def __init__(self, source: str, destination: str, *, tool: str = "ddrescue", helper_path=None):
+    def __init__(self, source: str, destination: str, *, tool: str = "ddrescue", helper_path=None,
+                 unmount=()):
         super().__init__()
         self._source = source
         self._destination = destination
         self._tool = tool
         self._helper_path = helper_path
+        self._unmount = unmount      # разделы источника, согласие уже получено
 
     def run(self):
+        for part in self._unmount:
+            error = udisksctl_error("unmount", part)
+            if error:
+                self.finished.emit({"ok": False, "blockers": [
+                    _("Не удалось отключить {part}. Закройте окна и программы, "
+                      "которые его используют, и повторите.").format(part=part)
+                    + f"\n{error}"]})
+                return
         try:
             result = recovery_precheck_via_helper(
                 self._source,
@@ -125,6 +143,7 @@ class SafeCopyView(QWidget):
     # releases the flag, the helper-side process check arbitrates whether
     # a vanished-but-alive process still blocks the reset wizard.
     recovery_active_changed = pyqtSignal(bool)
+    _volume_probed = pyqtSignal(str, str, object)
 
     def __init__(
         self,
@@ -154,6 +173,7 @@ class SafeCopyView(QWidget):
         self._session_serials: dict = {"source_serial": "",
                                        "destination_serial": ""}
         self._last_dst: Optional[str] = None
+        self._last_src: Optional[str] = None
         self._mount_cache: dict = {}  # dst -> (monotonic_ts, mounted)
         # dst -> (monotonic_ts, is_system); TTL-cached so get_mount_points
         # does not run a subprocess on every destination-list rebuild
@@ -165,6 +185,13 @@ class SafeCopyView(QWidget):
         self._mount_timer.setInterval(400)
         self._mount_timer.timeout.connect(self._apply_mount_check)
         self._mount_checked.connect(self._on_mount_result)
+        self._volumes: dict = {}       # папка -> (подпись, путь файла, причина отказа)
+        self._probing: set = set()     # папки, чей диск ещё не ответил
+        self._volume_probed.connect(self._on_volume_probed)
+        self._created_image: Optional[Path] = None
+        self._new_image_confirmed = False
+        self._media_states: dict = {}
+        self._session_media: dict = {}
 
         self._build_ui()
         if self._expert_gate is not None:
@@ -232,8 +259,17 @@ class SafeCopyView(QWidget):
         layout = QVBoxLayout(box)
         layout.setSpacing(6)
 
+        self._rb_file = QRadioButton(
+            _("Сохранить в файл (на дисках ничего не стирается)"))
+        self._rb_disk = QRadioButton(
+            _("Сделать другой диск точной копией (он будет стёрт целиком)"))
+        self._rb_disk.setChecked(True)
+        layout.addWidget(self._rb_file)
+        layout.addWidget(self._rb_disk)
+
         # Подпись отдельной строкой: списку нужна вся ширина под длинное название.
-        layout.addWidget(QLabel(f"<b>{_('Назначение (другой диск или файл образа):')}</b>"))
+        self._dst_caption = QLabel()
+        layout.addWidget(self._dst_caption)
         dst_row = QHBoxLayout()
         self._dst_combo = QComboBox()
         self._dst_combo.setMinimumWidth(220)
@@ -241,9 +277,16 @@ class SafeCopyView(QWidget):
         self._dst_combo.currentIndexChanged.connect(self._on_dest_changed)
         self._dst_combo.editTextChanged.connect(self._on_dest_changed)
         dst_row.addWidget(self._dst_combo, 1)
+        self._btn_image = QPushButton(_("Файл образа…"))
+        self._btn_image.setToolTip(_("Выбрать, в какой файл сохранить копию"))
+        self._btn_image.clicked.connect(self._choose_image_file)
+        dst_row.addWidget(self._btn_image)
         layout.addLayout(dst_row)
+        self._rb_file.toggled.connect(self._on_dest_mode_changed)
+        self._refresh_dest_mode()
 
         self._dst_info = QLabel("—")
+        self._dst_info.setWordWrap(True)
         self._dst_info.setStyleSheet(themed("color: #555; font-size: 11px; margin-left: 16px;"))
         layout.addWidget(self._dst_info)
 
@@ -299,7 +342,7 @@ class SafeCopyView(QWidget):
         layout = QVBoxLayout(box)
         layout.setSpacing(8)
 
-        warn = QLabel(
+        self._danger_label = warn = QLabel(
             _("⚠  <b>ВНИМАНИЕ — ДЕСТРУКТИВНАЯ ОПЕРАЦИЯ</b><br>"
             "Источник может деградировать или полностью отказать в процессе копирования.<br>"
             "Операция доступна только в <b>Ручном режиме</b> и требует подтверждения.")
@@ -313,19 +356,18 @@ class SafeCopyView(QWidget):
 
         self._dst_destroy_label = QLabel("")
         self._dst_destroy_label.setWordWrap(True)
-        self._dst_destroy_label.setStyleSheet(themed(
-            "color: #7b241c; font-size: 12px; font-weight: bold; background: #fdedec;"
-            " border: 1px solid #e6b0aa; border-radius: 4px; padding: 6px;"
-        ))
         self._dst_destroy_label.setVisible(False)
         layout.addWidget(self._dst_destroy_label)
 
         # QCheckBox сам не переносит строки, а фраза шире окна 900 px.
-        self._chk_risk = QCheckBox(textwrap.fill(
-            _("Я понимаю, что источник может деградировать, а данные на назначении будут уничтожены"),
-            70))
+        self._chk_risk = QCheckBox()
         self._chk_risk.stateChanged.connect(self._update_controls_state)
         layout.addWidget(self._chk_risk)
+
+        self._full_confirm = QWidget()
+        full = QVBoxLayout(self._full_confirm)
+        full.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self._full_confirm)
 
         row2 = QHBoxLayout()
         row2.addWidget(QLabel(f"{_('Введите слово')} <b>RECOVER</b>:"))
@@ -335,7 +377,7 @@ class SafeCopyView(QWidget):
         self._recover_input.textChanged.connect(self._update_controls_state)
         row2.addWidget(self._recover_input)
         row2.addStretch()
-        layout.addLayout(row2)
+        full.addLayout(row2)
 
         row3 = QHBoxLayout()
         row3.addWidget(QLabel(f"{_('Введите серийный номер')} <b>{_('источника')}</b>:"))
@@ -345,7 +387,7 @@ class SafeCopyView(QWidget):
         self._serial_input.textChanged.connect(self._update_controls_state)
         row3.addWidget(self._serial_input)
         row3.addStretch()
-        layout.addLayout(row3)
+        full.addLayout(row3)
 
         btn_row = QHBoxLayout()
         btn_row.setSpacing(10)
@@ -386,22 +428,30 @@ class SafeCopyView(QWidget):
 
         self._progress_bar = QProgressBar()
         self._progress_bar.setRange(0, 1000)
-        self._progress_bar.setValue(0)
-        self._progress_bar.setFormat("%v‰")
         layout.addWidget(self._progress_bar)
 
         stats_row = QHBoxLayout()
-        self._lbl_rescued = self._stat_label(f"{_('Восстановлено')}: —")
-        self._lbl_rate = self._stat_label(f"{_('Скорость')}: —")
-        self._lbl_bad = self._stat_label(f"{_('Плохих секторов')}: —")
-        self._lbl_errors = self._stat_label(f"{_('Ошибок чтения')}: —")
-        self._lbl_eta = self._stat_label(f"{_('Осталось')}: —")
+        self._lbl_rescued = self._stat_label("")
+        self._lbl_rate = self._stat_label("")
+        self._lbl_bad = self._stat_label("")
+        self._lbl_errors = self._stat_label("")
+        self._lbl_eta = self._stat_label("")
+        self._reset_progress()
         for lbl in (self._lbl_rescued, self._lbl_rate, self._lbl_bad,
                     self._lbl_errors, self._lbl_eta):
             stats_row.addWidget(lbl)
         layout.addLayout(stats_row)
 
         return box
+
+    def _reset_progress(self) -> None:
+        self._progress_bar.setValue(0)
+        self._progress_bar.setFormat("%p%")
+        self._lbl_rescued.setText(f"{_('Восстановлено')}: —")
+        self._lbl_rate.setText(f"{_('Скорость')}: —")
+        self._lbl_bad.setText(f"{_('Плохих секторов')}: —")
+        self._lbl_errors.setText(f"{_('Ошибок чтения')}: —")
+        self._lbl_eta.setText(f"{_('Осталось')}: —")
 
     def _build_report_box(self) -> QGroupBox:
         box = QGroupBox(_("Итоговый отчёт"))
@@ -528,8 +578,10 @@ class SafeCopyView(QWidget):
         Covers: источник, системный диск (MountEntry.is_system),
         диск меньше источника (capacity_bytes из DeviceSnapshot).
         """
-        if not dst_path or not dst_path.startswith("/dev/"):
+        if not dst_path:
             return ""
+        if not dst_path.startswith("/dev/"):
+            return self._image_unavailable_reason(dst_path, src_path)
         src = src_path if src_path is not None else self._src_combo.currentData()
         if dst_path == src:
             return _("это источник — нельзя")
@@ -550,6 +602,89 @@ class SafeCopyView(QWidget):
             )
         return ""
 
+    def _image_unavailable_reason(self, path: str, src_path: Optional[str]) -> str:
+        """Образ занимает столько же, сколько весь источник."""
+        src = src_path if src_path is not None else self._src_combo.currentData()
+        snap = self._store.device(src) if src else None
+        if snap is None or not snap.capacity_bytes:
+            return ""
+        try:
+            # Место старого образа не засчитываем: на Btrfs его может держать снимок.
+            free = shutil.disk_usage(Path(path).parent).free
+        except OSError:
+            return ""    # папку ещё не дописали — скажет предварительная проверка
+        if free < snap.capacity_bytes:
+            return _("мало места: нужно {size}").format(
+                size=self._fmt_size(snap.capacity_bytes))
+        fs = bytes(QStorageInfo(str(Path(path).parent)).fileSystemType())
+        if fs == b"vfat" and snap.capacity_bytes >= 4 * 1024**3:
+            return _("FAT32 не хранит файлы больше 4 ГБ")
+        return ""
+
+    def _probe_volumes(self) -> None:
+        """Опросить домашнюю папку и подключённые тома — каждый в своём
+        потоке: диск, который не отвечает, не должен подвесить окно.
+
+        Флешки и карты в список не берём: на них файл кладут кнопкой."""
+        src = self._src_combo.currentData()
+        self._volumes = {}
+        if not src or self._session_open():
+            return
+        skip = [s.path for s in self._store.all_devices()
+                if s.path == src or s.device_type == "Flash"]
+
+        def _skip(dev: str) -> bool:
+            return any(re.fullmatch(re.escape(d) + r"p?\d*", dev) for d in skip)
+
+        stem = f"{Path(src).name}_{date.today().isoformat()}"
+        home = str(Path.home())
+        for folder in (home, *writable_mounts(_skip)):
+            self._volumes[folder] = None      # держит порядок списка
+            if folder in self._probing:
+                continue
+            self._probing.add(folder)
+            title = _("Домашняя папка") if folder == home else Path(folder).name
+            threading.Thread(target=self._probe_volume, daemon=True,
+                             args=(src, folder, title, stem)).start()
+
+    def _probe_volume(self, src: str, folder: str, title: str, stem: str) -> None:
+        found = None
+        try:
+            label = _("{name} — свободно {size}").format(
+                name=title, size=self._fmt_size(shutil.disk_usage(folder).free))
+            target, n = Path(folder) / f"{stem}.img", 2
+            while target.exists():
+                target, n = Path(folder) / f"{stem}_{n}.img", n + 1
+            found = (label, str(target),
+                     self._image_unavailable_reason(str(target), src))
+        except OSError as exc:
+            logger.info("SafeCopyView: том не опрошен: %s", type(exc).__name__)
+        try:
+            self._volume_probed.emit(src, folder, found)
+        except RuntimeError:       # окно уже закрыто
+            pass
+
+    def _on_volume_probed(self, src: str, folder: str, found) -> None:
+        self._probing.discard(folder)
+        if folder not in self._volumes:
+            return
+        if src != self._src_combo.currentData():
+            self._probe_volumes()      # пока ждали, источник сменили
+            return
+        self._volumes[folder] = found
+        if self._rb_file.isChecked():
+            self._repopulate_dst_combo()
+
+    def _choose_image_file(self) -> None:
+        name = Path(self._src_combo.currentData() or "disk").name
+        path, _flt = QFileDialog.getSaveFileName(
+            self, _("Файл образа"),
+            (self._dst_target() if self._dst_target().startswith("/")
+             else str(Path.home() / f"{name}_{date.today().isoformat()}.img")),
+            _("Образы дисков (*.img *.dd *.raw *.ima);;Все файлы (*)"))
+        if path:
+            self._dst_combo.setEditText(path)
+
     def _repopulate_dst_combo(self, keep=None) -> None:
         """Rebuild destination list, excluding the selected source device (U8).
 
@@ -561,14 +696,18 @@ class SafeCopyView(QWidget):
             keep = self._dst_target()
         self._dst_combo.blockSignals(True)
         self._dst_combo.clear()
-        for snap in self._store.all_devices():
-            if snap.path == src:
-                continue  # source disk can never be the destination
-            label = f"{snap.model} ({snap.path})" if snap.model else snap.path
-            reason = self._dst_unavailable_reason(snap.path, src)
+        if self._rb_file.isChecked():
+            choices = [v for v in self._volumes.values() if v]
+        else:
+            choices = [
+                (f"{snap.model} ({snap.path})" if snap.model else snap.path,
+                 snap.path, self._dst_unavailable_reason(snap.path, src))
+                for snap in self._store.all_devices()
+                if snap.path != src]  # source disk can never be the destination
+        for label, target, reason in choices:
             if reason:
                 label = f"{label} · {reason}"
-            self._dst_combo.addItem(label, snap.path)
+            self._dst_combo.addItem(label, target)
             if reason:
                 idx = self._dst_combo.count() - 1
                 item = self._dst_combo.model().item(idx)
@@ -584,7 +723,15 @@ class SafeCopyView(QWidget):
             if not restored and keep != src:
                 # manually typed file/image path — preserve it
                 self._dst_combo.setEditText(keep)
+        elif self._rb_file.isChecked() or self._is_flash(src):
+            # Место выбирает человек, сам диск не подставляется.
+            self._dst_combo.setCurrentIndex(-1)
+            self._dst_combo.clearEditText()
         self._dst_combo.blockSignals(False)
+
+    def _is_flash(self, path: Optional[str]) -> bool:
+        snap = self._store.device(path) if path else None
+        return snap is not None and snap.device_type == "Flash"
 
     def _on_source_changed(self, _unused=None) -> None:
         path = self._src_combo.currentData()
@@ -594,8 +741,76 @@ class SafeCopyView(QWidget):
         if snap and snap.serial:
             self._serial_input.setPlaceholderText(_("Ожидается: {t}").format(t=snap.serial))
         # Source can never be the destination (U8)
-        self._repopulate_dst_combo()
+        changed, self._last_src = path != self._last_src, path
+        keep = None
+        if changed and self._is_flash(path) and not self._rb_file.isChecked():
+            # Карту обычно копируют в файл; вписанный путь сохраняем.
+            keep = self._dst_target()
+            keep = "" if keep.startswith("/dev/") else keep
+            self._rb_file.blockSignals(True)
+            self._rb_file.setChecked(True)
+            self._rb_file.blockSignals(False)
+            self._refresh_dest_mode()
+        elif changed and self._rb_file.isChecked() and self._dst_from_list():
+            keep = ""    # имя файла из списка составлено для прежнего источника
+        if changed and self._rb_file.isChecked():
+            self._probe_volumes()
+        self._repopulate_dst_combo(keep=keep)
         self._on_dest_changed()
+
+    def _on_dest_mode_changed(self, _unused=None) -> None:
+        self._refresh_dest_mode()
+        if self._rb_file.isChecked():
+            self._probe_volumes()
+        self._repopulate_dst_combo(keep="")
+        if self._rb_disk.isChecked():
+            # Диск, который будет стёрт, человек выбирает сам.
+            self._dst_combo.setCurrentIndex(-1)
+            self._dst_combo.clearEditText()
+        self._on_dest_changed()
+
+    def _refresh_dest_mode(self) -> None:
+        to_file = self._rb_file.isChecked()
+        caption = (_("На какой диск положить файл:") if to_file
+                   else _("Какой диск стереть и сделать копией:"))
+        self._dst_caption.setText(f"<b>{caption}</b>")
+        self._dst_combo.lineEdit().setPlaceholderText(
+            _("Выберите из списка"))
+        self._btn_image.setVisible(to_file)
+
+    def _dst_from_list(self) -> bool:
+        idx = self._dst_combo.currentIndex()
+        return idx >= 0 and self._dst_combo.itemText(idx) == self._dst_combo.currentText()
+
+    def _needs_full_confirm(self, dst: str) -> bool:
+        """Слово RECOVER и серийный номер — когда что-то будет стёрто:
+        диск целиком или уже существующий файл."""
+        if not dst:
+            return not self._rb_file.isChecked()
+        if dst.startswith("/dev/"):
+            return True
+        try:
+            return (Path(dst).exists()
+                    or str(Path(dst).resolve()).startswith("/dev/"))
+        except (OSError, RuntimeError, ValueError):
+            return True
+
+    def _refresh_confirm(self) -> None:
+        if self._session_open():
+            return    # идущая копия уже создала файл — подтверждать нечего
+        full = self._needs_full_confirm(self._dst_target())
+        self._danger_label.setVisible(full)
+        self._full_confirm.setVisible(full)
+        self._dst_destroy_label.setStyleSheet(themed(
+            "color: #7b241c; font-size: 12px; font-weight: bold; background: #fdedec;"
+            " border: 1px solid #e6b0aa; border-radius: 4px; padding: 6px;"
+            if full else
+            "color: #1e8449; font-size: 12px; background: #eafaf1;"
+            " border: 1px solid #1e8449; border-radius: 4px; padding: 6px;"
+        ))
+        self._chk_risk.setText(textwrap.fill(
+            _("Я понимаю, что источник может деградировать, а данные на назначении будут уничтожены")
+            if full else _("Источник и место для файла выбраны верно"), 70))
 
     def _dst_target(self) -> str:
         """Actual destination: item data when the text matches an item, else typed text."""
@@ -620,6 +835,8 @@ class SafeCopyView(QWidget):
             self._dst_info.setText(f"⛔ {_('Источник и назначение совпадают')}")
         elif path and (reason := self._dst_unavailable_reason(path)):
             self._dst_info.setText(f"⛔ {reason}")
+        elif path and not path.startswith("/dev/"):
+            self._dst_info.setText(path)
         else:
             self._dst_info.setText(self._device_info_text(snap))
         self._refresh_destroy_label()
@@ -634,10 +851,11 @@ class SafeCopyView(QWidget):
             self._pending_mount_dst = None
             return
         if not dst.startswith("/dev/"):
-            self._dst_destroy_label.setText(
-                f"💾 {_('Образ будет записан в файл:')} {dst} — "
-                f"{_('данные на дисках не изменятся.')}"
-            )
+            text = (f"💾 {_('Образ будет записан в файл:')} {dst} — "
+                    f"{_('данные на дисках не изменятся.')}")
+            if not self._session_open() and Path(dst).exists():
+                text = f"⚠ {_('Такой файл уже есть и будет заменён:')} {dst}"
+            self._dst_destroy_label.setText(text)
             self._dst_destroy_label.setVisible(True)
             self._mount_timer.stop()
             self._pending_mount_dst = None
@@ -698,6 +916,8 @@ class SafeCopyView(QWidget):
             RecoveryState.IDLE, RecoveryState.COMPLETED, RecoveryState.FAILED
         ):
             self._refresh_destroy_label()
+            if self._rb_file.isChecked():
+                self._probe_volumes()      # место и список томов могли измениться
 
     def _on_mount_result(self, seq: int, dst: str, mounted) -> None:
         if seq != self._mount_seq:
@@ -762,7 +982,7 @@ class SafeCopyView(QWidget):
         triple = self._app_cfg.triple_confirmation if self._app_cfg is not None else True
         if not self._chk_risk.isChecked():
             return False
-        if triple:
+        if triple and self._needs_full_confirm(self._dst_target()):
             if self._recover_input.text().strip() != "RECOVER":
                 return False
             src_path = self._src_combo.currentData()
@@ -774,6 +994,7 @@ class SafeCopyView(QWidget):
         return True
 
     def _update_controls_state(self, _unused=None) -> None:
+        self._refresh_confirm()
         is_manual = self._is_manual_mode()
         is_idle = self._current_state in (RecoveryState.IDLE, RecoveryState.FAILED,
                                           RecoveryState.COMPLETED)
@@ -796,8 +1017,8 @@ class SafeCopyView(QWidget):
 
         # Confirmation widgets: only editable when idle
         for w in (self._chk_risk, self._recover_input, self._serial_input,
-                  self._src_combo, self._dst_combo,
-                  self._profile_combo):
+                  self._src_combo, self._dst_combo, self._btn_image,
+                  self._rb_file, self._rb_disk, self._profile_combo):
             w.setEnabled(is_idle and is_manual)
 
     # ------------------------------------------------------------------
@@ -835,10 +1056,26 @@ class SafeCopyView(QWidget):
         selected_profile = self._profile_combo.currentData() or "balanced"
         src_snap = self._store.device(src)
         dst_snap = self._store.device(dst) if dst.startswith("/dev/") else None
+        # Серийник — из lsblk, как у helper'а: SMART за картридером или
+        # USB-переходником называет другой номер того же диска.
         self._session_serials = {
-            "source_serial": (src_snap.serial or "") if src_snap else "",
-            "destination_serial": (dst_snap.serial or "") if dst_snap else "",
+            "source_serial": _get_device_meta(src)["serial"],
+            "destination_serial": _get_device_meta(dst)["serial"] if dst_snap else "",
         }
+        # Тот ли это диск, который показан на экране, решает метка подключения.
+        self._media_states = {
+            snap.path: snap.media_state or media_state(snap.path)
+            for snap in (src_snap, dst_snap) if snap is not None}
+        # Для «Продолжить»: серийник ридера или переходника один на все носители.
+        self._session_media = {
+            "source_smart_serial": (src_snap.serial or "") if src_snap else "",
+            "destination_smart_serial": (dst_snap.serial or "") if dst_snap else "",
+            "source_mark": media_mark(src),
+            "source_connection": connection_id(src),
+            "destination_connection": connection_id(dst) if dst_snap else "",
+        }
+        if self._refuse_swapped_disk():
+            return
         req = RecoveryRequest(
             source_device=src,
             destination_target=dst,
@@ -849,23 +1086,59 @@ class SafeCopyView(QWidget):
             max_retries=self._retries_spin.value(),
             expected_dst_serial=self._session_serials["destination_serial"],
             expected_src_serial=self._session_serials["source_serial"],
+            expected_src_state=self._media_states.get(src, ""),
+            expected_dst_state=self._media_states.get(dst, ""),
         )
         # Запоминаем выбранный лимит повторов для записи сессии —
         # resume без него молча откатил бы override (-1 → по профилю).
         self._session_max_retries = req.max_retries
         self._session_tool = req.tool.value
 
+        self._new_image_confirmed = not self._needs_full_confirm(dst)
+
+        # Открытый в системе источник копировать нельзя: спрашиваем до пароля.
+        # Вопрос — после запоминания серийников и «файл новый»: пока он открыт,
+        # диск могут подменить, а файл создать.
+        # Системный диск не отключаем — о нём скажет предварительная проверка.
+        mounts = get_mount_points(src)
+        unmount = []
+        if mounts and not any(m.is_system for m in mounts):
+            places = "\n".join(m.mountpoint for m in mounts)
+            if _confirm_q(
+                self, _("Диск открыт в системе"),
+                _("Перед копированием его нужно отключить. Файлы на нём не "
+                  "изменятся, вынимать его не надо.\n\n{places}\n\n"
+                  "Отключить и продолжить?").format(places=places),
+            ) != QMessageBox.StandardButton.Yes:
+                return
+            unmount = sorted({m.device for m in mounts})
+
         # Run precheck via helper (async — does not block GUI thread)
         self._pending_req = req
         self._pending_report_dir = report_dir
+        self._reset_progress()
         self._phase_label.setText(f"{_('Фаза')}: {_('Предварительная проверка…')}")
         self._btn_start.setEnabled(False)
 
         self._precheck_worker = _PrecheckWorker(
-            src, dst, tool=RecoveryTool.DDRESCUE.value, helper_path=self._helper_path
+            src, dst, tool=RecoveryTool.DDRESCUE.value, helper_path=self._helper_path,
+            unmount=unmount,
         )
         self._precheck_worker.finished.connect(self._on_precheck_done)
         self._precheck_worker.start()
+
+    def _refuse_swapped_disk(self) -> bool:
+        """Диск отключали или заменили после показа на экране — отказ."""
+        for dev, state in self._media_states.items():
+            if media_state(dev) != state:
+                logger.warning("SafeCopyView: media changed on %s — start refused", dev)
+                _crit_q(
+                    self, _("Диск изменился"),
+                    _("Диск {dev} отключали или заменили. Нажмите «Обновить "
+                      "данные», проверьте выбор и запустите копирование "
+                      "заново.").format(dev=dev))
+                return True
+        return False
 
     @pyqtSlot(dict)
     def _on_precheck_done(self, result: dict) -> None:
@@ -898,6 +1171,11 @@ class SafeCopyView(QWidget):
             if warnings:
                 msg += f"\n\n{_('Предупреждения:')}\n" + "\n".join(f"• {w}" for w in warnings)
             _crit_q(self, _("Ошибка precheck"), msg)
+            self._phase_label.setText(f"{_('Фаза')}: {_('Ошибка precheck')}")
+            self._update_controls_state()
+            return
+
+        if self._refuse_swapped_disk():
             self._phase_label.setText(f"{_('Фаза')}: {_('Ошибка precheck')}")
             self._update_controls_state()
             return
@@ -961,6 +1239,26 @@ class SafeCopyView(QWidget):
                 import dataclasses
                 req = dataclasses.replace(req, expected_dst_serial=fresh_dst)
 
+        # Короткое подтверждение дано на НОВЫЙ файл: создаём его сами с O_EXCL.
+        # Появился за время проверки и ввода пароля — чужой файл не затираем.
+        self._created_image = None
+        if self._new_image_confirmed:
+            image = Path(req.destination_target)
+            try:
+                image.touch(mode=0o600, exist_ok=False)
+                self._created_image = image
+            except FileExistsError:
+                _crit_q(self, _("Ошибка"),
+                        _("Файл с таким именем только что появился. Он не тронут, "
+                          "копирование не начато: выберите другое имя.")
+                        + f"\n\n{image}")
+                self._phase_label.setText(f"{_('Фаза')}: {_('Ошибка precheck')}")
+                self._on_dest_changed()
+                return
+            except OSError as exc:      # нет прав у пользователя — создаст помощник
+                logger.info("SafeCopyView: файл образа создаст помощник: %s",
+                            type(exc).__name__)
+
         # Precheck passed — launch recovery
         self._manager = RecoveryManager(
             report_dir=report_dir,
@@ -1005,6 +1303,14 @@ class SafeCopyView(QWidget):
 
     @pyqtSlot(object)
     def _on_state_changed(self, state: RecoveryState) -> None:
+        if state is RecoveryState.FAILED and self._created_image is not None:
+            # Копия не началась (например, пароль не ввели) — пустой файл убираем.
+            try:
+                if self._created_image.stat().st_size == 0:
+                    self._created_image.unlink()
+            except OSError:
+                pass
+            self._created_image = None
         prev = self._current_state
         self._current_state = state
         label = _phase_label(state)
@@ -1046,7 +1352,10 @@ class SafeCopyView(QWidget):
                 return f"{bps/1e6:.1f} MB/s"
             return f"{bps/1e3:.0f} KB/s"
 
-        self._lbl_rescued.setText(f"{_('Восстановлено')}: {fmt_bytes(progress.rescued_bytes)}")
+        done = fmt_bytes(progress.rescued_bytes)
+        if progress.total_bytes:
+            done += f" / {fmt_bytes(progress.total_bytes)}"
+        self._lbl_rescued.setText(f"{_('Восстановлено')}: {done}")
         self._lbl_rate.setText(f"{_('Скорость')}: {fmt_rate(progress.current_rate_bps)}")
         self._lbl_bad.setText(f"{_('Плохих секторов')}: {fmt_bytes(progress.bad_sector_bytes)}")
         self._lbl_errors.setText(f"{_('Ошибок чтения')}: {progress.read_errors}")
@@ -1114,6 +1423,7 @@ class SafeCopyView(QWidget):
                 "source_serial": self._session_serials.get("source_serial", ""),
                 "destination_serial": self._session_serials.get(
                     "destination_serial", ""),
+                **self._session_media,
                 "profile": req.profile,
                 "max_retries": req.max_retries,
                 "tool": req.tool.value,
@@ -1155,6 +1465,7 @@ class SafeCopyView(QWidget):
                 "source_serial": self._session_serials.get("source_serial", ""),
                 "destination_serial": self._session_serials.get(
                     "destination_serial", ""),
+                **self._session_media,
                 "profile": getattr(summary, 'profile', 'unknown'),
                 "max_retries": getattr(self, "_session_max_retries", -1),
                 "tool": getattr(self, "_session_tool", "")

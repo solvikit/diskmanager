@@ -152,6 +152,8 @@ class RecoveryRequest:
     expected_src_serial: str = ""    # S/N источника при старте — иначе
                                      # замена диска на пути источника
                                      # смешает чужие данные с mapfile
+    expected_src_state: str = ""     # core.media_identity.media_state: серийник
+    expected_dst_state: str = ""     # ридера один на все карты
     expected_image_dev: Optional[int] = None   # st_dev файла-образа —
     expected_image_ino: Optional[int] = None   # st_ino при записи сессии:
                                      # подмена образа файлом той же длины
@@ -182,6 +184,7 @@ class RecoveryProgress:
     average_rate_bps: float
     remaining_seconds: Optional[int]
     active_phase: str
+    total_bytes: int = 0
 
 
 @dataclass
@@ -625,6 +628,23 @@ def mapfile_max_rescued_end(mapfile: str) -> Optional[int]:
         if parts[2].startswith("+"):
             max_end = max(max_end, pos + size)
     return max_end
+
+
+def mapfile_totals(mapfile: str) -> Optional[tuple[int, int, int, int]]:
+    """(спасено, не прочиталось, участков, не пробовали) в байтах по mapfile.
+    None — файл не прочитан или в нём нет ни одного участка."""
+    try:
+        text = Path(mapfile).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    blocks = re.findall(
+        r"^0x[0-9A-Fa-f]+\s+(0x[0-9A-Fa-f]+)\s+([?*/+-])\s*$", text, re.M)
+    if not blocks:
+        return None
+    sizes = [(int(size, 16), status) for size, status in blocks]
+    bad = [size for size, status in sizes if status in "*/-"]
+    return (sum(s for s, st in sizes if st == "+"), sum(bad), len(bad),
+            sum(s for s, st in sizes if st == "?"))
 
 
 # FS_IOC_GETFSUUID — _IOR(0x15, 0, struct fsuuid2), Linux >= 6.8:

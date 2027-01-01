@@ -877,6 +877,42 @@ class TestResumeExpectedIdentity:
         # Идентичность прошла — упали уже на отсутствующем бинаре.
         assert payload.get("error") == "tool_not_found"
 
+    def test_media_change_behind_same_serial_refused(self):
+        """Ридер отдаёт один серийник на все карты — решает метка подключения."""
+        meta = self._lsblk_meta({
+            "/dev/sda": {"model": "M1", "serial": "SN-A"},
+            "/dev/sdb": {"model": "M2", "serial": "SN-B"},
+        })
+        live = {"/dev/sda": "7-100", "/dev/sdb": "9-100"}
+        with (
+            patch.object(_helper, "_get_lsblk_meta", side_effect=meta),
+            patch.object(_helper, "_media_state", side_effect=live.get),
+            patch.object(_helper.subprocess, "Popen",
+                         side_effect=FileNotFoundError("ddrescue")) as popen,
+        ):
+            want = dict(expected_source_serial="SN-A",
+                        expected_destination_serial="SN-B",
+                        expected_source_state="7-100",
+                        expected_destination_state="9-100")
+            _rc, payload = self._run_resume(**want)
+            assert payload.get("error") == "tool_not_found"
+            argv = popen.call_args[0][0]
+            assert argv[argv.index("--expect-source-state") + 1] == "7-100"
+            assert argv[argv.index("--expect-destination-state") + 1] == "9-100"
+
+            popen.reset_mock()
+            live["/dev/sda"] = "8-100"
+            rc, payload = self._run_resume(**want)
+            assert rc == 2 and payload["error"] == "source_media_changed"
+            live.update({"/dev/sda": "7-100", "/dev/sdb": "10-100"})
+            rc, payload = self._run_resume(**want)
+            assert rc == 2 and payload["error"] == "destination_media_changed"
+            assert _helper._cmd_recovery_run(
+                tool="ddrescue", source="/dev/sda", destination="/dev/sdb",
+                mapfile="/tmp/r.map", phase="FAST_COPY", profile="balanced",
+                max_retries=-1, logger=_make_logger(), **want) == 2
+            popen.assert_not_called()
+
     def test_no_expectations_keeps_old_behavior(self):
         """Без expect-* — прежнее поведение: serial не проверяется вовсе."""
         with patch.object(_helper.subprocess, "Popen",

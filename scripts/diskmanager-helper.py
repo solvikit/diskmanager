@@ -33,6 +33,7 @@ import errno
 import fcntl
 import importlib.util
 from datetime import datetime, timezone
+import hashlib
 import json
 import logging
 import mmap
@@ -705,6 +706,7 @@ _SAFE_IMAGE_DEST_PREFIXES = (
     "/home/",
     "/mnt/",
     "/media/",
+    "/run/media/",
     "/tmp/",
     "/var/tmp/",
 )
@@ -742,7 +744,9 @@ def _validate_destination(destination: str) -> tuple[bool, str]:
     parent_str = str(resolved.parent)
 
     # Extra guard: must not resolve into system directories
-    if any(resolved_str == pfx or resolved_str.startswith(pfx + "/") for pfx in _SYSTEM_PATH_PREFIXES):
+    if (not resolved_str.startswith("/run/media/")      # сюда подключают диски
+            and any(resolved_str == pfx or resolved_str.startswith(pfx + "/")
+                    for pfx in _SYSTEM_PATH_PREFIXES)):
         return False, "destination_in_system_path"
     if not any(parent_str.startswith(pfx) for pfx in _SAFE_IMAGE_DEST_PREFIXES):
         return False, "unsafe_destination_path"
@@ -756,6 +760,7 @@ def _verify_expected_device_identity(
     role: str,
     serial: str | None = None,
     model: str | None = None,
+    state: str | None = None,
 ) -> tuple[bool, str, str]:
     """Compare caller-expected serial/model against live lsblk metadata.
 
@@ -767,7 +772,7 @@ def _verify_expected_device_identity(
     """
     serial = (serial or "").strip() or None
     model = (model or "").strip() or None
-    if serial is None and model is None:
+    if serial is None and model is None and not state:
         return True, "", ""
     if not (isinstance(device, str) and device.startswith("/dev/")):
         return False, f"{role}_identity_not_applicable", ""
@@ -780,6 +785,9 @@ def _verify_expected_device_identity(
             return False, f"{role}_{field}_unknown", actual
         if actual != expected:
             return False, f"{role}_{field}_mismatch", actual
+    # Серийник картридера один на все карты: смену карты видно только по метке.
+    if state and _media_state(device) != state:
+        return False, f"{role}_media_changed", _media_state(device) or ""
     return True, "", ""
 
 
@@ -1030,6 +1038,8 @@ def _cmd_recovery_start(
     expected_source_model: str | None = None,
     expected_destination_serial: str | None = None,
     expected_destination_model: str | None = None,
+    expected_source_state: str | None = None,
+    expected_destination_state: str | None = None,
     expected_image_dev: int | None = None,
     expected_image_ino: int | None = None,
 ) -> int:
@@ -1052,13 +1062,14 @@ def _cmd_recovery_start(
     # Identity guard (mainly the resume path): a disk swapped on the same
     # /dev path since the session was recorded must not inherit the old
     # mapfile and get overwritten. Absent expectations keep old behavior.
-    for role, dev, serial, model in (
-        ("source", source, expected_source_serial, expected_source_model),
-        ("destination", destination,
-         expected_destination_serial, expected_destination_model),
+    for role, dev, serial, model, state in (
+        ("source", source, expected_source_serial,
+         expected_source_model, expected_source_state),
+        ("destination", destination, expected_destination_serial,
+         expected_destination_model, expected_destination_state),
     ):
         ok_id, err_id, actual = _verify_expected_device_identity(
-            dev, role=role, serial=serial, model=model)
+            dev, role=role, serial=serial, model=model, state=state)
         if not ok_id:
             logger.warning(
                 "recovery-start: %s on %s (actual=%r)", err_id, dev, actual)
@@ -1112,6 +1123,8 @@ def _cmd_recovery_start(
         ("--expect-source-model", expected_source_model),
         ("--expect-destination-serial", expected_destination_serial),
         ("--expect-destination-model", expected_destination_model),
+        ("--expect-source-state", expected_source_state),
+        ("--expect-destination-state", expected_destination_state),
         ("--expect-image-dev", expected_image_dev),
         ("--expect-image-ino", expected_image_ino),
     ):
@@ -1421,6 +1434,8 @@ def _cmd_recovery_resume(
     expected_source_model: str | None = None,
     expected_destination_serial: str | None = None,
     expected_destination_model: str | None = None,
+    expected_source_state: str | None = None,
+    expected_destination_state: str | None = None,
     expected_image_dev: int | None = None,
     expected_image_ino: int | None = None,
 ) -> int:
@@ -1439,6 +1454,8 @@ def _cmd_recovery_resume(
         expected_source_model=expected_source_model,
         expected_destination_serial=expected_destination_serial,
         expected_destination_model=expected_destination_model,
+        expected_source_state=expected_source_state,
+        expected_destination_state=expected_destination_state,
         expected_image_dev=expected_image_dev,
         expected_image_ino=expected_image_ino,
     )
@@ -2079,6 +2096,8 @@ def _cmd_recovery_run(
     expected_source_model: str | None = None,
     expected_destination_serial: str | None = None,
     expected_destination_model: str | None = None,
+    expected_source_state: str | None = None,
+    expected_destination_state: str | None = None,
     expected_image_dev: int | None = None,
     expected_image_ino: int | None = None,
 ) -> int:
@@ -2238,13 +2257,14 @@ def _cmd_recovery_run(
     # Identity guard: the same check recovery-start/resume ran — a direct
     # pkexec call must not bypass it, and the disk could have been swapped
     # between the start check and this spawn.
-    for role, dev, serial, model in (
-        ("source", source, expected_source_serial, expected_source_model),
-        ("destination", destination,
-         expected_destination_serial, expected_destination_model),
+    for role, dev, serial, model, state in (
+        ("source", source, expected_source_serial,
+         expected_source_model, expected_source_state),
+        ("destination", destination, expected_destination_serial,
+         expected_destination_model, expected_destination_state),
     ):
         ok_id, err_id, _actual = _verify_expected_device_identity(
-            dev, role=role, serial=serial, model=model)
+            dev, role=role, serial=serial, model=model, state=state)
         if not ok_id:
             logger.error("recovery-run: %s on %s — refused", err_id, dev)
             return 2
@@ -2338,15 +2358,14 @@ def _cmd_recovery_run(
             # to reassign a /dev/sdX node to a different disk, and op
             # locks do not stop a hotplug swap — refuse here rather than
             # apply the mapfile to a substituted device.
-            for role, dev, serial, model in (
-                ("source", source,
-                 expected_source_serial, expected_source_model),
-                ("destination", destination,
-                 expected_destination_serial,
-                 expected_destination_model),
+            for role, dev, serial, model, state in (
+                ("source", source, expected_source_serial,
+                 expected_source_model, expected_source_state),
+                ("destination", destination, expected_destination_serial,
+                 expected_destination_model, expected_destination_state),
             ):
                 ok_id, err_id, _actual = _verify_expected_device_identity(
-                    dev, role=role, serial=serial, model=model)
+                    dev, role=role, serial=serial, model=model, state=state)
                 if not ok_id:
                     logger.error(
                         "recovery-run: %s on %s after handshake — refused",
@@ -7427,8 +7446,10 @@ _PROBE_READ_DEADLINE_SEC = 15
 def _read_spots_direct(device: str, capacity: int, logical: int = 512):
     """1 МиБ (или весь носитель, если меньше) в начале, середине и конце —
     O_RDONLY|O_DIRECT: буферное чтение могло бы «подтвердить» данные из
-    страничного кэша, не спросив карту. True — прочитано, False — сбой
-    чтения, None — прямое чтение не поддержано."""
+    страничного кэша, не спросив карту. Каждое место читается дважды: ридер
+    бывает отдаёт разное, не сообщая об ошибке. True — прочитано, False —
+    сбой чтения, "differs" — чтения разошлись, None — прямое чтение не
+    поддержано."""
     span = min(1024 * 1024, capacity)
     span -= span % logical
     if span <= 0:
@@ -7440,8 +7461,9 @@ def _read_spots_direct(device: str, capacity: int, logical: int = 512):
     except OSError:
         return None
     buf = mmap.mmap(-1, span)             # выровнен по странице — подходит для O_DIRECT
+    seen: dict = {}
     try:
-        for off in sorted(offsets):
+        for off in sorted(offsets) * 2:
             try:
                 if os.preadv(fd, [buf], off) != span:
                     return False
@@ -7449,6 +7471,9 @@ def _read_spots_direct(device: str, capacity: int, logical: int = 512):
                 if exc.errno in (errno.EINVAL, errno.EOPNOTSUPP):
                     return None
                 return False
+            digest = hashlib.sha256(buf).digest()
+            if seen.setdefault(off, digest) != digest:
+                return "differs"
         return True
     finally:
         os.close(fd)
@@ -7487,7 +7512,8 @@ def _probe_read_bytes(device: str, capacity: int, logical: int = 512):
                 pass
         try:
             res = _read_spots_direct(device, capacity, logical)
-            os.write(w_fd, {True: b"1", False: b"0", None: b"?"}[res])
+            os.write(w_fd, {True: b"1", False: b"0", "differs": b"2",
+                            None: b"?"}[res])
         except BaseException:
             try:
                 os.write(w_fd, b"?")
@@ -7508,7 +7534,7 @@ def _probe_read_bytes(device: str, capacity: int, logical: int = 512):
                     os.waitpid(pid, os.WNOHANG)
                 except OSError:
                     pass
-                return {b"1": True, b"0": False}.get(data)
+                return {b"1": True, b"0": False, b"2": "differs"}.get(data)
         # Дедлайн: ребёнок может висеть в D-state и быть неубиваемым —
         # сигнал шлём, но не ждём его завершения.
         try:
@@ -7522,6 +7548,313 @@ def _probe_read_bytes(device: str, capacity: int, logical: int = 512):
         return None
     finally:
         os.close(r_fd)
+
+
+def _usb_reader_dir(device: str) -> Path | None:
+    """Каталог USB-устройства ридера — предок /dev/sdX с idVendor."""
+    try:
+        node = (_SYSFS_BLOCK_DIR / Path(device).name / "device").resolve()
+    except OSError:
+        return None
+    return next((p for p in (node, *node.parents)
+                 if (p / "idVendor").exists()), None)
+
+
+def _usb_trace_patterns(device: str, bus: int, dev: int) -> list:
+    """Шаблоны grep: только каналы интерфейса этой карты — соседний
+    интерфейс того же ридера ведёт свою нумерацию команд."""
+    node = (_SYSFS_BLOCK_DIR / Path(device).name / "device").resolve()
+    intf = next((p for p in node.parents
+                 if (p / "bInterfaceNumber").exists()), None)
+    eps = sorted(intf.glob("ep_*")) if intf else []
+    return [arg for ep in eps for arg in
+            ("-e", f":{bus}:{dev:03d}:{int(ep.name[3:], 16) & 0x0F} ")]
+
+
+def _usb_trace_start(device: str, logger: logging.Logger):
+    """Запись обмена с ридером (usbmon ядра) на время чтения; None — нельзя.
+
+    Строки других USB-устройств отсекает grep: в записи шины видны и
+    нажатия клавиш. Сама запись живёт только в памяти."""
+    usb = _usb_reader_dir(device)
+    if usb is None:
+        return None
+    loaded = Path("/sys/module/usbmon").exists()
+    buf = -1
+    try:
+        bus = int((usb / "busnum").read_text())
+        dev = int((usb / "devnum").read_text())
+        patterns = _usb_trace_patterns(device, bus, dev)
+        if not patterns:
+            return None
+        if not loaded:
+            subprocess.run(["modprobe", "usbmon"], capture_output=True,
+                           timeout=10, check=False)
+        src = Path(f"/sys/kernel/debug/usb/usbmon/{bus}u")
+        if not src.exists():
+            logger.info("reader-probe: usbmon недоступен")
+            return None
+        buf = os.memfd_create("dm-usbmon")
+        proc = subprocess.Popen(
+            ["timeout", "60", "grep", "-a", "--line-buffered",
+             *patterns, str(src)],
+            stdout=buf, stderr=subprocess.DEVNULL)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        logger.info("reader-probe: usbmon не запущен: %s", exc)
+        if buf >= 0:
+            os.close(buf)
+        return None
+    time.sleep(0.3)                       # grep должен успеть открыть запись
+    return proc, buf, loaded
+
+
+def _usb_trace_stop(trace) -> str:
+    proc, buf, loaded = trace
+    proc.terminate()
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+    try:
+        text = os.pread(buf, 32 << 20, 0).decode("ascii", "replace")
+    finally:
+        os.close(buf)
+    if not loaded:
+        subprocess.run(["modprobe", "-r", "usbmon"], capture_output=True,
+                       timeout=10, check=False)
+    return text
+
+
+def _usb_link_stats(text: str, hung: bool = False) -> dict:
+    """Ответы ридера на команды чтения по записи usbmon.
+
+    Bulk-Only: команда (USBC) несёт номер, ответ (USBS) обязан его
+    повторить; при чужом номере драйвер выбрасывает уже пришедшие верные
+    данные и сбрасывает ридер. media_errors — только MEDIUM/HARDWARE ERROR
+    (sense 3 и 4): «носитель сменился» после сброса — не ошибка карты.
+    hung — чтение не уложилось в срок: последняя команда без ответа."""
+    st = {"reads": 0, "good": 0, "wrong_tag": 0, "media_errors": 0,
+          "no_reply": 0}
+    tag, op, failed_read, pending = -1, -1, False, False
+    for line in text.splitlines():
+        parts = line.split()
+        if "=" not in parts or len(parts) < 7:
+            continue
+        try:
+            data = bytes.fromhex("".join(parts[parts.index("=") + 1:]))
+        except ValueError:
+            continue
+        if parts[2] == "S" and data[:4] == b"USBC" and len(data) >= 24:
+            failed_read = op in (0x28, 0x88) if op != 0x03 else False
+            tag, op = int.from_bytes(data[4:8], "little"), data[15]
+            pending = op in (0x28, 0x88)
+            st["reads"] += pending
+        elif parts[2] == "C" and data[:4] == b"USBS" and len(data) == 13:
+            if pending:
+                if int.from_bytes(data[4:8], "little") != tag:
+                    st["wrong_tag"] += 1
+                elif data[12] == 0:
+                    st["good"] += 1
+            pending = False
+        elif (parts[2] == "C" and op == 0x03 and failed_read
+              and len(data) >= 3 and data[0] & 0x7E == 0x70):
+            st["media_errors"] += (data[2] & 0x0F) in (3, 4)
+            failed_read = False
+    st["no_reply"] = int(pending and hung)
+    return st
+
+
+def _probe_read_traced(device: str, capacity: int, logical: int,
+                       logger: logging.Logger):
+    """Чтение проверочных мест вместе с записью обмена: (итог, link)."""
+    trace = _usb_trace_start(device, logger)
+    t0 = time.monotonic()
+    try:
+        res = _probe_read_bytes(device, capacity, logical)
+    finally:
+        text = _usb_trace_stop(trace) if trace else ""
+    hung = res is None and time.monotonic() - t0 >= _PROBE_READ_DEADLINE_SEC
+    return res, _usb_link_stats(text, hung) if trace else {}
+
+
+_READER_RULES_DIR = Path("/run/udev/rules.d")
+_USB_STORAGE_DRV = Path("/sys/bus/usb/drivers/usb-storage")
+# Устройства, у которых в таблице ядра (unusual_devs.h) стоит ровно один флаг
+# US_FL_BULK_IGNORE_TAG: new_id берёт флаги у образца. Второе — для старых ядер.
+_IGNORE_TAG_REFS = ("0603 8611", "13fe 3600")
+_READER_RETURN_SEC = 20
+# Флаг и правило общие для всех ридеров одной модели — обход по одному.
+_READER_BYPASS_LOCK = "/dev/reader-bypass"
+
+
+def _reader_rule_path(usb: Path) -> Path:
+    vid, pid = ((usb / n).read_text().strip() for n in ("idVendor", "idProduct"))
+    return _READER_RULES_DIR / f"61-diskmanager-reader-{vid}-{pid}.rules"
+
+
+def _reader_bypassed(device: str) -> bool:
+    usb = _usb_reader_dir(device)
+    try:
+        return usb is not None and _reader_rule_path(usb).exists()
+    except OSError:                      # ридер отключили
+        return False
+
+
+def _reader_blocks(usb: Path) -> list:
+    return sorted(p.name for p in usb.glob("*:*/host*/target*/*/block/*"))
+
+
+def _reader_claim(usb: Path) -> tuple[list, str | None, str | None]:
+    """Занять диски ридера, чтобы их не подключили перед отключением.
+    Пустое гнездо (объём 0) не открывается и смонтировано быть не может."""
+    return _excl_claim_devices([f"/dev/{n}" for n in _reader_blocks(usb)
+                                if _sysfs_str(n, "size") != "0"])
+
+
+def _reader_reconnect(usb: Path, size: str, claims: list) -> str | None:
+    """Отключить и включить USB-устройство; имя диска с картой или None.
+
+    claims отпускаются сразу после отключения: открытый дескриптор держал
+    бы прежнее имя диска."""
+    try:
+        (usb / "authorized").write_text("0")
+        _close_fds(claims)
+        claims.clear()
+        time.sleep(2)
+    finally:
+        (usb / "authorized").write_text("1")
+    deadline = time.monotonic() + _READER_RETURN_SEC
+    while time.monotonic() < deadline:
+        time.sleep(0.5)
+        for name in _reader_blocks(usb):
+            if _sysfs_str(name, "size") == size:
+                return name
+    return None
+
+
+def _cmd_reader_bypass(device: str, size: str, logger: logging.Logger) -> int:
+    """Обойти ошибку ридера «ответ с чужим номером».
+
+    Ядро умеет не сверять номер ответа, но включает это только устройствам
+    из своей таблицы; new_id переносит флаг на этот ридер до перезагрузки.
+    Сверка номеров защищала данные, поэтому карта остаётся только для
+    чтения, а проверочные места читаются дважды. Не помогло — всё назад."""
+    def _fail(error: str, rc: int = 2, **kw) -> int:
+        logger.warning("reader-bypass device=%s error=%s %s", device, error, kw)
+        return _emit({"ok": False, "error": error, "device": device, **kw}, rc)
+
+    if (not _validate_device(device) or _validate_partition(device)
+            or not size.isdigit() or int(size) <= 0):
+        return _fail("invalid_device")
+    usb = _usb_reader_dir(device)
+    if usb is None:
+        return _fail("not_usb")
+    vid, pid = (usb / "idVendor").read_text().strip(), (usb / "idProduct").read_text().strip()
+    drivers = [(d.parent / "driver").resolve().name
+               for d in usb.glob("*:*/bInterfaceNumber")]
+    if (not re.fullmatch(r"[0-9a-f]{4}:[0-9a-f]{4}", f"{vid}:{pid}")
+            or not drivers or set(drivers) != {"usb-storage"}):
+        return _fail("unsupported_reader")
+    # 0 — сбоящий ридер мог «потерять» карту; другой объём — другая карта.
+    if _sysfs_str(device, "size") not in (size, "0"):
+        return _fail("device_changed")
+    blocks = [f"/dev/{n}" for n in _reader_blocks(usb)]
+    fds, err, busy = _try_op_lock_devices([_READER_BYPASS_LOCK, *blocks])
+    if err:
+        return _fail(err, details=busy)
+
+    match = (f'SUBSYSTEM=="block", ATTRS{{idVendor}}=="{vid}", '
+             f'ATTRS{{idProduct}}=="{pid}", ')
+    readonly = f'RUN+="{shutil.which("blockdev") or "/usr/sbin/blockdev"} --setro $devnode"\n'
+    # Запрос по 1 МиБ через границу 4 МиБ этот ридер обрывает через 5 секунд
+    # (sense B/30/00), по 120 КиБ на тех же местах — ни разу (Genesys 05e3:0732).
+    readonly += match + 'ENV{DEVTYPE}=="disk", ATTR{queue/max_sectors_kb}="120"\n'
+
+    rule = _reader_rule_path(usb)
+    # Обход мог уже работать: ранний отказ не должен снять защиту от записи.
+    rule_before = rule.read_text() if rule.exists() else None
+
+    def _rule(text: str | None) -> None:
+        if text is None:
+            rule.unlink(missing_ok=True)
+        else:
+            rule.parent.mkdir(parents=True, exist_ok=True)
+            rule.write_text(text)
+        subprocess.run(["udevadm", "control", "--reload"],
+                       capture_output=True, timeout=15, check=False)
+
+    def _flag_off() -> None:
+        # remove_id снимает по одной записи, повторный запуск их копит.
+        for _i in range(8):
+            if f"{vid} {pid}" not in (_USB_STORAGE_DRV / "new_id").read_text():
+                return
+            (_USB_STORAGE_DRV / "remove_id").write_text(f"{vid} {pid}")
+
+    done = flagged = False
+    claims: list = []
+    try:
+        # Пока не проверено — рабочий стол карту не подключает.
+        _rule(match + 'ENV{UDISKS_IGNORE}="1", ' + readonly)
+        claims, err, busy = _reader_claim(usb)
+        if err:
+            return _fail(err, details=busy)
+        ok, err, busy, mounts = _reset_mounts_guard(blocks)
+        if not ok:
+            return _fail(err, details=busy, mounts=mounts)
+        if any(True for b in blocks for _h in
+               (_SYSFS_BLOCK_DIR / Path(b).name).glob("**/holders/*")):
+            return _fail("device_busy")
+        # Обход этой модели уже включён — флаг на месте, второй не нужен.
+        reuse = rule_before is not None and (
+            f"{vid} {pid}" in (_USB_STORAGE_DRV / "new_id").read_text())
+        if not reuse:
+            _flag_off()
+        for ref in () if reuse else _IGNORE_TAG_REFS:
+            try:
+                (_USB_STORAGE_DRV / "new_id").write_text(f"{vid} {pid} 0 {ref}")
+                flagged = True
+                break
+            except OSError as exc:
+                logger.info("reader-bypass: образец %s не подошёл: %s", ref, exc)
+        if not flagged and not reuse:
+            return _fail("unsupported_kernel")
+        logger.warning("reader-bypass start device=%s reader=%s:%s reuse=%s uid=%s",
+                       device, vid, pid, reuse, os.getuid())
+        name = _reader_reconnect(usb, size, claims)
+        read_ok = name and _probe_read_bytes(
+            f"/dev/{name}", int(size) * 512,
+            _sysfs_int(name, "queue/logical_block_size", 512))
+        if read_ok is not True:
+            return _fail("bypass_failed", 3, read_ok=read_ok)
+        subprocess.run(["udevadm", "settle", "--timeout=10"],
+                       capture_output=True, timeout=15, check=False)
+        if _sysfs_str(name, "ro") != "1":
+            return _fail("readonly_failed", 3)
+        _rule(match + readonly)
+        done = True
+        subprocess.run(["udevadm", "trigger", "--action=change",
+                        f"--sysname-match={name}*", "--subsystem-match=block"],
+                       capture_output=True, timeout=15, check=False)
+        logger.warning("reader-bypass done device=/dev/%s", name)
+        return _emit({"ok": True, "device": f"/dev/{name}"}, 0)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return _fail("bypass_failed", 3, details=str(exc))
+    finally:
+        if not done:
+            try:
+                if flagged:
+                    _flag_off()
+                    if not claims:
+                        claims, err, busy = _reader_claim(usb)
+                        if err:          # карту успели подключить: защиту не снимаем
+                            raise OSError(f"{err}: {busy}")
+                _rule(rule_before)
+                if flagged:
+                    _reader_reconnect(usb, size, claims)
+            except (OSError, subprocess.SubprocessError) as exc:
+                logger.error("reader-bypass: откат не завершён: %s", exc)
+        _close_fds(claims)
+        _release_op_locks(fds)
 
 
 def _cmd_reader_probe(device: str, logger: logging.Logger) -> int:
@@ -7548,10 +7881,12 @@ def _cmd_reader_probe(device: str, logger: logging.Logger) -> int:
     def _detached() -> bool:
         if not (_SYSFS_BLOCK_DIR / Path(device).name).is_dir():
             return True
-        # Карту заменили между командами пробы — diskseq вырос,
-        # результат уже про два разных носителя.
-        cur = _media_state(device)
-        return bool(state0 and cur and cur != state0)
+        # Другой объём (или 0) — карту вынули или заменили, результат уже
+        # про два разных носителя. Новый diskseq при том же объёме даёт и
+        # сбоящий ридер — это link_lost, пробу не обрываем.
+        cur = _media_state(device) or ""
+        return bool(state0 and cur
+                    and cur.partition("-")[2] != state0.partition("-")[2])
 
     # Пустое гнездо часто отвечает «готов, объём 0» — отличаем от карты
     # по размеру в sysfs до вердикта.
@@ -7563,14 +7898,18 @@ def _cmd_reader_probe(device: str, logger: logging.Logger) -> int:
         payload.setdefault("detached", _detached())
         payload["empty_slot"] = empty_slot
         payload["media_state"] = state0
+        payload["link_lost"] = bool(
+            not payload["detached"] and state0
+            and (_media_state(device) or state0) != state0)
         payload["ok"] = True
         logger.info(
             "reader-probe done device=%s in %.1fs inquiry_ok=%s ready=%s "
-            "capacity=%s read_ok=%s empty_slot=%s detached=%s",
+            "capacity=%s read_ok=%s empty_slot=%s detached=%s link_lost=%s",
             device, round(time.monotonic() - t0, 1),
             payload.get("inquiry_ok"), payload.get("ready"),
             payload.get("capacity_bytes"), payload.get("read_ok"),
-            payload["empty_slot"], payload.get("detached"))
+            payload["empty_slot"], payload.get("detached"),
+            payload["link_lost"])
         return _emit(payload, 0)
 
     def _result(**kw):
@@ -7640,14 +7979,18 @@ def _cmd_reader_probe(device: str, logger: logging.Logger) -> int:
     capacity = _readcap_capacity(out_c)
     logical = _readcap_block_size(out_c)
 
-    read_ok = None
+    read_ok, link = None, {}
     if capacity > 0:
-        read_ok = _probe_read_bytes(device, capacity, logical)
+        read_ok, link = _probe_read_traced(device, capacity, logical, logger)
         if _detached():
             read_ok = None
-        logger.info("reader-probe read_ok=%s device=%s", read_ok, device)
+        logger.info("reader-probe read_ok=%s link=%s device=%s",
+                    read_ok, link, device)
     return _result(inquiry_ok=True, ready=True, sense=sense,
-                   capacity_bytes=capacity, read_ok=read_ok)
+                   capacity_bytes=capacity, link=link,
+                   read_ok=False if read_ok == "differs" else read_ok,
+                   read_differs=read_ok == "differs",
+                   bypass=_reader_bypassed(device))
 
 
 _SYSFS_BLOCK_DIR = Path("/sys/block")
@@ -10148,6 +10491,9 @@ def main() -> int:
                      help="Refuse when the live destination serial differs")
     rst.add_argument("--expect-destination-model", dest="expect_destination_model", default=None,
                      help="Refuse when the live destination model differs")
+    for _flag in ("--expect-source-state", "--expect-destination-state"):
+        rst.add_argument(_flag, default=None,
+                         help="Refuse when <diskseq>-<size> of the disk differs")
     rst.add_argument("--expect-image-dev", dest="expect_image_dev", type=int, default=None,
                      help="Refuse when the image destination's st_dev differs")
     rst.add_argument("--expect-image-ino", dest="expect_image_ino", type=int, default=None,
@@ -10165,6 +10511,9 @@ def main() -> int:
     rrun.add_argument("--expect-source-model", dest="expect_source_model", default=None)
     rrun.add_argument("--expect-destination-serial", dest="expect_destination_serial", default=None)
     rrun.add_argument("--expect-destination-model", dest="expect_destination_model", default=None)
+    for _flag in ("--expect-source-state", "--expect-destination-state"):
+        rrun.add_argument(_flag, default=None,
+                         help="Refuse when <diskseq>-<size> of the disk differs")
     rrun.add_argument("--expect-image-dev", dest="expect_image_dev", type=int, default=None)
     rrun.add_argument("--expect-image-ino", dest="expect_image_ino", type=int, default=None)
 
@@ -10188,6 +10537,9 @@ def main() -> int:
                      help="Refuse when the live destination serial differs")
     rres.add_argument("--expect-destination-model", dest="expect_destination_model", default=None,
                      help="Refuse when the live destination model differs")
+    for _flag in ("--expect-source-state", "--expect-destination-state"):
+        rres.add_argument(_flag, default=None,
+                         help="Refuse when <diskseq>-<size> of the disk differs")
     rres.add_argument("--expect-image-dev", dest="expect_image_dev", type=int, default=None,
                      help="Refuse when the image destination's st_dev differs")
     rres.add_argument("--expect-image-ino", dest="expect_image_ino", type=int, default=None,
@@ -10369,6 +10721,11 @@ def main() -> int:
     rp = sub.add_parser("reader-probe", help="Probe card reader vs media (read-only)")
     rp.add_argument("--device", required=True)
 
+    rby = sub.add_parser("reader-bypass",
+                         help="Work around a card reader that answers with a wrong tag")
+    rby.add_argument("--device", required=True)
+    rby.add_argument("--size", required=True, help="Card size in 512-byte sectors")
+
     nvel = sub.add_parser("nvme-error-log", help="Extract raw NVMe error logs via nvme error-log")
     nvel.add_argument("--device", required=True)
 
@@ -10548,6 +10905,8 @@ def main() -> int:
             expected_source_model=args.expect_source_model,
             expected_destination_serial=args.expect_destination_serial,
             expected_destination_model=args.expect_destination_model,
+            expected_source_state=args.expect_source_state,
+            expected_destination_state=args.expect_destination_state,
             expected_image_dev=args.expect_image_dev,
             expected_image_ino=args.expect_image_ino,
         )
@@ -10568,6 +10927,8 @@ def main() -> int:
             expected_source_model=args.expect_source_model,
             expected_destination_serial=args.expect_destination_serial,
             expected_destination_model=args.expect_destination_model,
+            expected_source_state=args.expect_source_state,
+            expected_destination_state=args.expect_destination_state,
             expected_image_dev=args.expect_image_dev,
             expected_image_ino=args.expect_image_ino,
         )
@@ -10585,6 +10946,8 @@ def main() -> int:
             expected_source_model=args.expect_source_model,
             expected_destination_serial=args.expect_destination_serial,
             expected_destination_model=args.expect_destination_model,
+            expected_source_state=args.expect_source_state,
+            expected_destination_state=args.expect_destination_state,
             expected_image_dev=args.expect_image_dev,
             expected_image_ino=args.expect_image_ino,
         )
@@ -10603,6 +10966,8 @@ def main() -> int:
         return _cmd_sg_logs(args.device, logger)
     if args.command == "reader-probe":
         return _cmd_reader_probe(args.device, logger)
+    if args.command == "reader-bypass":
+        return _cmd_reader_bypass(args.device, args.size, logger)
     if args.command == "nvme-error-log":
         return _cmd_nvme_error_log(args.device, logger)
     if args.command == "mcp-grant":

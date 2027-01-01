@@ -1,5 +1,7 @@
 """Вердикт пробы «ридер или карта» (FLASH_PLAN, итерация 2) — только чтение."""
 
+import pytest
+
 from core.reader_probe import reader_verdict, verdict_from_probe
 
 
@@ -85,3 +87,39 @@ def test_probe_steps_match_verdict():
     # чтение не ответило за отведённое время — «не проверено», а не ошибка
     assert probe_steps({**ok, "read_ok": None}) == [True, True, True, None]
     assert probe_steps({**ok, "detached": True}) == [None] * 4
+
+
+def test_lost_link_is_neither_healthy_nor_dead_card():
+    from core.reader_probe import probe_steps
+    data = {"inquiry_ok": True, "ready": True, "capacity_bytes": 10,
+            "read_ok": True, "link_lost": True}
+    assert verdict_from_probe(data) == "link_unstable"
+    assert probe_steps(data) == [True] * 4
+    bad = {**data, "read_ok": False}
+    assert verdict_from_probe(bad) == "link_unstable"
+    assert probe_steps(bad) == [True, True, True, False]
+    assert verdict_from_probe({**data, "detached": True}) == "unknown"
+
+
+@pytest.mark.parametrize("over,expected", [
+    # Числа первой записи обмена с Genesys 05e3:0732 (2027-01-01).
+    ({"read_ok": False, "link_lost": True,
+      "link": {"reads": 258, "good": 160, "wrong_tag": 88}}, "reader_tag_bug"),
+    ({"read_ok": None, "detached": True, "link": {"wrong_tag": 9}}, "reader_tag_bug"),
+    ({"read_ok": False, "link_lost": True, "link": {"wrong_tag": 1}}, "link_unstable"),
+    # Обход включён: чужие номера есть, но данные доходят.
+    ({"read_ok": True, "link": {"wrong_tag": 9}}, "healthy_medium"),
+    ({"read_ok": True, "bypass": True, "link": {"wrong_tag": 9}}, "reader_bypassed"),
+    ({"read_ok": False, "bypass": True, "link": {"media_errors": 2}}, "media_dead"),
+    ({"read_ok": False, "link_lost": True, "link": {"media_errors": 2}}, "media_dead"),
+    ({"read_ok": None, "link": {"no_reply": 1}}, "reader_hang"),
+    ({"read_ok": False, "read_differs": True, "link": {"good": 9}}, "data_unstable"),
+    ({"read_ok": False, "link_lost": True, "link": {"good": 9}}, "link_unstable"),
+])
+def test_link_trace_names_the_culprit(over, expected):
+    from core.reader_probe import probe_steps, verdict_from_probe
+    data = {"ok": True, "inquiry_ok": True, "ready": True, "sense": "",
+            "capacity_bytes": 32_279_224_320, **over}
+    assert verdict_from_probe(data) == expected
+    if expected not in ("healthy_medium", "reader_bypassed", "link_unstable"):
+        assert probe_steps(data) == [True, True, True, False]

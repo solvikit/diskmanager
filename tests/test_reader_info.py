@@ -88,3 +88,32 @@ def test_reader_info_no_usb_parent_empty(tmp_path):
     os.symlink(blk, tmp_path / "block" / "mmcblk0")
     info = reader_info("/dev/mmcblk0", sysfs=tmp_path / "block")
     assert info == {}
+
+
+def test_reader_info_maker_from_udev(tmp_path):
+    """Производитель — из справочника кодов USB; нет записи — пусто."""
+    (tmp_path / "block").mkdir()
+    usb = _mk_reader(tmp_path)
+    (usb / "dev").write_text("189:130\n")
+    data = tmp_path / "udev"
+    data.mkdir()
+    (data / "c189:130").write_text(
+        "I:1\nE:ID_VENDOR_FROM_DATABASE=Genesys Logic, Inc.\n"
+        "E:ID_MODEL_FROM_DATABASE=All-in-One Cardreader\nG:seat\n")
+    args = {"sysfs": tmp_path / "block", "udev_data": data}
+    assert (reader_info("/dev/sdb", **args)["maker"]
+            == "Genesys Logic, Inc. — All-in-One Cardreader")
+    (data / "c189:130").unlink()
+    assert reader_info("/dev/sdb", **args)["maker"] == ""
+
+
+def test_connected_readers_includes_empty_reader_once(tmp_path):
+    """Ридер без карт виден одной записью; флешка и жёсткий диск — нет."""
+    from core.reader_info import connected_readers
+    (tmp_path / "block").mkdir()
+    _mk_hdd(tmp_path)
+    _mk_reader(tmp_path, port="1-2", slots=("sdc", "sdd"))      # пустой ридер
+    _mk_reader(tmp_path, port="1-3", slots=("sdb",))            # флешка
+    readers = connected_readers(tmp_path / "block", tmp_path / "udev")
+    assert [[s["device"] for s in r["slots"]] for r in readers] == [["sdc", "sdd"]]
+    assert not any(s["has_card"] for s in readers[0]["slots"])

@@ -29,7 +29,7 @@ from core.privileged_helper import (
 
 logger = logging.getLogger(__name__)
 
-_FS_TOOL_MAP = {
+FS_TOOL_MAP = {
     "ext2": "ext",
     "ext3": "ext",
     "ext4": "ext",
@@ -220,7 +220,7 @@ class FSRepairManager:
         return str(detected_fs).strip().lower()
 
     def _run_fsck(self, fs_type: str, partition: str, *, readonly: bool) -> Dict[str, Any]:
-        bucket = _FS_TOOL_MAP.get(fs_type)
+        bucket = FS_TOOL_MAP.get(fs_type)
         if bucket == "ext":
             return fsck_ext_via_helper(
                 partition,

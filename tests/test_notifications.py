@@ -5,6 +5,7 @@ Run: venv/bin/python3 -m pytest tests/test_notifications.py -v
 
 from __future__ import annotations
 
+import os
 import sys
 import time
 from pathlib import Path
@@ -14,6 +15,10 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PyQt6.QtWidgets import QApplication
+
 from modules.notifications import (
     Notifier,
     URGENCY_LOW,
@@ -21,6 +26,9 @@ from modules.notifications import (
     URGENCY_CRITICAL,
     _APP_NAME,
 )
+
+
+_app = QApplication.instance() or QApplication(sys.argv)
 
 
 # ---------------------------------------------------------------------------
@@ -332,3 +340,52 @@ class TestConvenienceMethods:
         mock_tray = MagicMock()
         n.set_tray_icon(mock_tray)
         assert n._tray_icon is mock_tray
+
+
+def _wait(cond):
+    from PyQt6.QtCore import QCoreApplication
+    app = QCoreApplication.instance() or QCoreApplication([])
+    end = time.monotonic() + 5
+    while not cond() and time.monotonic() < end:
+        app.processEvents()
+        time.sleep(0.01)
+    return cond()
+
+
+def _fake_notify_send(tmp_path, monkeypatch, script):
+    exe = tmp_path / "notify-send"
+    exe.write_text("#!/bin/sh\n" + script)
+    exe.chmod(0o755)
+    # Заглушки conftest остаются: фоновый поток соседнего теста звал настоящий pkexec.
+    monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
+
+
+def test_click_opens_only_its_own_notification(tmp_path, monkeypatch):
+    _fake_notify_send(tmp_path, monkeypatch,
+                      f'echo "$@" > {tmp_path}/args\necho default\n')
+    opened, n = [], Notifier(delivery_channel="tray")
+    assert n.send("карта", "x", on_click=lambda: opened.append("sdg"))
+    assert _wait(lambda: opened and not n._clickable) and opened == ["sdg"]
+    assert "--action default=" in (tmp_path / "args").read_text()
+
+
+def test_closed_notification_opens_nothing(tmp_path, monkeypatch):
+    _fake_notify_send(tmp_path, monkeypatch, "exit 0\n")
+    opened, n = [], Notifier(delivery_channel="tray")
+    n.send("карта", "x", on_click=lambda: opened.append(1))
+    assert _wait(lambda: not n._clickable) and opened == []
+
+
+def test_old_notify_send_falls_back_to_tray(tmp_path, monkeypatch):
+    """notify-send не знает --action — то же уведомление покажет трей."""
+    _fake_notify_send(tmp_path, monkeypatch, "exit 1\n")
+    n = Notifier(delivery_channel="tray")
+    with patch.object(n, "_try_tray_message", return_value=True) as tray:
+        n.send("карта", "x", on_click=lambda: None)
+        assert _wait(lambda: tray.called)
+    assert tray.call_args.args == ("карта", "x")
+
+
+def test_send_reports_failed_delivery():
+    n = Notifier(delivery_channel="tray", cooldown_seconds=0)     # трея нет
+    assert n.send("t", "b") is False

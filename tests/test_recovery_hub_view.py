@@ -465,6 +465,48 @@ def test_resume_blocked_on_serial_mismatch(tmp_path):
     v.deleteLater()
 
 
+def test_usb_bridge_serial_does_not_hide_media_change(tmp_path, monkeypatch):
+    """Номер ридера один на все карты: сверяем SMART, подключение, метку, объём."""
+    import dataclasses
+
+    import ui.views.recovery_hub_view as rhv
+    mark, conn = ["FS-1"], ["boot:7-100"]
+    monkeypatch.setattr(rhv, "media_mark", lambda _d: mark[0])
+    monkeypatch.setattr(rhv, "connection_id", lambda _d: conn[0])
+    card = dataclasses.replace(_snap("/dev/sda", serial="AU8461"), transport="USB")
+    v, _ = _resumeable_hub(tmp_path, records=[], store=_store(card))
+    rec = {"source": "/dev/sda", "source_serial": "058F00000001",
+           "source_smart_serial": "AU8461", "source_mark": "FS-1",
+           "source_connection": "boot:7-100"}
+    dst = {"source": "", "destination": "/dev/sda", "destination_serial": "058F00000001",
+           "destination_smart_serial": "AU8461", "destination_connection": "boot:7-100"}
+    assert not v._is_other_disk(rec, "source") and not v._unproven_media(rec)
+    assert not v._unproven_media(dst)
+    assert v._is_other_disk({**rec, "source_smart_serial": "OTHER"}, "source")
+
+    conn[0] = "boot:8-100"              # карту вынимали, та же метка
+    assert not v._is_other_disk(rec, "source") and not v._unproven_media(rec)
+    # Карту назначения вынимали: метка при копировании меняется — предупреждаем.
+    assert v._unproven_media(dst) == ["/dev/sda"]
+    assert any("/dev/sda" in w for w in v._resume_warnings(dst))
+    mark[0] = "FS-2"
+    assert v._is_other_disk(rec, "source")
+    mark[0] = ""                        # больная карта не отдала разметку
+    assert not v._is_other_disk(rec, "source")
+    assert v._unproven_media(rec) == ["/dev/sda"]
+    conn[0] = "boot:9-200"
+    assert v._is_other_disk(rec, "source") and v._is_other_disk(dst, "destination")
+
+    # В запись идёт проверенное подключение; сменили после проверок — пусто.
+    v._manager_factory = _FakeManager
+    for state, want in (("9-200", "boot:9-200"), ("8-200", "")):
+        run = {**_unfinished_record(tmp_path), "source": "/dev/sda"}
+        v._resume_states = {"source": state, "destination": ""}
+        v._launch_resume(run)
+        assert run["source_connection"] == want
+    v.deleteLater()
+
+
 # --- review round 2: findings 1-5 ----------------------------------------
 
 def test_precheck_serial_mismatch_blocks(tmp_path):
@@ -1876,6 +1918,7 @@ def test_write_start_record_makes_session_resumable(tmp_path):
         profile="deep", max_retries=3,
     )
     stub = SimpleNamespace(
+        _session_media={},
         _session_serials={"source_serial": "S1", "destination_serial": "S2"})
     # Пишем в sandbox-HOME: метод берёт Path.home()/.local/share/diskmanager.
     import ui.views.safe_copy_view as scv
@@ -2193,4 +2236,33 @@ def test_resume_blocker_fsid_confirms_dev_drift(tmp_path, monkeypatch):
     # чужой uuid ФС → другой раздел → подмена → блок
     monkeypatch.setattr(rhv, "fs_uuid_of_file", lambda p: "ffff0000")
     assert v._resume_blocker(rec) != ""
+    v.deleteLater()
+
+
+def test_card_tiles_image_title_and_no_fsck_for_fat(monkeypatch):
+    """Карта с FAT: плитка образа названа прямо, починка ФС скрыта; у диска — как было."""
+    import dataclasses
+
+    from ui.views import recovery_hub_view as rhv
+
+    parts = [1]
+    monkeypatch.setattr(rhv, "_partition_count", lambda _d: parts[0])
+    card = dataclasses.replace(
+        _snap("/dev/sdc", "Compact Flash"), device_type="Flash",
+        volumes=[{"name": "EOS", "fstype": "vfat"}])
+    store = _store(_snap("/dev/sda", "Disk A"), card)
+    v = _hub(store)
+    v.set_device("/dev/sdc")
+    assert "Снять образ" in v._tiles["safe_copy"].text()
+    assert v._tiles["fsck"].isHidden()
+    # Рядом с FAT есть неподключённый раздел — что на нём, неизвестно.
+    parts[0] = 2
+    store.publish_snapshot(card)
+    assert not v._tiles["fsck"].isHidden()
+    store.publish_snapshot(dataclasses.replace(
+        card, volumes=[{"name": "data", "fstype": "ext4"}]))
+    assert not v._tiles["fsck"].isHidden()
+    v.set_device("/dev/sda")
+    assert "Скопировать весь диск" in v._tiles["safe_copy"].text()
+    assert not v._tiles["fsck"].isHidden()
     v.deleteLater()

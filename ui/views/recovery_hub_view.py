@@ -43,7 +43,9 @@ from PyQt6.QtWidgets import (
 )
 
 from core.device_state_store import DeviceStateStore, DeviceSnapshot
+from core.fs_repair_manager import FS_TOOL_MAP
 from core.i18n import _
+from core.media_identity import connection_id, media_mark, media_state
 from core.mount_guard import get_mount_points
 from core.privileged_helper import (
     recovery_precheck_via_helper,
@@ -78,6 +80,18 @@ TILES = (
     ("fsck", _("Проверить файловую систему"),
      _("Исправляет ошибки записи. Пишет на диск — только после копии")),
 )
+
+# Для флешек и карт «скопировать весь диск» — это образ в файл.
+_CARD_IMAGE_TILE = (
+    _("Снять образ карты или флешки"),
+    _("Полная копия в один файл на другом диске, начиная с целых участков"),
+)
+
+
+def _partition_count(device: str) -> int:
+    name = Path(device).name
+    return len(list(Path("/sys/block", name).glob(f"{name}*")))
+
 
 _BAD_HEALTH = {"Bad", "Failed"}
 
@@ -142,6 +156,9 @@ class _TileButton(QPushButton):
 
     def set_title(self, markup: str) -> None:
         self._title_lbl.setText(markup)
+
+    def set_desc(self, text: str) -> None:
+        self._desc_lbl.setText(text)
 
     def text(self) -> str:
         return self._title_lbl.text()
@@ -315,6 +332,7 @@ class RecoveryHubView(QWidget):
         self._resuming = False
         self._resume_manager: Optional[RecoveryManager] = None
         self._resuming_session: Optional[dict] = None
+        self._resume_states: Dict[str, str] = {}
         self._precheck_in_progress = False
         self._precheck_worker: Optional[_ResumePrecheckWorker] = None
         self._pending_session: Optional[dict] = None
@@ -361,10 +379,7 @@ class RecoveryHubView(QWidget):
 
         title = QLabel(f"<h2>{_('Восстановление данных')}</h2>")
         root.addWidget(title)
-        subtitle = QLabel(
-            _("Выберите, что нужно спасти. Все варианты, кроме последнего, "
-              "ничего не пишут на повреждённый диск.")
-        )
+        self._subtitle = subtitle = QLabel("")
         subtitle.setWordWrap(True)
         subtitle.setStyleSheet(themed("color: #7f8c8d; font-size: 11px;"))
         root.addWidget(subtitle)
@@ -651,10 +666,28 @@ class RecoveryHubView(QWidget):
         self._health_badge.setVisible(self._is_bad_disk())
 
     def _refresh_recommendation(self) -> None:
-        """Ни одна плитка не подсвечена при входе — выбор всегда за пользователем."""
-        tile = self._tiles.get("safe_copy")
-        if tile is not None:
-            tile.set_title(f"<b>{tile.property('base_title')}</b>")
+        """Ни одна плитка не подсвечена при входе — выбор всегда за пользователем.
+
+        Флешкам и картам — свои подписи, без починки ФС, которую не умеем."""
+        snap = self._store.device(self._current_path) if self._current_path else None
+        is_card = snap is not None and snap.device_type == "Flash"
+        tile = self._tiles["safe_copy"]
+        title, desc = _CARD_IMAGE_TILE if is_card else (
+            tile.property("base_title"), tile.property("base_desc"))
+        tile.set_title(f"<b>{title}</b>")
+        tile.set_desc(desc)
+        # volumes при подключённом томе молчит о неподключённых: прячем,
+        # только если перечислены все разделы.
+        no_fsck = bool(
+            is_card and snap.volumes
+            and _partition_count(snap.path) <= len(snap.volumes)
+            and not any(v.get("fstype") in FS_TOOL_MAP for v in snap.volumes))
+        self._tiles["fsck"].setVisible(not no_fsck)
+        self._subtitle.setText(
+            _("Выберите, что нужно спасти. Ни один вариант не пишет на карту.")
+            if no_fsck else
+            _("Выберите, что нужно спасти. Все варианты, кроме последнего, "
+              "ничего не пишут на повреждённый диск."))
 
     @staticmethod
     def _device_info_text(snap: Optional[DeviceSnapshot]) -> str:
@@ -764,6 +797,44 @@ class RecoveryHubView(QWidget):
         # мастера перезапуска (main_window._recovery_active_epoch).
         return bool(val[0] if isinstance(val, tuple) else val)
 
+    def _is_other_disk(self, session: dict, role: str) -> bool:
+        """Носитель на пути role сменился с момента записи сессии.
+
+        ``*_serial`` — из lsblk, у ридера и USB-переходника он один на все
+        носители; снимок знает номер из SMART, его и сверяем.
+        """
+        device = session.get(role, "")
+        snap = self._store.device(device)
+        expected = (session.get(f"{role}_smart_serial")
+                    or session.get(f"{role}_serial") or "").strip()
+        if expected and snap is not None and snap.serial and snap.serial != expected:
+            return True
+        saved, now = session.get(f"{role}_connection") or "", connection_id(device)
+        if not saved or not now or saved == now:
+            return False
+        if saved.rpartition("-")[2] != now.rpartition("-")[2]:      # объём
+            return True
+        # Пустая метка — не отказ: больной диск не всегда отдаёт разметку,
+        # о нём предупредит _unproven_media.
+        mark = session.get(f"{role}_mark")
+        live = media_mark(device) if mark else ""
+        return bool(live and live != mark)
+
+    def _unproven_media(self, session: dict) -> List[str]:
+        """USB-носители, которые вынимали, а доказать, что они те же, нечем."""
+        out = []
+        for role in ("source", "destination"):
+            device = session.get(role, "")
+            snap = self._store.device(device) if device.startswith("/dev/") else None
+            if snap is None or snap.transport != "USB":
+                continue
+            if (session.get(f"{role}_connection") or "-") == connection_id(device):
+                continue
+            mark = session.get(f"{role}_mark")
+            if not (mark and media_mark(device) == mark):
+                out.append(device)
+        return out
+
     def _resume_blocker(self, session: dict) -> str:
         """Hard blocker reason, or "" when resume may proceed to confirm."""
         source = session.get("source", "")
@@ -855,17 +926,14 @@ class RecoveryHubView(QWidget):
                         "отменено. Начните копирование заново."
                     )
         serial = (session.get("source_serial") or "").strip()
-        if serial:
-            snap = self._store.device(source)
-            if snap is not None and snap.serial and snap.serial != serial:
-                return _(
-                    "По пути {dev} сейчас другой диск (ожидался S/N {exp}) — "
-                    "возобновление отменено."
-                ).format(dev=source, exp=serial)
+        if self._is_other_disk(session, "source"):
+            return _(
+                "По пути {dev} сейчас другой диск (ожидался S/N {exp}) — "
+                "возобновление отменено."
+            ).format(dev=source, exp=serial or "—")
         dst_serial = (session.get("destination_serial") or "").strip()
         if dst_serial and destination.startswith("/dev/"):
-            snap = self._store.device(destination)
-            if snap is not None and snap.serial and snap.serial != dst_serial:
+            if self._is_other_disk(session, "destination"):
                 return _(
                     "По пути {dev} сейчас другой диск (ожидался S/N {exp}) — "
                     "возобновление отменено."
@@ -885,6 +953,12 @@ class RecoveryHubView(QWidget):
                 _("Серийный номер устройства не сохранён в записи — "
                   "убедитесь, что подключены те же диски.")
             )
+        for dev in self._unproven_media(session):
+            out.append(_(
+                "Диск {dev} отключали, и проверить, что он тот же, нельзя: "
+                "картридер называет один номер для всех карт. Если вставлена "
+                "другая карта, копия испортится, а данные на диске назначения "
+                "пропадут.").format(dev=dev))
         dst = session.get("destination", "")
         marker = (
             image_identity_marker(session.get("mapfile", ""))
@@ -942,6 +1016,11 @@ class RecoveryHubView(QWidget):
                 _("Возобновление доступно только в Ручном режиме.")
             )
             return
+        # До проверок: helper откажет, если после них носитель сменят.
+        self._resume_states = {
+            role: media_state(session.get(role, ""))
+            if session.get(role, "").startswith("/dev/") else ""
+            for role in ("source", "destination")}
         blocker = self._resume_blocker(session)
         if blocker:
             self._alert_fn(blocker)
@@ -1254,6 +1333,11 @@ class RecoveryHubView(QWidget):
         # при открытии на запись; без неё marker-only сессия приняла бы
         # подменённый файл той же длины.
         exp_dev, exp_ino = session_image_identity(session)
+        for role, state in self._resume_states.items():
+            # Helper пустит копию только на этом подключении — его и запоминаем.
+            if state:
+                conn = connection_id(session[role])
+                session[f"{role}_connection"] = conn if conn.endswith(f":{state}") else ""
         req = RecoveryRequest(
             source_device=session["source"],
             destination_target=session["destination"],
@@ -1273,6 +1357,8 @@ class RecoveryHubView(QWidget):
                 session.get("destination_serial") or ""),
             expected_src_serial=(
                 session.get("source_serial") or ""),
+            expected_src_state=self._resume_states.get("source", ""),
+            expected_dst_state=self._resume_states.get("destination", ""),
             expected_image_dev=exp_dev,
             expected_image_ino=exp_ino,
         )
@@ -1341,6 +1427,8 @@ class RecoveryHubView(QWidget):
                 "destination_serial": (self._resuming_session or {}).get(
                     "destination_serial", ""
                 ),
+                **{k: v for k, v in (self._resuming_session or {}).items()
+                   if k.endswith(("_smart_serial", "_connection", "_mark"))},
                 "profile": getattr(summary, "profile", "unknown"),
                 "max_retries": (self._resuming_session or {}).get(
                     "max_retries", -1),

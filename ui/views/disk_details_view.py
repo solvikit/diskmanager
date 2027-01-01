@@ -60,7 +60,9 @@ logger = logging.getLogger(__name__)
 # Ответы пробы «ридер или карта» (итерация 2 FLASH_PLAN).
 _READER_VERDICT_TEXTS = {
     "reader_dead": _("Ридер не отвечает: проверьте ридер, кабель и порт."),
-    "no_card": _("Карты в гнезде нет или нет контакта."),
+    "no_card": _("Карты в гнезде нет или нет контакта. Если карта "
+                 "вставлена, отключите ридер от USB на несколько секунд "
+                 "и проверьте снова."),
     "card_init_fail": _("Карта не инициализируется: переткните её "
                         "или попробуйте другой ридер."),
     "geometry_fail": _("Карта не опознаётся: её объём не читается."),
@@ -69,7 +71,34 @@ _READER_VERDICT_TEXTS = {
     "healthy_medium": _("Ридер и карта отвечают, проверенные участки читаются. "
                         "Это быстрая проверка: остальная часть карты не "
                         "проверялась — для неё есть «Комплексная проверка»."),
+    "link_unstable": _("Связь с картой обрывается: во время проверки она "
+                       "пропадала и появлялась снова. Если вы не вынимали "
+                       "карту, сбоит ридер или контакт. Скопируйте файлы "
+                       "через другой ридер."),
+    "reader_tag_bug": _("Ошибка в самом ридере: он читает данные, но отвечает "
+                        "с чужим номером, и система их отбрасывает. Эта ошибка "
+                        "не от карты. Её можно обойти или взять другой ридер."),
+    "reader_bypassed": _("В ридере ошибка, но обход уже включён: карта читается. "
+                         "До перезагрузки компьютера карты в этом ридере "
+                         "доступны только для чтения. Скопируйте файлы и "
+                         "замените ридер."),
+    "reader_hang": _("Ридер замолкает при чтении: команда ушла, ответа нет. "
+                     "Отключите ридер на несколько секунд, затем попробуйте "
+                     "другой порт или другой ридер."),
+    "data_unstable": _("Одно и то же место карты прочиталось по-разному. "
+                       "Копируйте через «Спасти файлы»: там каждый файл "
+                       "сверяется. Затем проверьте карту в другом ридере."),
     "unknown": _("Результат определить не удалось."),
+}
+
+_BYPASS_ERROR_TEXTS = {
+    "device_mounted": _("Сначала отключите карту в файловом менеджере."),
+    "device_busy": _("Карта занята другой операцией."),
+    "device_changed": _("Карту сменили во время проверки. Запустите её ещё раз."),
+    "unsupported_kernel": _("Ядро системы не умеет обходить эту ошибку. "
+                            "Возьмите другой ридер."),
+    "bypass_failed": _("Обход не помог, ридер работает как раньше. "
+                       "Возьмите другой ридер."),
 }
 
 # Атрибуты «повреждённых участков»: переназначенные, ожидающие и нечитаемые
@@ -435,6 +464,10 @@ class DiskDetailsView(QWidget):
             lambda: self.action_requested.emit(
                 "rescue_files", self._current_path or ""))
         pl.addWidget(self._btn_probe_rescue, alignment=Qt.AlignmentFlag.AlignLeft)
+        self._btn_reader_bypass = QPushButton(_("Обойти ошибку ридера"))
+        self._btn_reader_bypass.setStyleSheet(secondary_button_qss(font_size=11))
+        self._btn_reader_bypass.clicked.connect(self._on_reader_bypass_clicked)
+        pl.addWidget(self._btn_reader_bypass, alignment=Qt.AlignmentFlag.AlignLeft)
         self._probe_box.hide()
         self._probe_media = ""
         cl.addWidget(self._probe_box)
@@ -543,7 +576,7 @@ class DiskDetailsView(QWidget):
         self._btn_reader_probe.setVisible(is_card)
         # Итог пробы относится к той карте, что проверяли: сменили — убираем.
         if (self._probe_media and getattr(snap, "media_state", "")
-                and snap.media_state != self._probe_media):
+                and not snap.media_state.endswith(self._probe_media)):
             self._probe_media = ""
             self._probe_box.hide()
         # Сведения о ридере и его гнёздах — только чтение sysfs.
@@ -572,11 +605,21 @@ class DiskDetailsView(QWidget):
                     for sl in info.get("slots") or []
                 ]
                 head = " ".join(parts)
+                if info.get("maker"):
+                    maker = _("Производитель по коду USB: {maker}. Марка на "
+                              "корпусе может быть другой").format(
+                        maker=info["maker"])
+                    head = f"{head}\n{maker}" if head else maker
                 reader_text = head
                 if slot_texts:
                     tail = _("Гнёзда: {slots}").format(
                         slots=", ".join(slot_texts))
                     reader_text = f"{head}\n{tail}" if head else tail
+                # Одно гнездо бывает и у обычной флешки — там карты нет.
+                if len(slot_texts) > 1:
+                    reader_text += "\n" + _(
+                        "Производитель карты: неизвестен, USB-ридеры обычно "
+                        "не передают его. Смотрите надпись на карте")
         self._reader_lbl.setText(reader_text)
         self._reader_box.setVisible(bool(reader_text))
 
@@ -666,7 +709,10 @@ class DiskDetailsView(QWidget):
 
     def _on_device_removed(self, path: str) -> None:
         """Устройства нет — прежний итог пробы к нему уже не относится."""
-        if path == self._current_path and self._reader_probe_worker is None:
+        # Итог, привязанный только к объёму («-63045360»), переживает
+        # переподключение ридера: сбоящий ридер и обход его отключают.
+        if (path == self._current_path and self._reader_probe_worker is None
+                and not self._probe_media.startswith("-")):
             self._probe_media = ""
             self._probe_box.hide()
 
@@ -752,6 +798,9 @@ class DiskDetailsView(QWidget):
             _status_icon(status).pixmap(32, 32)
         )
         self._verdict_reason.setText(self._verdict_reason_text(snap))
+        color = semantic("warn") if self._media_warning(snap) else "#7f8c8d"
+        self._verdict_reason.setStyleSheet(
+            themed(f"font-size: 11px; color: {color};"))
 
         if status in ("Bad", "Failed"):
             self._verdict_action = "backup"
@@ -777,6 +826,12 @@ class DiskDetailsView(QWidget):
             self._btn_verdict.setStyleSheet(primary_button_qss("#2980b9", "#3498db"))
         self._swap_verdict(backup)
 
+    @staticmethod
+    def _media_warning(snap: DeviceSnapshot) -> str:
+        """Предупреждение о сбоящей карте — то же, что на карточке «Сводки»."""
+        note = snap.media_note or {}
+        return note.get("text", "") if note.get("kind") == "warn" else ""
+
     def _verdict_reason_text(self, snap: DeviceSnapshot) -> str:
         """Причина простым языком — тот же набор правил, что в DiagnosticsView."""
         from core.freshness import age_seconds, fmt_age, is_stale
@@ -789,6 +844,8 @@ class DiskDetailsView(QWidget):
         age = age_seconds(snap.last_updated_ts)
         if age is not None and is_stale(snap.last_updated_ts, interval):
             return _("Данные устарели — мониторинг не обновлял их давно")
+        if self._media_warning(snap):
+            return self._media_warning(snap)
         if snap.error_message:
             return _("Последняя проверка завершилась ошибкой")
         reason = _reason_text().get(snap.health_reason)
@@ -927,7 +984,8 @@ class DiskDetailsView(QWidget):
         w.start()
 
     def _show_probe(self, title: str, steps: list, *, capacity: int = 0,
-                    running: bool = False, color: str = "", rescue: bool = False) -> None:
+                    running: bool = False, color: str = "", rescue: bool = False,
+                    bypass: bool = False, link: dict | None = None) -> None:
         """Ход и итог пробы: заголовок и четыре шага с отметками."""
         size = f" — {capacity / 1e9:.0f} GB" if capacity else ""
         names = (_("Ответ ридера"), _("Готовность карты"), _("Объём карты") + size,
@@ -937,11 +995,18 @@ class DiskDetailsView(QWidget):
         self._probe_title.setText(title)
         self._probe_title.setStyleSheet(
             f"font-weight: bold; color: {color};" if color else "font-weight: bold;")
-        self._probe_steps_lbl.setText(
-            "\n".join(notes[ok].format(name) for ok, name in zip(steps, names)))
+        lines = [notes[ok].format(name) for ok, name in zip(steps, names)]
+        if link and link.get("reads") and (link.get("wrong_tag") or not all(steps)):
+            lines.append(_("Обмен с ридером: чтений {n}, верных ответов {g}, "
+                           "с чужим номером {w}, ошибок карты {m}, "
+                           "без ответа {s}").format(
+                n=link["reads"], g=link.get("good", 0), w=link.get("wrong_tag", 0),
+                m=link.get("media_errors", 0), s=link.get("no_reply", 0)))
+        self._probe_steps_lbl.setText("\n".join(lines))
         self._probe_steps_lbl.setVisible(bool(steps))
         self._probe_bar.setVisible(running)
         self._btn_probe_rescue.setVisible(rescue)
+        self._btn_reader_bypass.setVisible(bypass)
         self._probe_box.show()
 
     def _on_reader_probe_done(self, payload) -> None:
@@ -959,12 +1024,16 @@ class DiskDetailsView(QWidget):
             return
         if data.get("ok") and self._store.device(path) is None:
             data = {**data, "detached": True}   # вынули, пока шла проба
-        # Ответ пришёл для другого носителя: между пробой и показом
-        # карту успели заменить — результат относится не к ней.
+        # <diskseq>-<объём>. Другой объём — карту заменили, результат не о
+        # ней. Тот же объём: снимок мог отстать от пробы (его diskseq меньше),
+        # а если он новее — карта переподключилась уже во время пробы.
         snap = self._current_snap
-        if (snap is not None and snap.media_state
-                and data.get("media_state")
-                and data["media_state"] != snap.media_state):
+        seq, _sep, size = (data.get("media_state") or "").partition("-")
+        snap_seq, _sep, snap_size = (
+            snap.media_state if snap is not None else "").partition("-")
+        if size and size == snap_size and int(snap_seq) > int(seq):
+            data = {**data, "link_lost": True}
+        if size and snap_size and size != snap_size:
             logger.info("reader-probe result dropped for %s: media_state %s != %s",
                         path, data["media_state"], snap.media_state)
             self._show_probe(_("Карту сменили во время проверки. Запустите её ещё раз."),
@@ -978,19 +1047,70 @@ class DiskDetailsView(QWidget):
             return
         from core.reader_probe import probe_steps, verdict_from_probe
         verdict = verdict_from_probe(data)
-        if data.get("detached"):
+        if data.get("detached") and verdict == "unknown":
             text = _("Устройство отключено во время проверки.")
         else:
             text = _READER_VERDICT_TEXTS.get(
                 verdict, _READER_VERDICT_TEXTS["unknown"])
         logger.info("reader-probe verdict for %s: %s", path, verdict)
-        self._probe_media = data.get("media_state") or ""
+        # При обрывах номер карты меняется каждые секунды — итог привязан
+        # только к объёму («-63045360»).
+        self._probe_media = (f"-{size}" if size and verdict in (
+                                 "link_unstable", "reader_tag_bug", "reader_bypassed")
+                             else data.get("media_state") or "")
         self._show_probe(
             text, probe_steps(data), capacity=int(data.get("capacity_bytes") or 0),
-            color=semantic({"healthy_medium": "ok", "unknown": "warn"}.get(
+            color=semantic({"healthy_medium": "ok", "unknown": "warn",
+                            "reader_bypassed": "warn"}.get(
                 verdict, "error")),
             # Спасение — только там, где карта и правда не читается.
-            rescue=verdict in ("media_dead", "geometry_fail"))
+            rescue=verdict in ("media_dead", "geometry_fail", "data_unstable",
+                               "reader_bypassed"),
+            bypass=verdict == "reader_tag_bug" and bool(size),
+            link=data.get("link"))
+
+    def _on_reader_bypass_clicked(self) -> None:
+        size = self._probe_media.rpartition("-")[2]
+        if self._reader_probe_worker is not None or not self._current_path or not size:
+            return
+        path = self._current_path
+        self._btn_reader_probe.setEnabled(False)
+        self._show_probe(
+            _("Включаю обход. Ридер на несколько секунд отключится и вернётся сам."),
+            [], running=True)
+        from core.maintenance_manager import CallWorker
+        from ui.widgets.surface_scan_panel import keep_alive
+        from core.privileged_helper import reader_bypass_via_helper
+
+        w = CallWorker(lambda: (path, size, reader_bypass_via_helper(path, size)))
+        keep_alive(w)
+        w.done.connect(self._on_reader_bypass_done)
+        self._reader_probe_worker = w
+        w.start()
+
+    def _on_reader_bypass_done(self, payload) -> None:
+        self._reader_probe_worker = None
+        self._btn_reader_probe.setEnabled(True)
+        if isinstance(payload, Exception):
+            path, size, data = self._current_path, "", {"error": str(payload)}
+        else:
+            path, size, data = payload
+        logger.info("reader-bypass result for %s: %s", path, data)
+        if path != self._current_path:
+            return
+        self._probe_media = f"-{size}" if size else ""
+        if data.get("ok"):
+            self._show_probe(
+                _("Обход включён, карта {dev} читается. До перезагрузки компьютера "
+                  "карты в этом ридере доступны только для чтения. Скопируйте "
+                  "файлы и замените ридер.").format(dev=data.get("device", path)),
+                [], color=semantic("ok"), rescue=data.get("device") == path)
+            return
+        error = str(data.get("error", "?"))
+        self._show_probe(
+            _BYPASS_ERROR_TEXTS.get(error) or _("Включить обход не удалось: {e}").format(
+                e=error), [], color=semantic("error"),
+            bypass=bool(size) and error not in ("unsupported_kernel", "bypass_failed"))
 
     def _on_llm_done(self, payload) -> None:
         if isinstance(payload, Exception):

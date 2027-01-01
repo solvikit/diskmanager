@@ -774,6 +774,45 @@ class TestReaderProbeButton:
         finally:
             view.deleteLater()
 
+    def test_active_bypass_is_named(self):
+        """Обход уже включён: не «всё хорошо», а объяснение без кнопки обхода."""
+        view = self._done(read_ok=True, bypass=True, media_state="7-62500000",
+                          link={"reads": 22, "good": 2, "wrong_tag": 20})
+        try:
+            assert "обход уже включён" in view._probe_title.text()
+            assert "чужим номером 20" in view._probe_steps_lbl.text()
+            assert view._btn_reader_bypass.isHidden()
+            assert not view._btn_probe_rescue.isHidden()
+        finally:
+            view.deleteLater()
+
+    def test_reader_bug_offers_bypass(self, monkeypatch):
+        """Ошибка ридера: видно, что ответил ридер, и есть кнопка обхода."""
+        import core.maintenance_manager as mm
+        monkeypatch.setattr(mm.CallWorker, "start", lambda self: None)
+        view = self._done(read_ok=False, media_state="7-62500000",
+                          link={"reads": 20, "good": 3, "wrong_tag": 17})
+        try:
+            assert "чужим номером 17" in view._probe_steps_lbl.text()
+            assert view._btn_probe_rescue.isHidden()
+            assert not view._btn_reader_bypass.isHidden()
+            view._btn_reader_bypass.click()
+            assert view._btn_reader_bypass.isHidden() and not view._btn_reader_probe.isEnabled()
+            view._on_reader_bypass_done(
+                ("/dev/sdc", "62500000", {"error": "device_mounted"}))
+            assert "файловом менеджере" in view._probe_title.text()
+            assert not view._btn_reader_bypass.isHidden()
+            view._on_reader_bypass_done(
+                ("/dev/sdc", "62500000", {"ok": True, "device": "/dev/sdc"}))
+            view._on_device_removed("/dev/sdc")      # событие пришло позже ответа
+            assert not view._probe_box.isHidden()
+            assert "только для чтения" in view._probe_title.text()
+            assert not view._btn_probe_rescue.isHidden()
+            assert view._btn_reader_bypass.isHidden() and view._btn_reader_probe.isEnabled()
+        finally:
+            view._reader_probe_worker = None
+            view.deleteLater()
+
     def test_detached_message_instead_of_reader_dead(self):
         view = self._done(inquiry_ok=False, ready=False, capacity_bytes=0,
                           read_ok=None, detached=True)
@@ -807,7 +846,7 @@ class TestReaderProbeButton:
         try:
             snap = view._store.device("/dev/sdc")
             snap.media_state = "8-1"
-            view._on_reader_probe_done(("/dev/sdc", {**self.OK, "media_state": "7-1"}))
+            view._on_reader_probe_done(("/dev/sdc", {**self.OK, "media_state": "7-2"}))
             assert "Карту сменили" in view._probe_title.text()
             assert view._probe_steps_lbl.isHidden()
             view._on_reader_probe_done(("/dev/sdc", {**self.OK, "media_state": "8-1"}))
@@ -815,6 +854,42 @@ class TestReaderProbeButton:
             snap.media_state = "9-1"
             view._on_device_updated(snap)
             assert view._probe_box.isHidden()
+        finally:
+            view.deleteLater()
+
+    def test_flapping_reader_shows_result(self):
+        """Ридер сбоит, номер карты растёт сам — итог виден и не исчезает."""
+        view = _make_flash_view()
+        try:
+            snap = view._store.device("/dev/sdc")
+            for snap_state, lost in (("324-1", True), ("340-1", False)):
+                snap.media_state = snap_state
+                view._on_reader_probe_done(("/dev/sdc", {
+                    **self.OK, "media_state": "330-1", "link_lost": lost,
+                    "read_ok": False}))
+                assert "обрывается" in view._probe_title.text()
+                assert view._probe_steps_lbl.text().count("✗") == 1
+                snap.media_state = "350-1"
+                view._on_device_updated(snap)
+                assert not view._probe_box.isHidden()
+                snap.media_state = "351-2"       # карта другого объёма
+                view._on_device_updated(snap)
+                assert view._probe_box.isHidden()
+            # снимок просто отстал, сама проба прошла без обрывов
+            snap.media_state = "324-1"
+            view._on_reader_probe_done(
+                ("/dev/sdc", {**self.OK, "media_state": "330-1"}))
+            assert "быстрая проверка" in view._probe_title.text()
+        finally:
+            view.deleteLater()
+
+    def test_media_warning_replaces_all_is_normal(self):
+        view = _make_flash_view()
+        try:
+            view._store.set_media_note("/dev/sdc", {"kind": "warn", "text": "Сбоят"})
+            assert view._verdict_reason.text() == "Сбоят"
+            view._store.set_media_note("/dev/sdc", {"kind": "unchecked", "text": "Нет"})
+            assert view._verdict_reason.text() not in ("Сбоят", "Нет")
         finally:
             view.deleteLater()
 
@@ -840,6 +915,7 @@ class TestReaderInfoBox:
             ri, "reader_info",
             lambda d, sysfs=None: {
                 "vid_pid": "058f:6366", "name": "Generic Card Reader",
+                "maker": "Alcor Micro Corp. — Multi Flash Reader",
                 "port": "1-2",
                 "slots": [{"device": "sdc", "has_card": True},
                           {"device": "sdd", "has_card": False}]})
@@ -848,6 +924,8 @@ class TestReaderInfoBox:
             assert not view._reader_box.isHidden()
             text = view._reader_lbl.text()
             assert "Generic Card Reader" in text
+            assert "Alcor Micro Corp. — Multi Flash Reader" in text
+            assert "Производитель карты: неизвестен" in text
             assert "sdc" in text and "sdd" in text
         finally:
             view.deleteLater()

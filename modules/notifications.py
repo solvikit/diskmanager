@@ -20,7 +20,7 @@ import logging
 import shutil
 import subprocess
 import time
-from typing import Dict, Optional
+from typing import Callable, Dict, Optional
 
 from core.i18n import _
 
@@ -69,6 +69,7 @@ class Notifier:
         self.status_change_alerts = status_change_alerts
         self.controller_error_alerts = controller_error_alerts
         self.delivery_channel = delivery_channel  # "tray" | "notification" | "tray+notification"
+        self._clickable: set = set()  # QProcess'ы уведомлений с действием
         self.mail = None  # core.mail_alerts.MailAlerts; письма — только о бедах с диском
 
     # ------------------------------------------------------------------
@@ -88,6 +89,7 @@ class Notifier:
         urgency: str = URGENCY_NORMAL,
         cooldown_override: Optional[int] = None,
         timeout_ms: int = _DEFAULT_TIMEOUT_MS,
+        on_click: Optional[Callable[[], None]] = None,
     ) -> bool:
         """Send a notification, respecting cooldown.
 
@@ -98,9 +100,11 @@ class Notifier:
             urgency: "low" | "normal" | "critical".
             cooldown_override: per-call cooldown override in seconds.
             timeout_ms: display duration in ms (notify-send only).
+            on_click: действие по нажатию; вызывать из потока окна.
 
         Returns:
-            True if notification was sent, False if suppressed by cooldown.
+            True if notification was sent, False if suppressed by cooldown
+            or no channel delivered it.
         """
         dedup_key = key or title
         cooldown = cooldown_override if cooldown_override is not None else self._cooldown
@@ -118,8 +122,9 @@ class Notifier:
             return False
 
         self._last_sent[dedup_key] = now
-        self._deliver(title, body, urgency=urgency, timeout_ms=timeout_ms)
-        return True
+        return bool(self._deliver(
+            title, body, urgency=urgency, timeout_ms=timeout_ms,
+            on_click=on_click))
 
     def send_disk_warning(self, device: str, status: str, detail: str = "") -> bool:
         """Convenience: send a disk health warning notification."""
@@ -170,7 +175,48 @@ class Notifier:
     # Internal delivery
     # ------------------------------------------------------------------
 
-    def _deliver(self, title: str, body: str, *, urgency: str, timeout_ms: int) -> None:
+    def _deliver(self, title: str, body: str, *, urgency: str, timeout_ms: int,
+                 on_click: Optional[Callable[[], None]] = None) -> bool:
+        if on_click is not None and self._try_clickable(
+                title, body, on_click, urgency=urgency, timeout_ms=timeout_ms):
+            return True
+        return self._deliver_plain(
+            title, body, urgency=urgency, timeout_ms=timeout_ms)
+
+    def _try_clickable(self, title: str, body: str,
+                       on_click: Callable[[], None], *, urgency: str,
+                       timeout_ms: int) -> bool:
+        """notify-send с действием. Трей не годится: Qt не объявляет своё
+        уведомление нажимаемым, а messageClicked шлёт и на чужие."""
+        if not self._check_notify_send():
+            return False
+        from PyQt6.QtCore import QProcess
+
+        proc = QProcess()
+
+        def finished(code, status):
+            self._clickable.discard(proc)
+            # старый notify-send без --action — показать обычным путём
+            if code and status == QProcess.ExitStatus.NormalExit:
+                self._deliver_plain(
+                    title, body, urgency=urgency, timeout_ms=timeout_ms)
+
+        def answered():
+            if bytes(proc.readAllStandardOutput()).strip() == b"default":
+                on_click()
+
+        proc.readyReadStandardOutput.connect(answered)
+        proc.finished.connect(finished)
+        cmd = self._notify_send_cmd(
+            title, body, urgency=urgency, timeout_ms=timeout_ms)
+        proc.start(cmd[0], ["--action", "default=" + _("Подробности"), *cmd[1:]])
+        if not proc.waitForStarted(1000):
+            return False
+        self._clickable.add(proc)       # живёт, пока уведомление на экране
+        return True
+
+    def _deliver_plain(self, title: str, body: str, *, urgency: str,
+                       timeout_ms: int) -> bool:
         ch = self.delivery_channel
         sent = False
         if ch in ("notification", "tray+notification"):
@@ -179,6 +225,7 @@ class Notifier:
             sent = self._try_tray_message(title, body, urgency=urgency, timeout_ms=timeout_ms) or sent
         if not sent:
             logger.warning("[notification] %s — %s", title, body)
+        return sent
 
     def _check_notify_send(self) -> bool:
         if self._has_notify_send is None:
@@ -200,11 +247,9 @@ class Notifier:
             pass
         return _DESKTOP_ENTRY
 
-    def _try_notify_send(
+    def _notify_send_cmd(
         self, title: str, body: str, *, urgency: str, timeout_ms: int
-    ) -> bool:
-        if not self._check_notify_send():
-            return False
+    ) -> list[str]:
         cmd = [
             "notify-send",
             "--app-name", _APP_NAME,
@@ -214,7 +259,15 @@ class Notifier:
         ]
         if self._app_icon:
             cmd += ["--icon", self._app_icon]
-        cmd += [title, body]
+        return [*cmd, title, body]
+
+    def _try_notify_send(
+        self, title: str, body: str, *, urgency: str, timeout_ms: int
+    ) -> bool:
+        if not self._check_notify_send():
+            return False
+        cmd = self._notify_send_cmd(
+            title, body, urgency=urgency, timeout_ms=timeout_ms)
         try:
             subprocess.run(cmd, timeout=5, check=False)
             logger.debug("notify-send: %r / %r", title, body)

@@ -159,6 +159,12 @@ def media_capture(device: str, sysfs: Path = _SYS_BLOCK,
     return ident, state, mark
 
 
+def connection_id(device: str) -> str:
+    """``<загрузка>:<diskseq>-<size>``: совпало — носитель не вынимали."""
+    tag, state = _boot_tag(), media_state(device)
+    return f"{tag}:{state}" if tag and state else ""
+
+
 _USB_PORT_RE = re.compile(r"^\d+-\d+(\.\d+)*$")
 
 

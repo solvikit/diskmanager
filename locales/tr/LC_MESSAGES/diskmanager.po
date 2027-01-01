@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: diskmanager\n"
-"PO-Revision-Date: 2027-01-01 11:01+0000\n"
+"PO-Revision-Date: 2027-01-01 22:10+0000\n"
 "Last-Translator: DiskManager contributors\n"
 "Language-Team: community\n"
 "Language: tr\n"
@@ -348,6 +348,14 @@ msgstr "dikkat gerekiyor"
 #: main.py
 msgid "Ошибка контроллера"
 msgstr "denetleyici hatası"
+
+#: main.py core/check_report.py ui/widgets/disk_card.py ui/widgets/report_view.py modules/notifications.py
+msgid "Подробности"
+msgstr "Ayrıntılar"
+
+#: main.py ui/views/disk_details_view.py
+msgid "Проверить ридер и карту"
+msgstr "Okuyucuyu ve kartı kontrol et"
 
 #: main.py
 #, python-brace-format
@@ -1906,10 +1914,6 @@ msgstr "Ne anlama geliyor"
 #: core/check_report.py ui/views/diagnostics_view.py ui/views/disk_details_view.py ui/widgets/disk_card.py ui/widgets/report_view.py ui/wizards/reset_wizard.py
 msgid "Что делать"
 msgstr "Ne yapmalı"
-
-#: core/check_report.py ui/widgets/disk_card.py ui/widgets/report_view.py
-msgid "Подробности"
-msgstr "Ayrıntılar"
 
 #: core/check_report.py
 msgid "отчёт сформирован программой, ссылки отсутствуют"
@@ -3795,6 +3799,11 @@ msgstr ""
 #, python-brace-format
 msgid "Не удалось запустить копирование: {err}"
 msgstr "Kopyalama başlatılamadı: {err}"
+
+#: core/recovery_worker.py ui/views/safe_copy_view.py
+#, python-brace-format
+msgid "Диск {dev} отключали или заменили. Нажмите «Обновить данные», проверьте выбор и запустите копирование заново."
+msgstr "{dev} diski çıkarıldı veya değiştirildi. “Verileri yenile” düğmesine basın, seçimi kontrol edin ve kopyalamayı yeniden başlatın."
 
 #: core/recovery_worker.py
 msgid "Копирование остановлено вручную. Mapfile сохранён — возобновление возможно."
@@ -6636,6 +6645,10 @@ msgid "Диск недавно записал ошибку в свой журн�
 msgstr "Disk yakın zamanda hata kaydetti"
 
 #: ui/views/diagnostics_view.py
+msgid "Данные ещё читаются…"
+msgstr "Veriler hâlâ okunuyor…"
+
+#: ui/views/diagnostics_view.py
 msgid "Для флешек это нормально: они не сообщают о своём здоровье. Исправность покажет проверка."
 msgstr "USB bellekler için bu normaldir: sağlık durumlarını bildirmezler. Düzgün çalışıp çalışmadığını kontrol gösterir."
 
@@ -6909,8 +6922,8 @@ msgid "Ридер не отвечает: проверьте ридер, кабе
 msgstr "Okuyucu yanıt vermiyor: okuyucuyu, kabloyu ve bağlantı noktasını kontrol edin."
 
 #: ui/views/disk_details_view.py
-msgid "Карты в гнезде нет или нет контакта."
-msgstr "Yuvada kart yok veya temas yok."
+msgid "Карты в гнезде нет или нет контакта. Если карта вставлена, отключите ридер от USB на несколько секунд и проверьте снова."
+msgstr "Yuvada kart yok veya temas yok. Kart takılıysa okuyucuyu birkaç saniye USB'den çıkarın ve yeniden kontrol edin."
 
 #: ui/views/disk_details_view.py
 msgid "Карта не инициализируется: переткните её или попробуйте другой ридер."
@@ -6929,8 +6942,48 @@ msgid "Ридер и карта отвечают, проверенные уча�
 msgstr "Okuyucu ve kart yanıt veriyor, denetlenen bölgeler okunuyor. Bu hızlı bir denetimdir: kartın geri kalanı denetlenmedi — bunun için “Tam denetim” var."
 
 #: ui/views/disk_details_view.py
+msgid "Связь с картой обрывается: во время проверки она пропадала и появлялась снова. Если вы не вынимали карту, сбоит ридер или контакт. Скопируйте файлы через другой ридер."
+msgstr "Kartla bağlantı kopuyor: denetim sırasında kart kayboldu ve yeniden göründü. Kartı çıkarmadıysanız sorun okuyucuda veya temastadır. Dosyaları başka bir okuyucuyla kopyalayın."
+
+#: ui/views/disk_details_view.py
+msgid "Ошибка в самом ридере: он читает данные, но отвечает с чужим номером, и система их отбрасывает. Эта ошибка не от карты. Её можно обойти или взять другой ридер."
+msgstr "Hata okuyucunun kendisinde: verileri okuyor ama yanlış numarayla yanıt veriyor, sistem de onları atıyor. Bu hata karttan kaynaklanmıyor. Hatayı aşabilir veya başka bir okuyucu kullanabilirsiniz."
+
+#: ui/views/disk_details_view.py
+msgid "В ридере ошибка, но обход уже включён: карта читается. До перезагрузки компьютера карты в этом ридере доступны только для чтения. Скопируйте файлы и замените ридер."
+msgstr "Okuyucuda hata var, ancak çözüm zaten etkin: kart okunuyor. Bilgisayar yeniden başlatılana kadar bu okuyucudaki kartlar salt okunurdur. Dosyaları kopyalayın ve okuyucuyu değiştirin."
+
+#: ui/views/disk_details_view.py
+msgid "Ридер замолкает при чтении: команда ушла, ответа нет. Отключите ридер на несколько секунд, затем попробуйте другой порт или другой ридер."
+msgstr "Okuyucu okuma sırasında susuyor: komut gitti, yanıt gelmedi. Okuyucuyu birkaç saniye çıkarın, sonra başka bir bağlantı noktası veya başka bir okuyucu deneyin."
+
+#: ui/views/disk_details_view.py
+msgid "Одно и то же место карты прочиталось по-разному. Копируйте через «Спасти файлы»: там каждый файл сверяется. Затем проверьте карту в другом ридере."
+msgstr "Kartın aynı yeri her seferinde farklı okundu. «Dosyaları kurtar» ile kopyalayın: orada her dosya karşılaştırılır. Sonra kartı başka bir okuyucuda kontrol edin."
+
+#: ui/views/disk_details_view.py
 msgid "Результат определить не удалось."
 msgstr "Sonuç belirlenemedi."
+
+#: ui/views/disk_details_view.py
+msgid "Сначала отключите карту в файловом менеджере."
+msgstr "Önce kartı dosya yöneticisinde ayırın."
+
+#: ui/views/disk_details_view.py
+msgid "Карта занята другой операцией."
+msgstr "Kart başka bir işlem tarafından kullanılıyor."
+
+#: ui/views/disk_details_view.py
+msgid "Карту сменили во время проверки. Запустите её ещё раз."
+msgstr "Kart denetim sırasında değiştirildi. Denetimi yeniden başlatın."
+
+#: ui/views/disk_details_view.py
+msgid "Ядро системы не умеет обходить эту ошибку. Возьмите другой ридер."
+msgstr "Sistem çekirdeği bu hatayı aşamıyor. Başka bir okuyucu kullanın."
+
+#: ui/views/disk_details_view.py
+msgid "Обход не помог, ридер работает как раньше. Возьмите другой ридер."
+msgstr "Çözüm işe yaramadı, okuyucu eskisi gibi çalışıyor. Başka bir okuyucu kullanın."
 
 #: ui/views/disk_details_view.py
 msgid "Изменение"
@@ -6957,12 +7010,12 @@ msgid "Проверить диск сейчас"
 msgstr "Diski şimdi denetle"
 
 #: ui/views/disk_details_view.py
-msgid "Проверить ридер и карту"
-msgstr "Okuyucuyu ve kartı kontrol et"
-
-#: ui/views/disk_details_view.py
 msgid "Проверка ридера и карты"
 msgstr "Okuyucu ve kart kontrolü"
+
+#: ui/views/disk_details_view.py
+msgid "Обойти ошибку ридера"
+msgstr "Okuyucu hatasını aş"
 
 #: ui/views/disk_details_view.py
 msgid "Повреждённые участки"
@@ -7000,8 +7053,17 @@ msgstr "{dev} — boş"
 
 #: ui/views/disk_details_view.py
 #, python-brace-format
+msgid "Производитель по коду USB: {maker}. Марка на корпусе может быть другой"
+msgstr "USB kimliğine göre üretici: {maker}. Kasadaki marka farklı olabilir"
+
+#: ui/views/disk_details_view.py
+#, python-brace-format
 msgid "Гнёзда: {slots}"
 msgstr "Yuvalar: {slots}"
+
+#: ui/views/disk_details_view.py
+msgid "Производитель карты: неизвестен, USB-ридеры обычно не передают его. Смотрите надпись на карте"
+msgstr "Kart üreticisi: bilinmiyor, USB okuyucular genellikle bunu bildirmez. Kartın etiketine bakın"
 
 #: ui/views/disk_details_view.py
 #, python-brace-format
@@ -7042,16 +7104,31 @@ msgstr "denetlenmedi"
 
 #: ui/views/disk_details_view.py
 #, python-brace-format
+msgid "Обмен с ридером: чтений {n}, верных ответов {g}, с чужим номером {w}, ошибок карты {m}, без ответа {s}"
+msgstr "Okuyucu yanıtları: {n} okuma, {g} doğru, {w} yanlış numaralı, {m} kart hatası, {s} yanıtsız"
+
+#: ui/views/disk_details_view.py
+#, python-brace-format
 msgid "Проверку выполнить не удалось: {e}"
 msgstr "Kontrol gerçekleştirilemedi: {e}"
 
 #: ui/views/disk_details_view.py
-msgid "Карту сменили во время проверки. Запустите её ещё раз."
-msgstr "Kart denetim sırasında değiştirildi. Denetimi yeniden başlatın."
-
-#: ui/views/disk_details_view.py
 msgid "Устройство отключено во время проверки."
 msgstr "Kontrol sırasında cihazın bağlantısı kesildi."
+
+#: ui/views/disk_details_view.py
+msgid "Включаю обход. Ридер на несколько секунд отключится и вернётся сам."
+msgstr "Çözüm etkinleştiriliyor. Okuyucu birkaç saniyeliğine ayrılacak ve kendiliğinden geri gelecek."
+
+#: ui/views/disk_details_view.py
+#, python-brace-format
+msgid "Обход включён, карта {dev} читается. До перезагрузки компьютера карты в этом ридере доступны только для чтения. Скопируйте файлы и замените ридер."
+msgstr "Çözüm etkin, {dev} kartı okunuyor. Bilgisayar yeniden başlatılana kadar bu okuyucudaki kartlar salt okunurdur. Dosyaları kopyalayın ve okuyucuyu değiştirin."
+
+#: ui/views/disk_details_view.py
+#, python-brace-format
+msgid "Включить обход не удалось: {e}"
+msgstr "Çözüm etkinleştirilemedi: {e}"
 
 #: ui/views/disk_details_view.py
 #, python-brace-format
@@ -8802,8 +8879,12 @@ msgid "Исправляет ошибки записи. Пишет на диск 
 msgstr "Kayıt hatalarını onarır. Diske yazar — yalnızca kopya aldıktan sonra"
 
 #: ui/views/recovery_hub_view.py
-msgid "Выберите, что нужно спасти. Все варианты, кроме последнего, ничего не пишут на повреждённый диск."
-msgstr "Neyi kurtaracağınızı seçin. Sonuncu dışındaki seçenekler hasarlı diske hiçbir şey yazmaz."
+msgid "Снять образ карты или флешки"
+msgstr "Kartın veya USB belleğin imajını oluştur"
+
+#: ui/views/recovery_hub_view.py
+msgid "Полная копия в один файл на другом диске, начиная с целых участков"
+msgstr "Sağlam alanlardan başlayarak başka bir diskteki tek dosyaya tam kopya"
 
 #: ui/views/recovery_hub_view.py ui/widgets/disk_selector.py
 msgid "Диск:"
@@ -8845,6 +8926,14 @@ msgstr "durduruldu"
 #: ui/views/recovery_hub_view.py
 msgid "Показать отчёт"
 msgstr "Raporu göster"
+
+#: ui/views/recovery_hub_view.py
+msgid "Выберите, что нужно спасти. Ни один вариант не пишет на карту."
+msgstr "Neyin kurtarılacağını seçin. Hiçbir seçenek karta yazmaz."
+
+#: ui/views/recovery_hub_view.py
+msgid "Выберите, что нужно спасти. Все варианты, кроме последнего, ничего не пишут на повреждённый диск."
+msgstr "Neyi kurtaracağınızı seçin. Sonuncu dışındaki seçenekler hasarlı diske hiçbir şey yazmaz."
 
 #: ui/views/recovery_hub_view.py
 msgid "Неполная запись сессии — возобновление невозможно."
@@ -8903,6 +8992,11 @@ msgstr "{dev} altında artık başka bir disk var (beklenen S/N {exp}) — sürd
 #: ui/views/recovery_hub_view.py
 msgid "Серийный номер устройства не сохранён в записи — убедитесь, что подключены те же диски."
 msgstr "Seri numarası kaydedilmemiş — aynı disklerin bağlı olduğundan emin olun."
+
+#: ui/views/recovery_hub_view.py
+#, python-brace-format
+msgid "Диск {dev} отключали, и проверить, что он тот же, нельзя: картридер называет один номер для всех карт. Если вставлена другая карта, копия испортится, а данные на диске назначения пропадут."
+msgstr "{dev} diski çıkarılmış ve aynı disk olduğu doğrulanamıyor: kart okuyucu tüm kartlar için aynı numarayı bildirir. Başka bir kart takılıysa kopya bozulur ve hedef diskteki veriler kaybolur."
 
 #: ui/views/recovery_hub_view.py
 msgid "Идентичность файла-образа не сохранена в записи — убедитесь, что это тот же файл, с которым делалась копия."
@@ -9752,6 +9846,11 @@ msgid "✅ Тест завершён: {t}"
 msgstr "✅ Test tamamlandı: {t}"
 
 #: ui/views/safe_copy_view.py
+#, python-brace-format
+msgid "Не удалось отключить {part}. Закройте окна и программы, которые его используют, и повторите."
+msgstr "{part} ayrılamadı. Onu kullanan pencereleri ve programları kapatıp yeniden deneyin."
+
+#: ui/views/safe_copy_view.py
 msgid "Фаза 1: Быстрое копирование"
 msgstr "Aşama 1: hızlı kopyalama"
 
@@ -9792,8 +9891,20 @@ msgid "Шаг 2 из 3 — Куда сохранить"
 msgstr "Adım 2 / 3 — Nereye kaydedilecek"
 
 #: ui/views/safe_copy_view.py
-msgid "Назначение (другой диск или файл образа):"
-msgstr "Hedef (başka disk veya imaj dosyası):"
+msgid "Сохранить в файл (на дисках ничего не стирается)"
+msgstr "Dosyaya kaydet (disklerde hiçbir şey silinmez)"
+
+#: ui/views/safe_copy_view.py
+msgid "Сделать другой диск точной копией (он будет стёрт целиком)"
+msgstr "Başka bir diski birebir kopya yap (tamamen silinecek)"
+
+#: ui/views/safe_copy_view.py
+msgid "Файл образа…"
+msgstr "İmaj dosyası…"
+
+#: ui/views/safe_copy_view.py
+msgid "Выбрать, в какой файл сохранить копию"
+msgstr "Kopyanın kaydedileceği dosyayı seçin"
 
 #: ui/views/safe_copy_view.py
 msgid "Профиль:"
@@ -9818,10 +9929,6 @@ msgstr "Adım 3 / 3 — Onayla ve başlat"
 #: ui/views/safe_copy_view.py
 msgid "⚠  <b>ВНИМАНИЕ — ДЕСТРУКТИВНАЯ ОПЕРАЦИЯ</b><br>Источник может деградировать или полностью отказать в процессе копирования.<br>Операция доступна только в <b>Ручном режиме</b> и требует подтверждения."
 msgstr "⚠  <b>DİKKAT — YIKICI İŞLEM</b><br>Kopyalama sırasında kaynak kötüleşebilir veya tümüyle bozulabilir.<br>İşlem yalnızca <b>Elle modda</b> kullanılabilir ve onay ister."
-
-#: ui/views/safe_copy_view.py
-msgid "Я понимаю, что источник может деградировать, а данные на назначении будут уничтожены"
-msgstr "Kaynağın kötüleşebileceğini ve hedefteki verilerin yok edileceğini anlıyorum"
 
 #: ui/views/safe_copy_view.py
 msgid "Введите слово"
@@ -9897,9 +10004,50 @@ msgid "мало места: нужно {size}"
 msgstr "yer az: {size} gerekli"
 
 #: ui/views/safe_copy_view.py
+msgid "FAT32 не хранит файлы больше 4 ГБ"
+msgstr "FAT32, 4 GB’tan büyük dosyaları saklayamaz"
+
+#: ui/views/safe_copy_view.py
+msgid "Домашняя папка"
+msgstr "Ev klasörü"
+
+#: ui/views/safe_copy_view.py
+#, python-brace-format
+msgid "{name} — свободно {size}"
+msgstr "{name} — {size} boş"
+
+#: ui/views/safe_copy_view.py ui/wizards/image_rescue_wizard.py
+msgid "Файл образа"
+msgstr "İmaj dosyası"
+
+#: ui/views/safe_copy_view.py ui/wizards/image_rescue_wizard.py
+msgid "Образы дисков (*.img *.dd *.raw *.ima);;Все файлы (*)"
+msgstr "Disk imajları (*.img *.dd *.raw *.ima);;Tüm dosyalar (*)"
+
+#: ui/views/safe_copy_view.py
 #, python-brace-format
 msgid "Ожидается: {t}"
 msgstr "Beklenen: {t}"
+
+#: ui/views/safe_copy_view.py
+msgid "На какой диск положить файл:"
+msgstr "Dosyanın konulacağı disk:"
+
+#: ui/views/safe_copy_view.py
+msgid "Какой диск стереть и сделать копией:"
+msgstr "Silinip kopyaya dönüştürülecek disk:"
+
+#: ui/views/safe_copy_view.py
+msgid "Выберите из списка"
+msgstr "Listeden seçin"
+
+#: ui/views/safe_copy_view.py
+msgid "Я понимаю, что источник может деградировать, а данные на назначении будут уничтожены"
+msgstr "Kaynağın kötüleşebileceğini ve hedefteki verilerin yok edileceğini anlıyorum"
+
+#: ui/views/safe_copy_view.py
+msgid "Источник и место для файла выбраны верно"
+msgstr "Kaynak ve dosyanın yeri doğru seçildi"
 
 #: ui/views/safe_copy_view.py
 msgid "Источник и назначение совпадают"
@@ -9912,6 +10060,10 @@ msgstr "İmaj şu dosyaya yazılacak:"
 #: ui/views/safe_copy_view.py
 msgid "данные на дисках не изменятся."
 msgstr "Disklerdeki veriler değişmez."
+
+#: ui/views/safe_copy_view.py
+msgid "Такой файл уже есть и будет заменён:"
+msgstr "Bu dosya zaten var ve değiştirilecek:"
 
 #: ui/views/safe_copy_view.py
 msgid "Все данные на диске назначения будут безвозвратно уничтожены:"
@@ -9957,6 +10109,29 @@ msgstr "Kaynak ve hedef seçin."
 #: ui/views/safe_copy_view.py
 msgid "Источник и назначение должны быть разными."
 msgstr "Kaynak ve hedef farklı olmalı."
+
+#: ui/views/safe_copy_view.py
+msgid "Диск открыт в системе"
+msgstr "Disk sistemde açık"
+
+#: ui/views/safe_copy_view.py
+#, python-brace-format
+msgid ""
+"Перед копированием его нужно отключить. Файлы на нём не изменятся, вынимать его не надо.\n"
+"\n"
+"{places}\n"
+"\n"
+"Отключить и продолжить?"
+msgstr ""
+"Kopyalamadan önce ayrılması gerekir. Üzerindeki dosyalar değişmez, diski çıkarmayın.\n"
+"\n"
+"{places}\n"
+"\n"
+"Ayrılsın ve devam edilsin mi?"
+
+#: ui/views/safe_copy_view.py
+msgid "Диск изменился"
+msgstr "Disk değişti"
 
 #: ui/views/safe_copy_view.py
 msgid "Ошибка precheck"
@@ -10012,6 +10187,10 @@ msgstr ""
 "{dev} altında artık başka bir disk var (beklenen S/N {exp}, gelen {got}).\n"
 "\n"
 "Hedefi yeniden seçip kopyalamayı onaylayın."
+
+#: ui/views/safe_copy_view.py
+msgid "Файл с таким именем только что появился. Он не тронут, копирование не начато: выберите другое имя."
+msgstr "Bu adda bir dosya az önce oluştu. Dosyaya dokunulmadı ve kopyalama başlamadı: başka bir ad seçin."
 
 #: ui/views/safe_copy_view.py
 msgid "Остановить recovery?"
@@ -10327,6 +10506,11 @@ msgstr "RAID dizisi {name}: çalışmıyor"
 #, python-brace-format
 msgid "RAID-массив {name}: в порядке"
 msgstr "RAID dizisi {name}: sağlam"
+
+#: ui/views/summary_view.py
+#, python-brace-format
+msgid "Картридер: {name} · гнёзд: {total}, с картой: {used}"
+msgstr "Kart okuyucu: {name} · yuva: {total}, kart takılı: {used}"
 
 #: ui/views/technical_info_view.py
 msgid "Структура блочного устройства (lsblk)"
@@ -10664,6 +10848,10 @@ msgstr "İzlemeyi başlat"
 #, python-brace-format
 msgid "занято {used} из {total} GB, свободно {free}"
 msgstr "{used} / {total} GB dolu, {free} boş"
+
+#: ui/widgets/disk_card.py
+msgid "Снять образ"
+msgstr "İmaj oluştur"
 
 #: ui/widgets/disk_card.py
 msgid "Действие для диска"
@@ -12083,14 +12271,6 @@ msgstr "Silinmiş dosyaları da ara (daha uzun sürer)"
 #: ui/wizards/image_rescue_wizard.py
 msgid "Поиск удалённых может занять места до трёх размеров карты. Если оно кончится, поиск остановится, найденное останется."
 msgstr "Silinen dosyaların aranması kart boyutunun üç katına kadar yer kaplayabilir. Yer biterse arama durur, bulunanlar kalır."
-
-#: ui/wizards/image_rescue_wizard.py
-msgid "Файл образа"
-msgstr "İmaj dosyası"
-
-#: ui/wizards/image_rescue_wizard.py
-msgid "Образы дисков (*.img *.dd *.raw *.ima);;Все файлы (*)"
-msgstr "Disk imajları (*.img *.dd *.raw *.ima);;Tüm dosyalar (*)"
 
 #: ui/wizards/image_rescue_wizard.py
 msgid "Поиск"
