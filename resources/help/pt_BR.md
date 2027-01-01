@@ -153,6 +153,7 @@ Pen drives não informam o próprio estado de saúde. Isso não é defeito.
 - Nos **Detalhes** do cartão, o bloco **Leitor de cartões** mostra o modelo do leitor e seus slots — qual tem cartão e qual está vazio.
 - O botão **Resgatar arquivos** no cartão e em **Detalhes** copia arquivos de um cartão defeituoso: ele é montado somente leitura, cada arquivo é lido duas vezes e comparado. Se o leitor travar — pausa, desconecte e reconecte; continuar em outro cartão é recusado. «Danificado» significa que o arquivo foi lido, mas as leituras divergiram; o ilegível não volta — uma imagem é criada para isso.
 - Se nem tudo foi resgatado, clique em **Repetir no modo suave** no relatório. Há três opções: blocos pequenos (o leitor trava), mais releituras (as leituras divergiram) e manter a parte legível (o arquivo não é lido). Só os arquivos danificados e não resgatados são repetidos.
+- O botão **Extrair arquivos da imagem** no relatório de resgate extrai os arquivos de uma imagem já criada: primeiro pelos registros do sistema de arquivos — assim voltam nomes e pastas, uma caixa inclui também os apagados — e o que o sistema de arquivos esqueceu o PhotoRec encontra por conteúdo. O método «por conteúdo» não conhece nem nomes nem pastas: esses arquivos chegam como f0001.jpg. Até resgatar os dados, não use o cartão nem o formate — novas fotos sobrescrevem as apagadas. «Danificado» — o arquivo não foi lido por completo ou o decodificador achou corrupção; esses arquivos não são apagados.
 
 
 ## Backup agendado

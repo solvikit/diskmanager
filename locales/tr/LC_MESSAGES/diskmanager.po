@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: diskmanager\n"
-"PO-Revision-Date: 2026-12-31 21:14+0000\n"
+"PO-Revision-Date: 2027-01-01 11:01+0000\n"
 "Last-Translator: DiskManager contributors\n"
 "Language-Team: community\n"
 "Language: tr\n"
@@ -2091,6 +2091,22 @@ msgid "Находит фото и документы по содержимому
 msgstr "Fotoğraf ve belgeleri içeriğinden bulur"
 
 #: core/components.py
+msgid "Файлы из образа"
+msgstr "İmajdan dosyalar"
+
+#: core/components.py
+msgid "Достаёт файлы из образа карты, в том числе удалённые, с именами"
+msgstr "Kart imajından dosyaları, silinmiş olanlar da dahil, adlarıyla çıkarır"
+
+#: core/components.py
+msgid "Проверка снимков"
+msgstr "Fotoğraf doğrulama"
+
+#: core/components.py
+msgid "Проверяет RAW-снимки: открывает их целиком и находит порчу"
+msgstr "RAW fotoğrafları doğrular: tamamen çözer ve bozulmayı bulur"
+
+#: core/components.py
 msgid "Проверка записью"
 msgstr "Yazma testi"
 
@@ -2452,6 +2468,22 @@ msgstr "Ubuntu Universe — başka ntfs-3g kaynağı"
 #: core/dependency_checker.py
 msgid "File carving (PhotoRec) недоступен."
 msgstr "File carving (PhotoRec) kullanılamıyor."
+
+#: core/dependency_checker.py
+msgid "Извлечение файлов из образа по записям ФС недоступно."
+msgstr "İmajdan dosya sistemi kayıtlarıyla dosya çıkarma kullanılamıyor."
+
+#: core/dependency_checker.py
+msgid "Ubuntu Universe — альтернативный канал для sleuthkit"
+msgstr "Ubuntu Universe — başka sleuthkit kaynağı"
+
+#: core/dependency_checker.py
+msgid "Проверка RAW-снимков декодером недоступна."
+msgstr "RAW fotoğraf doğrulaması kod çözücüyle kullanılamıyor."
+
+#: core/dependency_checker.py
+msgid "Ubuntu Universe — альтернативный канал для libraw-bin"
+msgstr "Ubuntu Universe — başka libraw-bin kaynağı"
 
 #: core/dependency_checker.py
 msgid "Проверка записью без потери данных недоступна."
@@ -4990,7 +5022,7 @@ msgstr "dosya sistemi onarımı"
 msgid "Загрузка..."
 msgstr "Yükleniyor..."
 
-#: ui/report_actions.py ui/wizards/card_rescue_wizard.py
+#: ui/report_actions.py ui/wizards/card_rescue_wizard.py ui/wizards/image_rescue_wizard.py
 msgid "Отчёт"
 msgstr "Rapor"
 
@@ -7498,12 +7530,24 @@ msgid "Запустить TestDisk"
 msgstr "TestDisk’i başlat"
 
 #: ui/views/fs_repair_view.py
+msgid "Выберите папку для найденных файлов…"
+msgstr "Bulunan dosyalar için klasör seçin…"
+
+#: ui/views/fs_repair_view.py ui/wizards/image_rescue_wizard.py
+msgid "Выбрать…"
+msgstr "Seç…"
+
+#: ui/views/fs_repair_view.py
 msgid "Каталог вывода PhotoRec:"
 msgstr "PhotoRec çıktı klasörü:"
 
 #: ui/views/fs_repair_view.py
 msgid "Запустить PhotoRec"
 msgstr "PhotoRec’i başlat"
+
+#: ui/views/fs_repair_view.py ui/wizards/image_rescue_wizard.py
+msgid "Достать файлы из образа"
+msgstr "İmajdan dosya çıkar"
 
 #: ui/views/fs_repair_view.py
 msgid "Журнал"
@@ -7571,8 +7615,20 @@ msgid "Команда TestDisk завершена."
 msgstr "TestDisk komutu tamamlandı."
 
 #: ui/views/fs_repair_view.py
+msgid "Папка для найденных файлов"
+msgstr "Bulunan dosyalar için klasör"
+
+#: ui/views/fs_repair_view.py
 msgid "Выберите устройство для PhotoRec."
 msgstr "PhotoRec için aygıt seçin."
+
+#: ui/views/fs_repair_view.py
+msgid "PhotoRec читает носитель целиком — на больной карте это рискованно. Сначала снимите её образ («Безопасное копирование») и укажите здесь файл образа."
+msgstr "PhotoRec ortamın tamamını okur — arızalı kartta risklidir. Önce imajını alın («Güvenli Kopya») ve burada imaj dosyasını belirtin."
+
+#: ui/views/fs_repair_view.py
+msgid "Выберите папку для найденных файлов."
+msgstr "Bulunan dosyalar için klasör seçin."
 
 #: ui/views/fs_repair_view.py
 msgid "Команда PhotoRec завершена."
@@ -11622,7 +11678,7 @@ msgstr "«{d}» bölüm klasörü oluşturulamıyor — adı bir dosya veya bağ
 msgid "Копирую раздел {part}…"
 msgstr "{part} bölümü kopyalanıyor…"
 
-#: ui/wizards/card_rescue_wizard.py
+#: ui/wizards/card_rescue_wizard.py ui/wizards/image_rescue_wizard.py
 msgid "Копирую файлы…"
 msgstr "Dosyalar kopyalanıyor…"
 
@@ -11752,6 +11808,10 @@ msgid "Снять образ карты (остались неспасённые
 msgstr "Kart kalıbı oluştur (kurtarılmamış dosyalar kaldı)"
 
 #: ui/wizards/card_rescue_wizard.py
+msgid "Достать файлы из образа (образ уже снят)"
+msgstr "İmajdan dosya çıkar (imaj zaten alındı)"
+
+#: ui/wizards/card_rescue_wizard.py
 msgid "Образ снимает раздел «Безопасное копирование». Если он не справится — запасной способ OpenSuperClone ставится из «Настроек» и запускается отдельно, в режиме «Direct USB». Там не нажимайте «Disable USB Mass Storage Driver»: система перестанет видеть все USB-диски. Обратно его возвращает пункт «Restore USB Mass Storage Driver»."
 msgstr "İmajı «Veri kopyalama» görünümü alır. Başaramazsa yedek yol OpenSuperClone «Ayarlar»dan kurulur ve «Direct USB» kipinde ayrıca çalıştırılır. Orada «Disable USB Mass Storage Driver»a basmayın: sistem tüm USB diskleri görmezden gelir. Geri getiren öğe «Restore USB Mass Storage Driver»dır."
 
@@ -11759,7 +11819,7 @@ msgstr "İmajı «Veri kopyalama» görünümü alır. Başaramazsa yedek yol Op
 msgid "На карте файлов не нашлось."
 msgstr "Kartta dosya bulunamadı."
 
-#: ui/wizards/card_rescue_wizard.py
+#: ui/wizards/card_rescue_wizard.py ui/wizards/image_rescue_wizard.py
 #, python-brace-format
 msgid "Спасено файлов: {n}"
 msgstr "Kurtarılan dosya: {n}"
@@ -11818,7 +11878,7 @@ msgstr "Bazı dosyalar okunamadı — kartın kalıbını çıkarıp oradan alma
 msgid "Журнал записался не полностью — часть файлов может потребовать повтора."
 msgstr "Günlük tam yazılamadı — bazı dosyaların tekrarlanması gerekebilir."
 
-#: ui/wizards/card_rescue_wizard.py
+#: ui/wizards/card_rescue_wizard.py ui/wizards/image_rescue_wizard.py
 msgid "Папка для спасённых файлов"
 msgstr "Kurtarılan dosyalar için klasör"
 
@@ -11965,6 +12025,165 @@ msgstr "Silme durdurulsun mu?"
 #: ui/wizards/erase_wizard.py
 msgid "Диск останется стёртым частично: открыть его будет нельзя, но часть старых данных на нём сохранится."
 msgstr "Disk kısmen silinmiş kalacak: açılamayacak, ama eski verilerin bir kısmı üzerinde duracak."
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Помечаю непрочитанные места образа…"
+msgstr "İmajdaki okunamayan bölgeler işaretleniyor…"
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Пробую открыть образ как диск…"
+msgstr "İmaj disk olarak açılmaya çalışılıyor…"
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "в папке свободно {free}, а нужно не меньше {need}. Выберите папку на другом диске."
+msgstr "klasörde {free} boş alan var, ancak en az {need} gerekiyor. Başka bir diskte klasör seçin."
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Ищу файлы по записям файловой системы…"
+msgstr "Dosya sistemi kayıtlarıyla dosyalar aranıyor…"
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Ищу вместе с удалёнными файлами…"
+msgstr "Silinmiş dosyalar da aranıyor…"
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Ищу снимки по содержимому…"
+msgstr "Fotoğraflar içeriğe göre aranıyor…"
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Поиск остановлен."
+msgstr "Arama durduruldu."
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "Проверяю снимки: {i} из {n}"
+msgstr "Fotoğraflar denetleniyor: {i} / {n}"
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Образ"
+msgstr "İmaj"
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Мастер достаёт файлы из образа карты. Карта больше не нужна — образ не изменится, кроме пометки непрочитанных мест, если рядом лежит его карта спасения."
+msgstr "Sihirbaz dosyaları kart imajından çıkarır. Karta artık gerek yok — imaj değişmez; yalnızca yanında kurtarma haritası varsa okunamayan bölgeler işaretlenir."
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Путь к файлу образа…"
+msgstr "İmaj dosyasının yolu…"
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Папка для спасённых файлов…"
+msgstr "Kurtarılan dosyalar için klasör…"
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Искать и удалённые файлы (дольше)"
+msgstr "Silinmiş dosyaları da ara (daha uzun sürer)"
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Поиск удалённых может занять места до трёх размеров карты. Если оно кончится, поиск остановится, найденное останется."
+msgstr "Silinen dosyaların aranması kart boyutunun üç katına kadar yer kaplayabilir. Yer biterse arama durur, bulunanlar kalır."
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Файл образа"
+msgstr "İmaj dosyası"
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Образы дисков (*.img *.dd *.raw *.ima);;Все файлы (*)"
+msgstr "Disk imajları (*.img *.dd *.raw *.ima);;Tüm dosyalar (*)"
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Поиск"
+msgstr "Arama"
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "Папка назначения недоступна: {e}"
+msgstr "Hedef klasör kullanılamıyor: {e}"
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Поиск завершён."
+msgstr "Arama tamamlandı."
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "«Повреждён» значит — файл прочитался не полностью или декодер нашёл порчу; такие файлы не удаляются, в снимке часто цело превью. «Не проверен» — формат, который программа сверить не умеет."
+msgstr "«Hasarlı» — dosya tam okunamadı veya kod çözücü bozulma buldu demektir; bu dosyalar silinmez, önizleme çoğu zaman sağlamdır. «Doğrulanmadı» — programın denetleyemediği bir biçimdir."
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "Не вышло: {e}"
+msgstr "Başarısız: {e}"
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "Способ не отработал до конца: {m} — добытое сохранено."
+msgstr "Bir yöntem tamamlanmadı: {m} — elde edilenler saklandı."
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "В образе файлов не нашлось — если карту заполнили заново, возвращать нечего."
+msgstr "İmajda dosya bulunamadı — kart yeniden doldurulduysa geri getirilecek bir şey yok."
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "Одинаковые файлы из разных способов показаны один раз: ещё {n} дубликатов."
+msgstr "Farklı yöntemlerden gelen aynı dosyalar bir kez gösterilir: {n} yinelenen daha."
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Файловая система образа оказалась целой — файлы скопированы обычным способом."
+msgstr "İmajdaki dosya sistemi sağlam çıktı — dosyalar normal yolla kopyalandı."
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "по записям ФС"
+msgstr "DS kayıtlarıyla"
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "вместе с удалёнными"
+msgstr "silinmişler dahil"
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "по содержимому"
+msgstr "içeriğe göre"
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "Способы: {m}"
+msgstr "Yöntemler: {m}"
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "Не спасено: {n} ({f})"
+msgstr "Kurtarılamadı: {n} ({f})"
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "Повреждено: {n} ({f})"
+msgstr "Hasarlı: {n} ({f})"
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "Не проверено: {n} ({f})"
+msgstr "Doğrulanmadı: {n} ({f})"
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Непрочитанные места образа помечены — файлы из этих мест отмечены «повреждён»."
+msgstr "İmajdaki okunamayan bölgeler işaretlendi — bu bölgelerden gelen dosyalar «hasarlı» olarak işaretlenir."
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Удалённые и стёртые форматированием снимки не искались. Если чего-то не хватает, повторите поиск с галочкой «Искать и удалённые файлы»."
+msgstr "Silinmiş veya biçimlendirmeyle yok olmuş fotoğraflar aranmadı. Eksik bir şey varsa aramayı “Silinmiş dosyaları da ara” seçeneğiyle yineleyin."
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Место на диске закончилось — найдено не всё. Повторите поиск в папку на другом диске."
+msgstr "Diskte yer kalmadı — her şey bulunamadı. Aramayı başka bir diskteki klasöre tekrarlayın."
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "Образ остался подключён: {p}. Закройте окна с этой папкой и отключите его в файловом менеджере."
+msgstr "Görüntü hâlâ bağlı: {p}. Bu klasörü gösteren pencereleri kapatın ve dosya yöneticisinden ayırın."
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Образ сейчас дозаписывается «Безопасным копированием» — непрочитанные места не помечались."
+msgstr "Kalıp hâlâ «Güvenli kopyalama» tarafından yazılıyor — okunamayan alanlar işaretlenmedi."
 
 #: ui/wizards/remap_wizard.py
 msgid "РЕМОНТ"

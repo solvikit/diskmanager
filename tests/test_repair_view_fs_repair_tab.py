@@ -323,6 +323,8 @@ def test_readonly_ops_do_not_require_risk_checkbox():
     view = FSRepairView(store)
     try:
         view._target_edit.setText("/dev/sda1")
+        view._photorec_output.setText("/tmp/out")
+        view._is_removable_target = lambda _t: False  # type: ignore[method-assign]
         started = []
         view._start_op = lambda job, done: started.append(job)  # type: ignore[method-assign]
 
@@ -560,6 +562,48 @@ def test_sync_requests_status_after_device_change(monkeypatch):
         view._target_edit.setText("/dev/sda")
         view._sync_scan_target()
         assert calls == [1]
+    finally:
+        view.close()
+        view.deleteLater()
+
+
+def test_photorec_suggests_image_for_removable():
+    """PhotoRec на съёмном носителе → совет снять образ, команда не уходит."""
+    from core.device_state_store import DeviceStateStore
+    from ui.views.fs_repair_view import FSRepairView
+
+    store = DeviceStateStore()
+    view = FSRepairView(store)
+    try:
+        view._target_edit.setText("/dev/sdc1")
+        view._photorec_output.setText("/tmp/out")
+        view._is_removable_target = lambda _t: True  # type: ignore[method-assign]
+        started = []
+        view._start_op = lambda job, done: started.append(job)  # type: ignore[method-assign]
+        view._run_photorec()
+        assert not started
+        assert "образ" in view._status.text()
+    finally:
+        view.close()
+        view.deleteLater()
+
+
+def test_photorec_requires_output_dir():
+    """Папку выбирает человек: без неё команда PhotoRec не уходит."""
+    from core.device_state_store import DeviceStateStore
+    from ui.views.fs_repair_view import FSRepairView
+
+    store = DeviceStateStore()
+    view = FSRepairView(store)
+    try:
+        view._target_edit.setText("/dev/sda1")
+        view._photorec_output.setText("")
+        view._is_removable_target = lambda _t: False  # type: ignore[method-assign]
+        started = []
+        view._start_op = lambda job, done: started.append(job)  # type: ignore[method-assign]
+        view._run_photorec()
+        assert not started
+        assert "папку" in view._status.text().lower()
     finally:
         view.close()
         view.deleteLater()

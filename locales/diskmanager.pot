@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: diskmanager\n"
-"PO-Revision-Date: 2026-12-31 21:14+0000\n"
+"PO-Revision-Date: 2027-01-01 11:01+0000\n"
 "Last-Translator: DiskManager contributors\n"
 "Language-Team: community\n"
 "Language: \n"
@@ -2089,6 +2089,22 @@ msgid "Находит фото и документы по содержимому
 msgstr ""
 
 #: core/components.py
+msgid "Файлы из образа"
+msgstr ""
+
+#: core/components.py
+msgid "Достаёт файлы из образа карты, в том числе удалённые, с именами"
+msgstr ""
+
+#: core/components.py
+msgid "Проверка снимков"
+msgstr ""
+
+#: core/components.py
+msgid "Проверяет RAW-снимки: открывает их целиком и находит порчу"
+msgstr ""
+
+#: core/components.py
 msgid "Проверка записью"
 msgstr ""
 
@@ -2440,6 +2456,22 @@ msgstr ""
 
 #: core/dependency_checker.py
 msgid "File carving (PhotoRec) недоступен."
+msgstr ""
+
+#: core/dependency_checker.py
+msgid "Извлечение файлов из образа по записям ФС недоступно."
+msgstr ""
+
+#: core/dependency_checker.py
+msgid "Ubuntu Universe — альтернативный канал для sleuthkit"
+msgstr ""
+
+#: core/dependency_checker.py
+msgid "Проверка RAW-снимков декодером недоступна."
+msgstr ""
+
+#: core/dependency_checker.py
+msgid "Ubuntu Universe — альтернативный канал для libraw-bin"
 msgstr ""
 
 #: core/dependency_checker.py
@@ -4905,7 +4937,7 @@ msgstr ""
 msgid "Загрузка..."
 msgstr ""
 
-#: ui/report_actions.py ui/wizards/card_rescue_wizard.py
+#: ui/report_actions.py ui/wizards/card_rescue_wizard.py ui/wizards/image_rescue_wizard.py
 msgid "Отчёт"
 msgstr ""
 
@@ -7388,11 +7420,23 @@ msgid "Запустить TestDisk"
 msgstr ""
 
 #: ui/views/fs_repair_view.py
+msgid "Выберите папку для найденных файлов…"
+msgstr ""
+
+#: ui/views/fs_repair_view.py ui/wizards/image_rescue_wizard.py
+msgid "Выбрать…"
+msgstr ""
+
+#: ui/views/fs_repair_view.py
 msgid "Каталог вывода PhotoRec:"
 msgstr ""
 
 #: ui/views/fs_repair_view.py
 msgid "Запустить PhotoRec"
+msgstr ""
+
+#: ui/views/fs_repair_view.py ui/wizards/image_rescue_wizard.py
+msgid "Достать файлы из образа"
 msgstr ""
 
 #: ui/views/fs_repair_view.py
@@ -7461,7 +7505,19 @@ msgid "Команда TestDisk завершена."
 msgstr ""
 
 #: ui/views/fs_repair_view.py
+msgid "Папка для найденных файлов"
+msgstr ""
+
+#: ui/views/fs_repair_view.py
 msgid "Выберите устройство для PhotoRec."
+msgstr ""
+
+#: ui/views/fs_repair_view.py
+msgid "PhotoRec читает носитель целиком — на больной карте это рискованно. Сначала снимите её образ («Безопасное копирование») и укажите здесь файл образа."
+msgstr ""
+
+#: ui/views/fs_repair_view.py
+msgid "Выберите папку для найденных файлов."
 msgstr ""
 
 #: ui/views/fs_repair_view.py
@@ -11433,7 +11489,7 @@ msgstr ""
 msgid "Копирую раздел {part}…"
 msgstr ""
 
-#: ui/wizards/card_rescue_wizard.py
+#: ui/wizards/card_rescue_wizard.py ui/wizards/image_rescue_wizard.py
 msgid "Копирую файлы…"
 msgstr ""
 
@@ -11563,6 +11619,10 @@ msgid "Снять образ карты (остались неспасённые
 msgstr ""
 
 #: ui/wizards/card_rescue_wizard.py
+msgid "Достать файлы из образа (образ уже снят)"
+msgstr ""
+
+#: ui/wizards/card_rescue_wizard.py
 msgid "Образ снимает раздел «Безопасное копирование». Если он не справится — запасной способ OpenSuperClone ставится из «Настроек» и запускается отдельно, в режиме «Direct USB». Там не нажимайте «Disable USB Mass Storage Driver»: система перестанет видеть все USB-диски. Обратно его возвращает пункт «Restore USB Mass Storage Driver»."
 msgstr ""
 
@@ -11570,7 +11630,7 @@ msgstr ""
 msgid "На карте файлов не нашлось."
 msgstr ""
 
-#: ui/wizards/card_rescue_wizard.py
+#: ui/wizards/card_rescue_wizard.py ui/wizards/image_rescue_wizard.py
 #, python-brace-format
 msgid "Спасено файлов: {n}"
 msgstr ""
@@ -11629,7 +11689,7 @@ msgstr ""
 msgid "Журнал записался не полностью — часть файлов может потребовать повтора."
 msgstr ""
 
-#: ui/wizards/card_rescue_wizard.py
+#: ui/wizards/card_rescue_wizard.py ui/wizards/image_rescue_wizard.py
 msgid "Папка для спасённых файлов"
 msgstr ""
 
@@ -11773,6 +11833,165 @@ msgstr ""
 
 #: ui/wizards/erase_wizard.py
 msgid "Диск останется стёртым частично: открыть его будет нельзя, но часть старых данных на нём сохранится."
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Помечаю непрочитанные места образа…"
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Пробую открыть образ как диск…"
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "в папке свободно {free}, а нужно не меньше {need}. Выберите папку на другом диске."
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Ищу файлы по записям файловой системы…"
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Ищу вместе с удалёнными файлами…"
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Ищу снимки по содержимому…"
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Поиск остановлен."
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "Проверяю снимки: {i} из {n}"
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Образ"
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Мастер достаёт файлы из образа карты. Карта больше не нужна — образ не изменится, кроме пометки непрочитанных мест, если рядом лежит его карта спасения."
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Путь к файлу образа…"
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Папка для спасённых файлов…"
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Искать и удалённые файлы (дольше)"
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Поиск удалённых может занять места до трёх размеров карты. Если оно кончится, поиск остановится, найденное останется."
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Файл образа"
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Образы дисков (*.img *.dd *.raw *.ima);;Все файлы (*)"
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Поиск"
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "Папка назначения недоступна: {e}"
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Поиск завершён."
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "«Повреждён» значит — файл прочитался не полностью или декодер нашёл порчу; такие файлы не удаляются, в снимке часто цело превью. «Не проверен» — формат, который программа сверить не умеет."
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "Не вышло: {e}"
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "Способ не отработал до конца: {m} — добытое сохранено."
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "В образе файлов не нашлось — если карту заполнили заново, возвращать нечего."
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "Одинаковые файлы из разных способов показаны один раз: ещё {n} дубликатов."
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Файловая система образа оказалась целой — файлы скопированы обычным способом."
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "по записям ФС"
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "вместе с удалёнными"
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "по содержимому"
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "Способы: {m}"
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "Не спасено: {n} ({f})"
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "Повреждено: {n} ({f})"
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "Не проверено: {n} ({f})"
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Непрочитанные места образа помечены — файлы из этих мест отмечены «повреждён»."
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Удалённые и стёртые форматированием снимки не искались. Если чего-то не хватает, повторите поиск с галочкой «Искать и удалённые файлы»."
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Место на диске закончилось — найдено не всё. Повторите поиск в папку на другом диске."
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "Образ остался подключён: {p}. Закройте окна с этой папкой и отключите его в файловом менеджере."
+msgstr ""
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Образ сейчас дозаписывается «Безопасным копированием» — непрочитанные места не помечались."
 msgstr ""
 
 #: ui/wizards/remap_wizard.py

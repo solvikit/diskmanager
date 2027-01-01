@@ -153,6 +153,7 @@ Pendrive’y nie zgłaszają swojego stanu zdrowia. To nie jest usterka.
 - W **Szczegółach** karty blok **Czytnik kart** pokazuje model czytnika i jego gniazda — w którym jest karta, a które jest puste.
 - Przycisk **Ratuj pliki** na karcie i w **Szczegółach** kopiuje pliki z chorej karty: jest podłączana tylko do odczytu, każdy plik czytany jest dwa razy i porównywany. Gdy czytnik się zawiesi — pauza, wypnij go i włóż ponownie; kontynuacja na innej karcie zostanie odrzucona. «Uszkodzony» znaczy, że plik się odczytał, ale odczyty się rozeszły; nieczytelne miejsca nie wrócą — robi się dla nich obraz.
 - Jeśli nie wszystko udało się uratować, kliknij w raporcie **Powtórz w trybie łagodnym**. Ma trzy opcje: małe porcje (czytnik się zawiesza), więcej powtórzeń (odczyty rozbieżne) i zachowanie czytelnej części (pliku nie da się odczytać). Powtarzane są tylko pliki uszkodzone i nieuratowane.
+- Przycisk **Wydobądź pliki z obrazu** w raporcie ratowania wydobywa pliki z już utworzonego obrazu: najpierw według zapisów systemu plików — tak wracają nazwy i foldery, ptaszek dodaje też usunięte — a to, co system plików zapomniał, znajduje PhotoRec wg zawartości. Metoda „wg zawartości” nie zna ani nazw, ani folderów: takie pliki przychodzą jako f0001.jpg. Zanim dane zostaną uratowane, nie używaj karty i nie formatuj jej — nowe zdjęcia nadpisują usunięte. „Uszkodzony” — plik nie doczytał się do końca albo dekoder wykrył uszkodzenie; takich plików nie usuwamy.
 
 
 ## Kopie zapasowe według harmonogramu

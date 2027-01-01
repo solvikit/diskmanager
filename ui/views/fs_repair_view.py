@@ -11,12 +11,14 @@ from __future__ import annotations
 
 import json
 import logging
+from pathlib import Path
 from typing import Optional
 
 from PyQt6.QtCore import QEasingCurve, QPropertyAnimation, Qt, QThread, pyqtSignal
 from PyQt6.QtWidgets import (
     QCheckBox,
     QFormLayout,
+    QHBoxLayout,
     QGraphicsDropShadowEffect,
     QGroupBox,
     QLabel,
@@ -36,9 +38,30 @@ from core import device_capabilities
 from core.device_capabilities import Capability
 from core.i18n import _
 from ui.theme_helpers import themed
+from ui.widgets.folder_dialog import pick_folder
 from ui.widgets.surface_scan_panel import SurfaceScanPanel
 
 logger = logging.getLogger(__name__)
+
+
+def _photorec_image_job(image: str, output_dir: str,
+                        runner=None) -> dict:
+    """PhotoRec по файлу-образу — без помощника и прав (план 2в)."""
+    from core import image_files as imf
+    try:
+        st: dict = {}
+        kw = {"status": st}
+        if runner is not None:
+            kw["runner"] = runner
+        found = imf.run_method("photorec", Path(image), Path(output_dir),
+                               **kw)
+        if not st.get("ok", True):
+            return {"ok": False, "tool": "photorec",
+                    "files_found": len(found),
+                    "error": st.get("error", "")}
+        return {"ok": True, "tool": "photorec", "files_found": len(found)}
+    except (OSError, ValueError) as exc:
+        return {"ok": False, "tool": "photorec", "error": str(exc)}
 
 
 class _FsOpWorker(QThread):
@@ -262,12 +285,27 @@ class FSRepairView(QWidget):
         self._btn_testdisk.clicked.connect(self._run_testdisk)
         recovery_layout.addRow(self._btn_testdisk)
 
-        self._photorec_output = QLineEdit("/tmp/diskmanager-photorec")
-        recovery_layout.addRow(_("Каталог вывода PhotoRec:"), self._photorec_output)
+        # Папку выбирает человек: /tmp очищается перезагрузкой (план 2в).
+        self._photorec_output = QLineEdit()
+        self._photorec_output.setPlaceholderText(
+            _("Выберите папку для найденных файлов…"))
+        photorec_row = QHBoxLayout()
+        photorec_row.addWidget(self._photorec_output, 1)
+        self._btn_photorec_dir = QPushButton(_("Выбрать…"))
+        self._btn_photorec_dir.clicked.connect(self._pick_photorec_dir)
+        photorec_row.addWidget(self._btn_photorec_dir)
+        photorec_holder = QWidget()
+        photorec_holder.setLayout(photorec_row)
+        recovery_layout.addRow(_("Каталог вывода PhotoRec:"), photorec_holder)
 
         self._btn_photorec = _AnimatedActionButton(_("Запустить PhotoRec"))
         self._btn_photorec.clicked.connect(self._run_photorec)
         recovery_layout.addRow(self._btn_photorec)
+
+        self._btn_image_files = _AnimatedActionButton(
+            _("Достать файлы из образа"))
+        self._btn_image_files.clicked.connect(self._open_image_rescue)
+        recovery_layout.addRow(self._btn_image_files)
 
         cl.addWidget(recovery_box)
 
@@ -476,14 +514,62 @@ class FSRepairView(QWidget):
             self._finish_simple("testdisk-run", _("Команда TestDisk завершена.")),
         )
 
+    def _open_image_rescue(self) -> None:
+        from ui.wizards.image_rescue_wizard import ImageRescueWizard
+        ImageRescueWizard(parent=self).open()
+
+    def _pick_photorec_dir(self) -> None:
+        path = pick_folder(self, _("Папка для найденных файлов"))
+        if path:
+            self._photorec_output.setText(path)
+
+    def _is_removable_target(self, target: str) -> bool:
+        """Цель — съёмный носитель (карта/флешка), а не файл-образ."""
+        if target.startswith("/dev/") is False:
+            return False
+        try:
+            name = Path(target).name
+            base = name
+            p = Path("/sys/block")
+            while not (p / base).exists() and base:
+                base = base[:-1]
+            rem = p / base / "removable"
+            if rem.is_file():
+                return rem.read_text().strip() == "1"
+        except OSError:
+            pass
+        dtype = (self._current_device_type or "").lower()
+        return dtype in ("flash", "removable", "sd", "mmc")
+
     def _run_photorec(self) -> None:
         target = self._selected_target()
         if not target:
             self._status.setText(_("Выберите устройство для PhotoRec."))
             return
 
+        # PhotoRec на больной карте читает её всю заново — на съёмном
+        # носителе предлагаем сначала снять образ (план 2в).
+        if self._is_removable_target(target):
+            self._status.setText(_(
+                "PhotoRec читает носитель целиком — на больной карте это "
+                "рискованно. Сначала снимите её образ («Безопасное "
+                "копирование») и укажите здесь файл образа."))
+            return
+
         # PhotoRec читает источник read-only и пишет только в output_dir.
         output_dir = self._photorec_output.text().strip()
+        if not output_dir:
+            self._status.setText(
+                _("Выберите папку для найденных файлов."))
+            return
+        # Файл-образ — без помощника и прав: PhotoRec его просто читает.
+        if Path(target).is_file() and not target.startswith("/dev/"):
+            self._start_op(
+                lambda: _photorec_image_job(target, output_dir),
+                self._finish_simple(
+                    "photorec-run", _("Команда PhotoRec завершена.")),
+            )
+            return
         self._start_op(
             lambda: self._manager.run_photorec(target, output_dir),
             self._finish_simple("photorec-run", _("Команда PhotoRec завершена.")),

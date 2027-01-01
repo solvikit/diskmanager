@@ -199,6 +199,8 @@ def test_testdisk_and_photorec_do_not_record(recorded):
     view = _view()
     try:
         view._target_edit.setText("/dev/sda1")
+        view._photorec_output.setText("/tmp/photorec-out")
+        view._is_removable_target = lambda _t: False  # type: ignore[method-assign]
         for run in (view._run_testdisk, view._run_photorec):
             done = _capture_done(view, run)
             assert done is not None
@@ -221,4 +223,21 @@ def test_fs_check_uses_launched_target(recorded):
         assert recorded[0]["device"] == "/dev/sda"
     finally:
         view.close()
+        view.deleteLater()
+
+
+def test_photorec_on_image_file_goes_unprivileged(recorded, tmp_path):
+    """Находка 9: файл-образ — PhotoRec без помощника, прямым прогоном."""
+    view = _view()
+    img = tmp_path / "card.img"
+    img.write_bytes(b"\0" * 512)
+    try:
+        view._target_edit.setText(str(img))
+        view._photorec_output.setText(str(tmp_path / "out"))
+        seen = {}
+        view._manager.run_photorec = lambda *a, **k: seen.update(helper=True)  # type: ignore[method-assign]
+        done = _capture_done(view, view._run_photorec)
+        assert done is not None, "операция не запустилась"
+        assert "helper" not in seen, "файл-образ ушёл в привилегированный помощник"
+    finally:
         view.deleteLater()

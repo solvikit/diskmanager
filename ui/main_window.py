@@ -1198,6 +1198,7 @@ class DiskDiagnosticsCenterWindow(QMainWindow):
         wiz = CardRescueWizard(device_path, model=model, parent=self)
         wiz.image_requested.connect(
             lambda dev: self.navigate_to_safe_copy(dev))
+        wiz.extract_requested.connect(self._open_image_rescue_wizard)
         wizards = getattr(self, "_rescue_wizards", None)
         if wizards is None:
             wizards = self._rescue_wizards = {}
@@ -1205,6 +1206,12 @@ class DiskDiagnosticsCenterWindow(QMainWindow):
         wiz.finished.connect(
             lambda *_a, dev=device_path: self._rescue_wizards.pop(dev, None))
         wiz.open()
+
+    def _open_image_rescue_wizard(self) -> None:
+        """Мастер «Достать файлы из образа» (итерация 2в)."""
+        from ui.wizards.image_rescue_wizard import ImageRescueWizard
+        self._image_rescue_wizard = ImageRescueWizard(parent=self)
+        self._image_rescue_wizard.open()
 
     def navigate_to_safe_copy(self, device_path: Optional[str] = None) -> None:
         """Open the Safe Copy view, optionally pre-selecting a device."""

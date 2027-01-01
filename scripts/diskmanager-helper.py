@@ -6127,6 +6127,8 @@ _APT_PACKAGE_ALLOWLIST: frozenset[str] = frozenset({
     "pciutils",
     "fio",
     "testdisk",
+    "sleuthkit",
+    "libraw-bin",
     "e2fsprogs",
     "xfsprogs",
     "btrfs-progs",

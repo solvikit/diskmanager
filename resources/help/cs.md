@@ -153,6 +153,7 @@ Flash disky nehlásí svůj zdravotní stav. To není závada.
 - V **Podrobnostech** karty blok **Čtečka karet** zobrazuje model čtečky a její sloty — ve kterém je karta a který je prázdný.
 - Tlačítko **Zachránit soubory** na kartě a v **Podrobnostech** kopíruje soubory z vadné karty: připojí se pouze pro čtení, každý soubor se čte dvakrát a porovnává. Když čtečka zamrzne — pauza, vytáhněte ji a znovu zasuňte; pokračování na jiné kartě se odmítne. „Poškozený“ znamená, že se soubor přečetl, ale čtení se lišila; nečitelné se nevrátí — pro to se vytvoří obraz.
 - Pokud se nezachránilo vše, klikněte ve zprávě na **Zopakovat v šetrném režimu**. Má tři volby: malé bloky (čtečka zamrzá), více opakování (čtení se rozešla) a ponechání čitelné části (soubor nelze přečíst). Opakují se jen poškozené a nezachráněné soubory.
+- Tlačítko **Získat soubory z obrazu** ve zprávě o záchraně vytahuje soubory z již pořízeného obrazu: nejdřív podle záznamů souborového systému — tak se vrátí názvy a složky, zaškrtnutí přidá i smazané — a co souborový systém zapomněl, najde PhotoRec podle obsahu. Metoda „podle obsahu“ nezná ani názvy, ani složky: takové soubory přijdou jako f0001.jpg. Dokud data nejsou zachráněná, kartu nepoužívejte a neformátujte — nové snímky přepíšou smazané. „Poškozený“ — soubor se nedočetl celý nebo dekodér našel poškození; takové soubory se nemažou.
 
 
 ## Zálohování podle plánu

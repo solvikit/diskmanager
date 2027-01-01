@@ -153,6 +153,7 @@ USB bellekler kendi sağlık durumunu bildirmez. Bu bir arıza değildir.
 - Kartın **Ayrıntılar** bölümünde **Kart okuyucu** bloğu okuyucunun modelini ve yuvalarını gösterir — hangisinde kart var, hangisi boş.
 - Kartta ve **Ayrıntılar**'daki **Dosyaları kurtar** düğmesi arızalı karttan dosya kopyalar: kart salt okunur bağlanır, her dosya iki kez okunup karşılaştırılır. Okuyucu takılırsa — duraklatın, çıkarıp yeniden takın; başka kartta devam reddedilir. «Bozuk» dosyanın okunduğu ama okumaların uyuşmadığı demektir; okunamayan yerler geri gelmez — onlar için kalıp çıkarılır.
 - Her şey kurtarılamadıysa raporda **Nazik modda yinele** düğmesine basın. Üç seçeneği vardır: küçük parçalar (okuyucu takılıyor), daha çok yineleme (okumalar uyuşmadı) ve okunabilen kısmı saklama (dosya okunamıyor). Yalnızca bozuk ve kurtarılamayan dosyalar yinelenir.
+- Kurtarma raporundaki **İmajdan dosya çıkar** düğmesi, önceden alınmış bir imajdan dosyaları çıkarır: önce dosya sistemi kayıtlarıyla — adlar ve klasörler geri gelir, bir onay kutusu silinmişleri de ekler — dosya sisteminin unuttuğunu ise PhotoRec içeriğe göre bulur. «İçeriğe göre» yöntemi ne ad ne klasör bilir: bu dosyalar f0001.jpg olarak gelir. Veriler kurtarılana dek kartı kullanmayın ve biçimlendirmeyin — yeni çekimler silinmişleri ezer. «Hasarlı» — dosya tam okunamadı veya kod çözücü bozulma buldu; bu dosyalar silinmez.
 
 
 ## Zamanlanmış yedekleme

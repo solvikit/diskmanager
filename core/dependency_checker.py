@@ -453,6 +453,35 @@ _DEPENDENCY_REGISTRY: list[DependencyItem] = [
             _deb("/var/cache/diskmanager/testdisk.deb"),
         ],
     ),
+    # --- image-rescue (итерация 2в): файлы из образа карты ---
+    DependencyItem(
+        binary="tsk_recover",
+        display_name="sleuthkit (tsk_recover)",
+        profile="fs-repair",
+        severity=DepSeverity.OPTIONAL,
+        impact=_("Извлечение файлов из образа по записям ФС недоступно."),
+        install_sources=[
+            _apt("sleuthkit"),
+            _alt("sleuthkit",
+                 _("Ubuntu Universe — альтернативный канал для sleuthkit"),
+                 "https://ppa.launchpad.net"),
+            _deb("/var/cache/diskmanager/sleuthkit.deb"),
+        ],
+    ),
+    DependencyItem(
+        binary="dcraw_emu",
+        display_name="libraw-bin (dcraw_emu)",
+        profile="fs-repair",
+        severity=DepSeverity.OPTIONAL,
+        impact=_("Проверка RAW-снимков декодером недоступна."),
+        install_sources=[
+            _apt("libraw-bin"),
+            _alt("libraw-bin",
+                 _("Ubuntu Universe — альтернативный канал для libraw-bin"),
+                 "https://ppa.launchpad.net"),
+            _deb("/var/cache/diskmanager/libraw-bin.deb"),
+        ],
+    ),
     # --- surface-maintenance ---
     DependencyItem(
         binary="badblocks",

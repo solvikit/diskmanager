@@ -153,6 +153,7 @@ Flash drives do not report their own health. This is not a fault.
 - In the card's **Details**, a **Card reader** block shows the reader model and its slots — which one holds a card and which is empty.
 - The **Rescue files** button on the card and in **Details** copies files from a sick card: it mounts read-only, each file is read twice and compared. If the reader hangs — pause, unplug it and plug it back; continuing on a different card is refused. «Damaged» means the file read but the reads disagreed; unreadable spots can't be returned — an image is made for them.
 - If not everything was rescued, click **Retry in gentle mode** in the report. It has three options: small chunks (the reader hangs), more rereads (the reads diverged) and keeping the readable part (the file cannot be read). Only damaged and unrescued files are retried.
+- The **Extract files from image** button in the rescue report pulls files out of an already-made image: first via filesystem records — names and folders come back, a checkbox adds deleted ones too — and what the filesystem forgot is found by PhotoRec by content. The «by content» method knows neither names nor folders: those files arrive as f0001.jpg. Until the data is rescued, do not use or format the card — new shots overwrite the deleted ones. «Damaged» — the file did not read fully or the decoder found corruption; such files are not deleted.
 
 
 ## Scheduled backups

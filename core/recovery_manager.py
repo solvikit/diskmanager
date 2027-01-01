@@ -100,6 +100,37 @@ _TRANSITIONS: dict[RecoveryState, set[RecoveryState]] = {
 # Active phases that can be paused/resumed
 _ACTIVE_PHASES = {RecoveryState.FAST_COPY, RecoveryState.REVERSE_COPY, RecoveryState.SCRAPING}
 
+# Образы-назначения, в которые прямо сейчас пишет «Безопасное копирование»
+# (и PAUSED — возобновление в любой момент). Мастер «Достать файлы из
+# образа» не должен помечать непрочитанные места fill-mode, пока запись
+# идёт: карта на диске отстаёт от уже спасённых секторов, и метка легла бы
+# поверх свежедобытых данных.
+_ACTIVE_IMAGE_DESTINATIONS: set[str] = set()
+
+
+def register_image_destination(dest: str) -> None:
+    try:
+        _ACTIVE_IMAGE_DESTINATIONS.add(str(Path(dest).resolve()))
+    except OSError:
+        _ACTIVE_IMAGE_DESTINATIONS.add(str(dest))
+
+
+def unregister_image_destination(dest: str) -> None:
+    try:
+        key = str(Path(dest).resolve())
+    except OSError:
+        key = str(dest)
+    _ACTIVE_IMAGE_DESTINATIONS.discard(key)
+
+
+def image_destination_in_use(image) -> bool:
+    """Образ сейчас является назначением активного «Безопасного копирования»."""
+    try:
+        key = str(Path(image).resolve())
+    except OSError:
+        key = str(image)
+    return key in _ACTIVE_IMAGE_DESTINATIONS
+
 
 # ---------------------------------------------------------------------------
 # Dataclasses
@@ -445,6 +476,8 @@ class RecoveryManager(QObject):
             return
         validate_transition(self._state, RecoveryState.PRECHECK)
         self._current_req = req
+        if not req.destination_target.startswith("/dev/"):
+            register_image_destination(req.destination_target)
         self._started_at = datetime.now(timezone.utc).isoformat()
         _audit.recovery_event(
             req.source_device,
@@ -496,6 +529,10 @@ class RecoveryManager(QObject):
         validate_transition(self._state, new_state)
         logger.info("Recovery state: %s -> %s", self._state.value, new_state.value)
         self._state = new_state
+        if new_state in (RecoveryState.FAILED, RecoveryState.COMPLETED,
+                         RecoveryState.IDLE) and self._current_req is not None:
+            unregister_image_destination(
+                self._current_req.destination_target)
         self.state_changed.emit(new_state)
 
     def _launch_worker(self, req: RecoveryRequest) -> None:

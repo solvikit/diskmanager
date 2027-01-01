@@ -115,7 +115,7 @@ Installed-Size: $SIZE_KB
 Section: utils
 Priority: optional
 Depends: python3 (>= 3.11), python3-pyqt6, python3-pyqtgraph, python3-pyudev, python3-yaml, python3-numpy, python3-psutil, smartmontools, polkitd | policykit-1, pkexec | policykit-1, gpg, curl | wget
-Recommends: sg3-utils, nvme-cli, gddrescue, fio, f3, testdisk, hdparm, libsecret-tools, qt6-translations-l10n, fonts-noto-core, fonts-noto-cjk
+Recommends: sg3-utils, nvme-cli, gddrescue, fio, f3, testdisk, sleuthkit, libraw-bin, hdparm, libsecret-tools, qt6-translations-l10n, fonts-noto-core, fonts-noto-cjk
 Suggests: opensuperclone
 Description: Disk health monitor and safe repair assistant (PyQt6)
  GUI stays unprivileged; privileged operations run via the pkexec

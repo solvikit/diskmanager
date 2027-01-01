@@ -1281,6 +1281,10 @@ class _ReportStep(WizardStep):
                                         "неспасённые файлы)"))
         self.open_image.hide()
         lay.addWidget(self.open_image)
+        self.open_extract = QPushButton(_(
+            "Достать файлы из образа (образ уже снят)"))
+        self.open_extract.hide()
+        lay.addWidget(self.open_extract)
         self._osc_hint = QLabel(
             _("Образ снимает раздел «Безопасное копирование». Если он не "
               "справится — запасной способ OpenSuperClone ставится из "
@@ -1297,7 +1301,8 @@ class _ReportStep(WizardStep):
         wiz = self._wizard
         run = getattr(wiz, "_run_step", None)
         prep = getattr(wiz, "_prep_step", None)
-        for w in (self.retry, self.open_image, self._osc_hint):
+        for w in (self.retry, self.open_image, self.open_extract,
+                  self._osc_hint):
             w.hide()                       # отчёт после повтора — с нуля
         counts: dict = {}
         journal_ok = True
@@ -1344,6 +1349,7 @@ class _ReportStep(WizardStep):
                     "Файловая система карты файлами не открылась — "
                     "спасать нужно через образ."))
             self.open_image.show()
+            self.open_extract.show()
             self._osc_hint.show()
             return
         logger.info("card-rescue report: verdict=%s counts=%s "
@@ -1415,6 +1421,7 @@ class _ReportStep(WizardStep):
                 _("Часть файлов не прочиталась — осталось снять образ "
                   "карты и достать их оттуда."))
             self.open_image.show()
+            self.open_extract.show()
             self._osc_hint.show()
         if (damaged or lost or counts.get("holes")) and verdict in (
                 "partial", "use_image"):
@@ -1435,6 +1442,7 @@ _busy_devices: set = set()           # спасение этой карты уж
 class CardRescueWizard(GuidedWizard):
     """«Спасти файлы с больной карты» — read-only, отчёт честный."""
     image_requested = pyqtSignal(str)    # открыть «Безопасное копирование»
+    extract_requested = pyqtSignal()     # открыть «Достать файлы из образа»
 
     @classmethod
     def is_busy(cls, device: str) -> bool:
@@ -1480,6 +1488,8 @@ class CardRescueWizard(GuidedWizard):
         self.resize(760, 680)
         self._report_step.open_image.clicked.connect(
             lambda: self.image_requested.emit(self._run_step._device))
+        self._report_step.open_extract.clicked.connect(
+            self.extract_requested)
         # parent окна держит мастер живым и после закрытия — без
         # DeleteOnClose закрытые мастера копились бы всю сессию.
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)

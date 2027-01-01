@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: diskmanager\n"
-"PO-Revision-Date: 2026-12-31 21:14+0000\n"
+"PO-Revision-Date: 2027-01-01 11:01+0000\n"
 "Last-Translator: DiskManager contributors\n"
 "Language-Team: community\n"
 "Language: ko\n"
@@ -2091,6 +2091,22 @@ msgid "Находит фото и документы по содержимому
 msgstr "내용으로 사진과 문서를 찾습니다"
 
 #: core/components.py
+msgid "Файлы из образа"
+msgstr "이미지에서 파일"
+
+#: core/components.py
+msgid "Достаёт файлы из образа карты, в том числе удалённые, с именами"
+msgstr "카드 이미지에서 파일을 꺼냅니다. 삭제된 파일도 이름과 함께 복구합니다"
+
+#: core/components.py
+msgid "Проверка снимков"
+msgstr "사진 검증"
+
+#: core/components.py
+msgid "Проверяет RAW-снимки: открывает их целиком и находит порчу"
+msgstr "RAW 사진을 검증합니다: 완전히 디코딩하여 손상을 찾습니다"
+
+#: core/components.py
 msgid "Проверка записью"
 msgstr "쓰기 검사"
 
@@ -2452,6 +2468,22 @@ msgstr "Ubuntu Universe — ntfs-3g의 다른 출처"
 #: core/dependency_checker.py
 msgid "File carving (PhotoRec) недоступен."
 msgstr "File carving(PhotoRec)을 쓸 수 없습니다."
+
+#: core/dependency_checker.py
+msgid "Извлечение файлов из образа по записям ФС недоступно."
+msgstr "파일 시스템 레코드로 이미지에서 파일 추출이 불가능합니다."
+
+#: core/dependency_checker.py
+msgid "Ubuntu Universe — альтернативный канал для sleuthkit"
+msgstr "Ubuntu Universe — sleuthkit의 다른 출처"
+
+#: core/dependency_checker.py
+msgid "Проверка RAW-снимков декодером недоступна."
+msgstr "디코더를 이용한 RAW 사진 검증이 불가능합니다."
+
+#: core/dependency_checker.py
+msgid "Ubuntu Universe — альтернативный канал для libraw-bin"
+msgstr "Ubuntu Universe — libraw-bin의 다른 출처"
 
 #: core/dependency_checker.py
 msgid "Проверка записью без потери данных недоступна."
@@ -4990,7 +5022,7 @@ msgstr "파일 시스템 복구"
 msgid "Загрузка..."
 msgstr "불러오는 중..."
 
-#: ui/report_actions.py ui/wizards/card_rescue_wizard.py
+#: ui/report_actions.py ui/wizards/card_rescue_wizard.py ui/wizards/image_rescue_wizard.py
 msgid "Отчёт"
 msgstr "보고서"
 
@@ -7498,12 +7530,24 @@ msgid "Запустить TestDisk"
 msgstr "TestDisk 시작"
 
 #: ui/views/fs_repair_view.py
+msgid "Выберите папку для найденных файлов…"
+msgstr "찾은 파일을 저장할 폴더를 선택하세요…"
+
+#: ui/views/fs_repair_view.py ui/wizards/image_rescue_wizard.py
+msgid "Выбрать…"
+msgstr "선택…"
+
+#: ui/views/fs_repair_view.py
 msgid "Каталог вывода PhotoRec:"
 msgstr "PhotoRec 출력 폴더:"
 
 #: ui/views/fs_repair_view.py
 msgid "Запустить PhotoRec"
 msgstr "PhotoRec 시작"
+
+#: ui/views/fs_repair_view.py ui/wizards/image_rescue_wizard.py
+msgid "Достать файлы из образа"
+msgstr "이미지에서 파일 꺼내기"
 
 #: ui/views/fs_repair_view.py
 msgid "Журнал"
@@ -7571,8 +7615,20 @@ msgid "Команда TestDisk завершена."
 msgstr "TestDisk 명령 완료."
 
 #: ui/views/fs_repair_view.py
+msgid "Папка для найденных файлов"
+msgstr "찾은 파일을 저장할 폴더"
+
+#: ui/views/fs_repair_view.py
 msgid "Выберите устройство для PhotoRec."
 msgstr "PhotoRec용 장치를 선택하세요."
+
+#: ui/views/fs_repair_view.py
+msgid "PhotoRec читает носитель целиком — на больной карте это рискованно. Сначала снимите её образ («Безопасное копирование») и укажите здесь файл образа."
+msgstr "PhotoRec는 미디어 전체를 읽습니다 — 손상된 카드에서는 위험합니다. 먼저 이미지를 생성하고(«안전 복사») 여기에 이미지 파일을 지정하세요."
+
+#: ui/views/fs_repair_view.py
+msgid "Выберите папку для найденных файлов."
+msgstr "찾은 파일을 저장할 폴더를 선택하세요."
 
 #: ui/views/fs_repair_view.py
 msgid "Команда PhotoRec завершена."
@@ -11622,7 +11678,7 @@ msgstr "파티션 폴더 «{d}»을(를) 만들 수 없습니다 — 파일이�
 msgid "Копирую раздел {part}…"
 msgstr "파티션 {part} 복사 중…"
 
-#: ui/wizards/card_rescue_wizard.py
+#: ui/wizards/card_rescue_wizard.py ui/wizards/image_rescue_wizard.py
 msgid "Копирую файлы…"
 msgstr "파일 복사 중…"
 
@@ -11752,6 +11808,10 @@ msgid "Снять образ карты (остались неспасённые
 msgstr "카드 이미지 만들기 (구출되지 않은 파일이 남음)"
 
 #: ui/wizards/card_rescue_wizard.py
+msgid "Достать файлы из образа (образ уже снят)"
+msgstr "이미지에서 파일 꺼내기(이미지 생성 완료)"
+
+#: ui/wizards/card_rescue_wizard.py
 msgid "Образ снимает раздел «Безопасное копирование». Если он не справится — запасной способ OpenSuperClone ставится из «Настроек» и запускается отдельно, в режиме «Direct USB». Там не нажимайте «Disable USB Mass Storage Driver»: система перестанет видеть все USB-диски. Обратно его возвращает пункт «Restore USB Mass Storage Driver»."
 msgstr "이미지는 «데이터 복사» 화면에서 만듭니다. 실패하면 대체 수단인 OpenSuperClone을 «설정»에서 설치해 «Direct USB» 모드로 따로 실행합니다. 거기서 «Disable USB Mass Storage Driver»는 누르지 마세요. 시스템이 모든 USB 디스크를 보지 못하게 됩니다. 되돌리는 항목은 «Restore USB Mass Storage Driver»입니다."
 
@@ -11759,7 +11819,7 @@ msgstr "이미지는 «데이터 복사» 화면에서 만듭니다. 실패하�
 msgid "На карте файлов не нашлось."
 msgstr "카드에서 파일을 찾지 못했습니다."
 
-#: ui/wizards/card_rescue_wizard.py
+#: ui/wizards/card_rescue_wizard.py ui/wizards/image_rescue_wizard.py
 #, python-brace-format
 msgid "Спасено файлов: {n}"
 msgstr "구출된 파일: {n}"
@@ -11818,7 +11878,7 @@ msgstr "일부 파일을 읽지 못했습니다 — 카드 이미지를 만들�
 msgid "Журнал записался не полностью — часть файлов может потребовать повтора."
 msgstr "저널이 완전히 기록되지 않았습니다 — 일부 파일은 재시도가 필요할 수 있습니다."
 
-#: ui/wizards/card_rescue_wizard.py
+#: ui/wizards/card_rescue_wizard.py ui/wizards/image_rescue_wizard.py
 msgid "Папка для спасённых файлов"
 msgstr "구출된 파일 폴더"
 
@@ -11965,6 +12025,165 @@ msgstr "지우기를 멈출까요?"
 #: ui/wizards/erase_wizard.py
 msgid "Диск останется стёртым частично: открыть его будет нельзя, но часть старых данных на нём сохранится."
 msgstr "디스크가 일부만 지워진 상태로 남습니다. 열 수는 없지만 이전 데이터 일부가 남아 있습니다."
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Помечаю непрочитанные места образа…"
+msgstr "이미지의 읽지 못한 영역을 표시하는 중…"
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Пробую открыть образ как диск…"
+msgstr "이미지를 디스크로 여는 중…"
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "в папке свободно {free}, а нужно не меньше {need}. Выберите папку на другом диске."
+msgstr "폴더의 여유 공간은 {free}이지만 최소 {need}이(가) 필요합니다. 다른 디스크의 폴더를 선택하세요."
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Ищу файлы по записям файловой системы…"
+msgstr "파일 시스템 레코드로 파일 검색 중…"
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Ищу вместе с удалёнными файлами…"
+msgstr "삭제된 파일도 함께 검색 중…"
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Ищу снимки по содержимому…"
+msgstr "내용으로 사진 검색 중…"
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Поиск остановлен."
+msgstr "검색이 중지되었습니다."
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "Проверяю снимки: {i} из {n}"
+msgstr "사진 확인 중: {i} / {n}"
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Образ"
+msgstr "이미지"
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Мастер достаёт файлы из образа карты. Карта больше не нужна — образ не изменится, кроме пометки непрочитанных мест, если рядом лежит его карта спасения."
+msgstr "마법사가 카드 이미지에서 파일을 꺼냅니다. 카드는 더 이상 필요 없으며, 옆에 복구 맵이 있으면 읽지 못한 영역을 표시하는 것 외에 이미지는 변경되지 않습니다."
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Путь к файлу образа…"
+msgstr "이미지 파일 경로…"
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Папка для спасённых файлов…"
+msgstr "복구된 파일을 저장할 폴더…"
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Искать и удалённые файлы (дольше)"
+msgstr "삭제된 파일도 검색(시간이 더 걸림)"
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Поиск удалённых может занять места до трёх размеров карты. Если оно кончится, поиск остановится, найденное останется."
+msgstr "삭제된 파일 검색에는 카드 크기의 최대 3배 공간이 필요할 수 있습니다. 공간이 부족하면 검색이 멈추고 찾은 파일은 남습니다."
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Файл образа"
+msgstr "이미지 파일"
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Образы дисков (*.img *.dd *.raw *.ima);;Все файлы (*)"
+msgstr "디스크 이미지 (*.img *.dd *.raw *.ima);;모든 파일 (*)"
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Поиск"
+msgstr "검색"
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "Папка назначения недоступна: {e}"
+msgstr "대상 폴더를 사용할 수 없습니다: {e}"
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Поиск завершён."
+msgstr "검색 완료."
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "«Повреждён» значит — файл прочитался не полностью или декодер нашёл порчу; такие файлы не удаляются, в снимке часто цело превью. «Не проверен» — формат, который программа сверить не умеет."
+msgstr "«손상됨»은 파일이 완전히 읽히지 않았거나 디코더가 손상을 발견했다는 뜻입니다. 이런 파일은 삭제하지 않습니다 — 미리보기가 온전한 경우가 많습니다. «검증 안 됨» — 프로그램이 검증할 수 없는 형식입니다."
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "Не вышло: {e}"
+msgstr "실패: {e}"
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "Способ не отработал до конца: {m} — добытое сохранено."
+msgstr "한 방법이 끝까지 완료되지 않음: {m} — 복구된 내용은 보존되었습니다."
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "В образе файлов не нашлось — если карту заполнили заново, возвращать нечего."
+msgstr "이미지에서 파일을 찾지 못했습니다 — 카드를 다시 썼다면 되돌릴 것이 없습니다."
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "Одинаковые файлы из разных способов показаны один раз: ещё {n} дубликатов."
+msgstr "서로 다른 방법에서 나온 동일 파일은 한 번만 표시됩니다: 중복 {n}개 더."
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Файловая система образа оказалась целой — файлы скопированы обычным способом."
+msgstr "이미지의 파일 시스템이 온전했습니다 — 파일이 일반 방식으로 복사되었습니다."
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "по записям ФС"
+msgstr "FS 레코드로"
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "вместе с удалёнными"
+msgstr "삭제된 것 포함"
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "по содержимому"
+msgstr "내용으로"
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "Способы: {m}"
+msgstr "방법: {m}"
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "Не спасено: {n} ({f})"
+msgstr "복구하지 못함: {n} ({f})"
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "Повреждено: {n} ({f})"
+msgstr "손상됨: {n}({f})"
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "Не проверено: {n} ({f})"
+msgstr "검증 안 됨: {n}({f})"
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Непрочитанные места образа помечены — файлы из этих мест отмечены «повреждён»."
+msgstr "이미지의 읽지 못한 영역이 표시되었습니다 — 해당 영역의 파일은 «손상됨»으로 표시됩니다."
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Удалённые и стёртые форматированием снимки не искались. Если чего-то не хватает, повторите поиск с галочкой «Искать и удалённые файлы»."
+msgstr "삭제되었거나 포맷으로 지워진 사진은 검색하지 않았습니다. 빠진 것이 있으면 “삭제된 파일도 검색”을 선택하고 다시 검색하세요."
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Место на диске закончилось — найдено не всё. Повторите поиск в папку на другом диске."
+msgstr "디스크 공간이 부족해 일부만 찾았습니다. 다른 디스크의 폴더로 다시 검색하세요."
+
+#: ui/wizards/image_rescue_wizard.py
+#, python-brace-format
+msgid "Образ остался подключён: {p}. Закройте окна с этой папкой и отключите его в файловом менеджере."
+msgstr "이미지가 아직 마운트되어 있습니다: {p}. 이 폴더를 표시하는 창을 닫고 파일 관리자에서 마운트를 해제하세요."
+
+#: ui/wizards/image_rescue_wizard.py
+msgid "Образ сейчас дозаписывается «Безопасным копированием» — непрочитанные места не помечались."
+msgstr "이미지가 아직 «안전 복사»로 기록 중입니다 — 읽지 못한 영역은 표시되지 않았습니다."
 
 #: ui/wizards/remap_wizard.py
 msgid "РЕМОНТ"
